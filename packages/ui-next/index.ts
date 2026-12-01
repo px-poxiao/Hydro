@@ -509,7 +509,7 @@ export async function apply(ctx: Context) {
                     buildInject(serialized),
                     ...injectedScripts(devAssetUrl, getViewLang(context.handler)),
                 ].join('\n');
-                const htmlToRender = html.replace(INJECT_MARKER, injectHtml);
+                const htmlToRender = html.replace(INJECT_MARKER, () => injectHtml);
                 return await vite.transformIndexHtml(context.handler.context.req.url!, htmlToRender);
             },
         });
@@ -564,7 +564,7 @@ export async function apply(ctx: Context) {
                     buildInject(serialized),
                     ...injectedScripts(prodAssetUrl, getViewLang(context.handler)),
                 ].join('\n');
-                return html.replace(INJECT_MARKER, injectHtml);
+                return html.replace(INJECT_MARKER, () => injectHtml);
             },
         });
         const debouncedBuild = ctx.debounce(build, 2000);

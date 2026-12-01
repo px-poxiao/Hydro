@@ -72,7 +72,7 @@ export const RouterProvider: React.FC<React.PropsWithChildren> = ({ children }) 
             headers: {
               Accept: 'application/json',
               'x-hydro-inject': [
-                'uicontext', 'usercontext', 'pagename',
+                'uicontext', 'usercontext', 'pagename', 'uihints',
                 ...(init ? ['routemap'] : []),
               ].join(','),
             },

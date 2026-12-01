@@ -392,6 +392,17 @@ export async function apply(ctx: Context) {
     if (process.env.HYDRO_CLI) return;
 
     ctx.Route('ui_next_constants', '/plugins/:version/:name', UiNextConstantHandler);
+    // JSON navigations bypass the HTML renderer, so the same server-side
+    // permission/status hints must be attached to JSON responses as well.
+    ctx.server.addHandlerLayer('ui-next-hints', async (c: any, next: () => Promise<void>) => {
+        await next();
+        const inject = (c.request.headers['x-hydro-inject'] || '').toString().toLowerCase();
+        const injects = inject.split(',').map((item: string) => item.trim());
+        if (!injects.includes('uihints')) return;
+        const response = c.HydroContext?.response;
+        if (!response?.body || typeof response.body !== 'object' || Array.isArray(response.body)) return;
+        response.body.uiHints = buildUiHints(c.handler, response.template || '', response.body);
+    });
 
     if (process.env.DEV) {
         ctx.on('app/started', async () => {

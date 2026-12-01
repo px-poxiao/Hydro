@@ -104,7 +104,20 @@ export interface ContestHints {
 export interface UiHints {
   canCreateContest?: boolean;
   contest?: ContestHints;
+  isLoggedIn?: boolean;
+  problem?: ProblemHints;
   [key: string]: any;
+}
+
+export interface ProblemHints {
+  canCreate: boolean;
+  canSubmit: boolean;
+  canRejudge: boolean;
+  canViewDiscussion: boolean;
+  canViewSolution: boolean;
+  canEdit: boolean;
+  isContestMode: boolean;
+  categories: [string, string[]][];
 }
 
 export interface ScoreboardColumn {

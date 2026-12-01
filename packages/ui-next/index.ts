@@ -6,7 +6,7 @@ import { createServer, type Plugin } from 'vite';
 import { HandlerCommon, serializer } from '@hydrooj/framework';
 import {
     ContestModel, Context, Handler, Logger,
-    NotFoundError, param, PERM, PRIV, SettingModel, sha1, size, Types,
+    NotFoundError, param, PERM, PRIV, SettingModel, sha1, size, Types, yaml,
 } from 'hydrooj';
 import { isMigratedTemplate } from './shared/migrated';
 
@@ -295,9 +295,33 @@ const getViewLang = (handler: HandlerCommon) => handler.user?.viewLang || handle
  */
 function buildUiHints(handler: any, template: string, body: Record<string, any>) {
     const hints: Record<string, any> = {};
+    const isLoggedIn = handler.user?.hasPriv(PRIV.PRIV_USER_PROFILE) ?? false;
+    hints.isLoggedIn = isLoggedIn;
     const isContest = template.startsWith('contest_');
     if (template === 'contest_main.html') {
         hints.canCreateContest = handler.user?.hasPerm(PERM.PERM_CREATE_CONTEST) ?? false;
+    }
+    if (template === 'problem_main.html' || template === 'problem_detail.html') {
+        const pdoc = body?.pdoc || handler.pdoc;
+        let categories: any[] = [];
+        try {
+            const parsed = yaml.load(handler.ctx?.setting?.get?.('problem.categories') || '');
+            if (Array.isArray(parsed)) categories = parsed;
+        } catch (e) {
+            logger.debug('Failed to parse problem.categories: %o', e);
+        }
+        hints.problem = {
+            canCreate: handler.user.hasPerm(PERM.PERM_CREATE_PROBLEM),
+            canSubmit: handler.user.hasPerm(PERM.PERM_SUBMIT_PROBLEM),
+            canRejudge: handler.user.hasPerm(PERM.PERM_REJUDGE_PROBLEM),
+            canViewDiscussion: handler.user.hasPerm(PERM.PERM_VIEW_DISCUSSION),
+            canViewSolution: handler.user.hasPerm(PERM.PERM_VIEW_PROBLEM_SOLUTION)
+                || (handler.user.hasPerm(PERM.PERM_VIEW_PROBLEM_SOLUTION_ACCEPT) && body?.psdoc?.status === 1),
+            canEdit: !!pdoc && (handler.user.own(pdoc, PERM.PERM_EDIT_PROBLEM_SELF)
+                || handler.user.hasPerm(PERM.PERM_EDIT_PROBLEM)),
+            isContestMode: !!body?.tdoc,
+            categories,
+        };
     }
     const tdoc = body?.tdoc || handler.tdoc;
     if (!isContest || !tdoc) return hints;
@@ -306,7 +330,6 @@ function buildUiHints(handler: any, template: string, body: Record<string, any>)
     const isDone = ContestModel.isDone(tdoc, tsdoc);
     const isNotStarted = ContestModel.isNotStarted(tdoc);
     const isOngoing = ContestModel.isOngoing(tdoc, tsdoc);
-    const isLoggedIn = handler.user?.hasPriv(PRIV.PRIV_USER_PROFILE) ?? false;
     const canManage = handler.user.own(tdoc) || handler.user.hasPerm(PERM.PERM_EDIT_CONTEST);
 
     hints.contest = {

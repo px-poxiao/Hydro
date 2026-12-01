@@ -23,6 +23,9 @@ export default function UserLogin() {
     redirect = '', builtInLogin = true, loginMethods = [],
   } = args;
   const buildUrl = useBuildUrl();
+  const legacyParams = new URLSearchParams({ ui: 'legacy' });
+  if (redirect) legacyParams.set('redirect', redirect);
+  const legacyLoginUrl = `${buildUrl('user_login')}?${legacyParams.toString()}`;
   useDocumentTitle(t('Login'));
 
   return (
@@ -72,6 +75,9 @@ export default function UserLogin() {
               <button type="submit" name="login_submit" className="hx-btn hx-btn--primary hx-btn--block hx-auth-submit">
                 <LoginIcon className="hx-icon-sm" />{t('Login')}
               </button>
+              <a href={legacyLoginUrl} className="hx-auth-webauthn">
+                <LoginIcon className="hx-icon-sm" />{t('Use a security key')}
+              </a>
             </>
           ) : (
             <p className="hx-auth-note">{t('Built-in login is disabled. Please use one of the login methods below.')}</p>

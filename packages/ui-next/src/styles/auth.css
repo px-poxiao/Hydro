@@ -85,6 +85,20 @@
   margin-top: 4px;
 }
 
+.hx-auth-webauthn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 2px;
+  color: var(--hx-brand);
+  font-size: 12.5px;
+}
+
+.hx-auth-webauthn:hover {
+  text-decoration: underline;
+}
+
 .hx-auth-advanced {
   padding: 8px 10px;
   border: 1px solid var(--hx-line-soft);

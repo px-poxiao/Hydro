@@ -260,6 +260,7 @@ const FALLBACK: Record<string, string> = {
   'Built-in login is disabled. Please use one of the login methods below.': '内置登录已关闭，请使用下方的登录方式。',
   'Or continue with': '或使用以下方式登录',
   'No account?': '还没有账号？',
+  'Use a security key': '使用安全密钥登录',
   Email: '邮箱',
   'Create an account with your email address.': '使用邮箱注册账号。',
   'We will send a verification email to this address.': '我们会向该邮箱发送一封验证邮件。',

@@ -155,6 +155,28 @@ export const STATUS = {
   HACK_UNSUCCESSFUL: 33,
 } as const;
 
+export const STATUS_TEXTS: Record<number, string> = {
+  [STATUS.WAITING]: 'Waiting',
+  [STATUS.ACCEPTED]: 'Accepted',
+  [STATUS.WRONG_ANSWER]: 'Wrong Answer',
+  [STATUS.TIME_LIMIT_EXCEEDED]: 'Time Exceeded',
+  [STATUS.MEMORY_LIMIT_EXCEEDED]: 'Memory Exceeded',
+  [STATUS.OUTPUT_LIMIT_EXCEEDED]: 'Output Exceeded',
+  [STATUS.RUNTIME_ERROR]: 'Runtime Error',
+  [STATUS.COMPILE_ERROR]: 'Compile Error',
+  [STATUS.SYSTEM_ERROR]: 'System Error',
+  [STATUS.CANCELED]: 'Cancelled',
+  [STATUS.ETC]: 'Unknown Error',
+  [STATUS.HACKED]: 'Hacked',
+  [STATUS.JUDGING]: 'Running',
+  [STATUS.COMPILING]: 'Compiling',
+  [STATUS.FETCHED]: 'Fetched',
+  [STATUS.IGNORED]: 'Ignored',
+  [STATUS.FORMAT_ERROR]: 'Format Error',
+  [STATUS.HACK_SUCCESSFUL]: 'Hack Successful',
+  [STATUS.HACK_UNSUCCESSFUL]: 'Hack Unsuccessful',
+};
+
 export const STATUS_SHORT: Record<number, string> = {
   [STATUS.WAITING]: 'Pending',
   [STATUS.ACCEPTED]: 'AC',

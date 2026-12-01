@@ -106,7 +106,12 @@ export interface UiHints {
   contest?: ContestHints;
   isLoggedIn?: boolean;
   problem?: ProblemHints;
+  record?: RecordHints;
   [key: string]: any;
+}
+
+export interface RecordHints {
+  canViewJudgeStatistics: boolean;
 }
 
 export interface ProblemHints {

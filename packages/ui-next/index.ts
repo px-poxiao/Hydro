@@ -301,6 +301,11 @@ function buildUiHints(handler: any, template: string, body: Record<string, any>)
     if (template === 'contest_main.html') {
         hints.canCreateContest = handler.user?.hasPerm(PERM.PERM_CREATE_CONTEST) ?? false;
     }
+    if (template === 'record_main.html') {
+        hints.record = {
+            canViewJudgeStatistics: handler.user.hasPriv(PRIV.PRIV_VIEW_JUDGE_STATISTICS),
+        };
+    }
     if (template === 'problem_main.html' || template === 'problem_detail.html') {
         const pdoc = body?.pdoc || handler.pdoc;
         let categories: any[] = [];

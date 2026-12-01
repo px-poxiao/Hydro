@@ -200,3 +200,238 @@
     width: 100%;
   }
 }
+
+/* ------------------------------------------------------------------------- */
+/* Problem detail                                                            */
+/* ------------------------------------------------------------------------- */
+
+.hx-problem-detail-head {
+  padding: 17px 20px 13px;
+}
+
+.hx-problem-detail-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.hx-problem-detail-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.hx-problem-detail-title h1 {
+  min-width: 0;
+  color: #16233a;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.hx-problem-detail-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 27px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: #eef3fb;
+  color: #3a7bd5;
+  font-family: var(--hx-mono);
+  font-size: 13px;
+  font-weight: 700;
+  flex: none;
+}
+
+.hx-problem-star-form {
+  display: inline-flex;
+  margin: 0;
+}
+
+.hx-problem-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--hx-text-3);
+  font-size: 12.5px;
+  flex-wrap: wrap;
+}
+
+.hx-problem-contest-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+}
+
+.hx-problem-contest-ref a {
+  color: var(--hx-brand);
+}
+
+.hx-contest-problem-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.hx-contest-problem-nav-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 4px;
+  color: var(--hx-text-2);
+  font-size: 12.5px;
+}
+
+.hx-contest-problem-nav-home:hover {
+  color: var(--hx-brand);
+}
+
+.hx-contest-problem-nav-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 27px;
+  border: 1px solid var(--hx-line);
+  border-radius: 6px;
+  color: var(--hx-text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hx-contest-problem-nav-item:hover {
+  border-color: #b8edf7;
+  color: var(--hx-brand);
+}
+
+.hx-contest-problem-nav-item.is-pass {
+  border-color: #bde9cb;
+  background: var(--hx-success-soft);
+  color: #1a7f43;
+}
+
+.hx-contest-problem-nav-item.is-fail {
+  border-color: #f5c6c6;
+  background: var(--hx-danger-soft);
+  color: #c0392b;
+}
+
+.hx-contest-problem-nav-item.is-active {
+  border-color: var(--hx-brand);
+  background: var(--hx-brand);
+  color: #fff;
+}
+
+.hx-problem-detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 18px;
+  align-items: start;
+}
+
+.hx-problem-statement {
+  min-height: 420px;
+  padding: 0 24px 24px;
+}
+
+.hx-statement-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 -24px 16px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--hx-line-soft);
+  overflow-x: auto;
+}
+
+.hx-statement-tabs--files {
+  margin-top: -8px;
+}
+
+.hx-statement-tab {
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 12px;
+  border-bottom: 2px solid transparent;
+  color: var(--hx-text-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.hx-statement-tab:hover {
+  color: var(--hx-brand);
+}
+
+.hx-statement-tab.is-active {
+  border-bottom-color: var(--hx-brand);
+  color: var(--hx-brand);
+  font-weight: 600;
+}
+
+.hx-problem-statement-body {
+  padding-top: 4px;
+}
+
+.hx-problem-detail-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.hx-problem-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hx-problem-actions .hx-btn {
+  margin-bottom: 6px;
+}
+
+.hx-side-nav-button {
+  width: 100%;
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.hx-info-user {
+  color: var(--hx-brand);
+}
+
+.hx-info-user:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 960px) {
+  .hx-problem-detail-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hx-problem-detail-side {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .hx-problem-statement {
+    padding: 0 16px 18px;
+  }
+
+  .hx-statement-tabs {
+    margin: 0 -16px 14px;
+  }
+}

@@ -5,7 +5,7 @@ import c2k from 'koa2-connect/ts';
 import { createServer, type Plugin } from 'vite';
 import { HandlerCommon, serializer } from '@hydrooj/framework';
 import {
-    Context, ContestModel, Handler, Logger,
+    ContestModel, Context, Handler, Logger,
     NotFoundError, param, PERM, PRIV, SettingModel, sha1, size, Types,
 } from 'hydrooj';
 import { isMigratedTemplate } from './shared/migrated';
@@ -404,7 +404,7 @@ export async function apply(ctx: Context) {
                     server_name: ctx.setting.get('server.name') || 'Hydro',
                 }, serializer(false, context.handler)).replace(/</g, '\\u003c');
                 const ts = Date.now();
-                const devAssetUrl = (name: string) => `/plugins/0/${name}?_=${ts}`;
+                const devAssetUrl = (assetName: string) => `/plugins/0/${assetName}?_=${ts}`;
                 const injectHtml = [
                     buildInject(serialized),
                     ...injectedScripts(devAssetUrl, getViewLang(context.handler)),
@@ -457,7 +457,7 @@ export async function apply(ctx: Context) {
                     server_name: ctx.setting.get('server.name') || 'Hydro',
                     plugins_url: `/plugins/${hashes['plugins.js'] || HASH_FALLBACK}/plugins.js`,
                 }, serializer(false, context.handler)).replace(/</g, '\\u003c');
-                const prodAssetUrl = (name: string) => `/plugins/${hashes[name] || HASH_FALLBACK}/${name}`;
+                const prodAssetUrl = (assetName: string) => `/plugins/${hashes[assetName] || HASH_FALLBACK}/${assetName}`;
                 const injectHtml = [
                     buildInject(serialized),
                     ...injectedScripts(prodAssetUrl, getViewLang(context.handler)),

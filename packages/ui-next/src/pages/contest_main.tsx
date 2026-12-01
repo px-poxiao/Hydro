@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
+import { PlusIcon, SearchIcon, TrophyIcon, UsersIcon } from '../components/icons';
+import { Link } from '../components/link';
+import { Empty, Pagination, Tag } from '../components/ui';
 import { usePageData } from '../context/page-data';
-import { useDocumentTitle } from '../hooks/use-document-title';
 import { useBuildUrl } from '../hooks/use-build-url';
+import { useDocumentTitle } from '../hooks/use-document-title';
 import { t } from '../i18n';
 import type { Tdoc, Tsdoc, UiHints } from '../types/hydro';
 import { formatTimeRange, getContestPhase, ruleMeta, ruleText } from '../utils/contest';
-import { Link } from '../components/link';
-import { PlusIcon, SearchIcon, TrophyIcon, UsersIcon } from '../components/icons';
-import { Empty, Pagination, Tag } from '../components/ui';
 
 interface ContestMainArgs {
   tdocs: Tdoc[];
@@ -110,9 +110,10 @@ export default function ContestMain() {
           const phase = getContestPhase(tdoc, tsdoc);
           const meta = ruleMeta(tdoc.rule);
           const attended = !!tsdoc?.attend;
+          const phaseTitle = phase === 'live' ? t('Live') : phase === 'ready' ? t('Ready') : t('Done');
           return (
             <div key={tdoc.docId} className={`hx-contest-item hx-contest-item--${phase}`}>
-              <span className={`hx-contest-state hx-contest-state--${phase}`} title={phase === 'live' ? t('Live') : phase === 'ready' ? t('Ready') : t('Done')}>
+              <span className={`hx-contest-state hx-contest-state--${phase}`} title={phaseTitle}>
                 <TrophyIcon />
               </span>
               <div className="hx-contest-item-main">

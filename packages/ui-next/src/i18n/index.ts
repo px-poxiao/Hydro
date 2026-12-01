@@ -127,7 +127,8 @@ const FALLBACK: Record<string, string> = {
   'No.': '题号',
   Action: '操作',
   'We will check code similarity after this contest.': '比赛结束后将进行代码相似度检查。',
-  'The contest is a flexible time contest. You need to complete the contest within a specified time after you attended.': '本场比赛为灵活时间赛，报名后需在指定时间内完成比赛。',
+  'The contest is a flexible time contest. You need to complete the contest within a specified time after you attended.':
+    '本场比赛为灵活时间赛，报名后需在指定时间内完成比赛。',
   'According to the contest rules, you cannot view your submission details at current.': '根据比赛规则，当前无法查看提交详情。',
   'Oh, there is no submission!': '暂无提交记录。',
   'Login to Attend Contest': '登录后报名',

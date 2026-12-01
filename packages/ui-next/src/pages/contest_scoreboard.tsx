@@ -1,16 +1,16 @@
 import { useMemo, useState } from 'react';
+import { ContestShell } from '../components/contest/contest-shell';
+import { DownloadIcon, SearchIcon, StarIcon } from '../components/icons';
+import { Link } from '../components/link';
+import { Empty } from '../components/ui';
 import { usePageData, useUserContext } from '../context/page-data';
-import { useDocumentTitle } from '../hooks/use-document-title';
 import { useBuildUrl } from '../hooks/use-build-url';
+import { useDocumentTitle } from '../hooks/use-document-title';
 import { t } from '../i18n';
 import type {
   Pdoc, ScoreboardColumn, ScoreboardRow, Tdoc, Tsdoc, UiHints, UserDoc,
 } from '../types/hydro';
 import { formatDateTime, getScoreColor } from '../utils/contest';
-import { ContestShell } from '../components/contest/contest-shell';
-import { Link } from '../components/link';
-import { Empty } from '../components/ui';
-import { DownloadIcon, SearchIcon, StarIcon } from '../components/icons';
 
 interface ContestScoreboardArgs {
   tdoc: Tdoc;

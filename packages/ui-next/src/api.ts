@@ -1,7 +1,7 @@
 // Components
 export { Link, type LinkProps } from './components/link';
 export { Markdown, type MarkdownProps } from './components/markdown';
-export { Avatar, Badge, Empty, Pagination, Tag, type PaginationProps } from './components/ui';
+export { Avatar, Badge, Empty, Pagination, type PaginationProps, Tag } from './components/ui';
 
 // Context
 export {
@@ -9,7 +9,7 @@ export {
   useUiContext, useUiHints, useUserContext,
 } from './context/page-data';
 export { type RouterState, useNavigate, useRouterState } from './context/router';
-export { useBuildUrl, type UrlParams } from './hooks/use-build-url';
+export { type UrlParams, useBuildUrl } from './hooks/use-build-url';
 export { useDocumentTitle } from './hooks/use-document-title';
 export { useNow } from './hooks/use-now';
 

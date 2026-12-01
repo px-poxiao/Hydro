@@ -1,12 +1,12 @@
+import { ContestShell } from '../components/contest/contest-shell';
+import { DownloadIcon } from '../components/icons';
+import { Link } from '../components/link';
+import { Markdown } from '../components/markdown';
+import { Empty } from '../components/ui';
 import { usePageData } from '../context/page-data';
 import { useDocumentTitle } from '../hooks/use-document-title';
 import { t } from '../i18n';
 import type { Tdoc, Tsdoc, UiHints, UserDoc } from '../types/hydro';
-import { ContestShell } from '../components/contest/contest-shell';
-import { Markdown } from '../components/markdown';
-import { Link } from '../components/link';
-import { Empty } from '../components/ui';
-import { DownloadIcon } from '../components/icons';
 
 interface ContestDetailArgs {
   tdoc: Tdoc;

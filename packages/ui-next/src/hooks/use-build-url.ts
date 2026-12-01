@@ -21,15 +21,15 @@ export function useBuildUrl() {
   const routeMap = useRouteMap();
   const ui = useUiContext();
   const domainId = ui?.domainId;
-  const domain = ui?.domain || {};
 
   const getPrefix = useCallback((id?: string) => {
     if (!domainId) return '';
+    const domain = ui?.domain || {};
     id ||= domainId;
     const domainHost: string[] = Array.isArray(domain.host) ? domain.host : (domain.host ? [domain.host] : []);
     const currentHost = window.location.host;
     return id === (domainHost.includes(currentHost) ? domainId : 'system') ? '' : `/d/${id}`;
-  }, [domain, domainId]);
+  }, [domainId, ui?.domain]);
 
   return useCallback((name: string, params: UrlParams = {}, searchParams: Record<string, string> = {}): string => {
     const pattern = routeMap[name];

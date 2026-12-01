@@ -77,16 +77,16 @@ export function Pagination({ current, total, to, params, query }: PaginationProp
         item === '...'
           ? <span key={`gap-${index}`} className="hx-page-btn hx-page-btn--gap">…</span>
           : (
-              <Link
-                key={item}
-                className={`hx-page-btn${item === current ? ' is-active' : ''}`}
-                to={to}
-                params={params}
-                query={{ ...query, page: item }}
-              >
-                {item}
-              </Link>
-            )
+            <Link
+              key={item}
+              className={`hx-page-btn${item === current ? ' is-active' : ''}`}
+              to={to}
+              params={params}
+              query={{ ...query, page: item }}
+            >
+              {item}
+            </Link>
+          )
       ))}
       {pageLink(current + 1, '下一页', current >= total)}
     </nav>

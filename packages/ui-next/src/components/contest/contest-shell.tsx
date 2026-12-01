@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import { useUserContext } from '../../context/page-data';
-import { useNow } from '../../hooks/use-now';
 import { useBuildUrl } from '../../hooks/use-build-url';
+import { useNow } from '../../hooks/use-now';
 import { t } from '../../i18n';
 import type { ContestHints, Tdoc, Tsdoc } from '../../types/hydro';
 import {
   formatDateTime, formatDuration, formatTimeRange,
   getCountdown, ruleText, splitCountdown,
 } from '../../utils/contest';
-import { Link } from '../link';
 import {
   CalendarIcon, CheckIcon, ClockIcon, DiscussionIcon,
   EditIcon, FlagIcon, PrintIcon, SettingsIcon, TrophyIcon, UsersIcon,
 } from '../icons';
+import { Link } from '../link';
 import { Badge, Tag } from '../ui';
 
 export type ContestTab = 'desc' | 'problems' | 'scoreboard';
@@ -26,9 +26,8 @@ export function ContestHeader({
   tdoc: Tdoc;
   hints?: ContestHints;
   active: ContestTab;
-  stats?: { attend?: number; problems?: number };
+  stats?: { attend?: number, problems?: number };
 }) {
-  const buildUrl = useBuildUrl();
   const params = { tid: tdoc.docId };
   const statusTone = hints?.isOngoing ? 'success' : hints?.isDone ? 'neutral' : 'info';
   const statusText = hints?.isOngoing ? t('Live') : hints?.isDone ? t('Done') : t('Ready');
@@ -168,6 +167,7 @@ function CountdownCard({ tdoc, tsdoc, hints }: {
             action={action}
             className="hx-early-end"
             onSubmit={(event) => {
+              // eslint-disable-next-line no-alert
               if (!window.confirm(t('Confirm end contest early? You will not be able to submit after this.'))) {
                 event.preventDefault();
               }
@@ -182,7 +182,7 @@ function CountdownCard({ tdoc, tsdoc, hints }: {
   );
 }
 
-export function ContestInfoCard({ tdoc, tsdoc, ownerName }: { tdoc: Tdoc; tsdoc?: Tsdoc | null; ownerName?: string }) {
+export function ContestInfoCard({ tdoc, tsdoc, ownerName }: { tdoc: Tdoc, tsdoc?: Tsdoc | null, ownerName?: string }) {
   return (
     <section className="hx-card hx-side-card">
       <div className="hx-info-row"><span>{t('Contest ID')}</span><b>{tdoc.docId}</b></div>
@@ -195,7 +195,7 @@ export function ContestInfoCard({ tdoc, tsdoc, ownerName }: { tdoc: Tdoc; tsdoc?
   );
 }
 
-export function ContestNavCard({ tdoc, hints }: { tdoc: Tdoc; hints?: ContestHints }) {
+export function ContestNavCard({ tdoc, hints }: { tdoc: Tdoc, hints?: ContestHints }) {
   const params = { tid: tdoc.docId };
   const user = useUserContext() as any;
   return (
@@ -258,7 +258,7 @@ export function ContestShell({
   hints?: ContestHints;
   active: ContestTab;
   wide?: boolean;
-  stats?: { attend?: number; problems?: number };
+  stats?: { attend?: number, problems?: number };
   ownerName?: string;
   children: React.ReactNode;
   sidebar?: boolean;
@@ -280,7 +280,7 @@ export function ContestShell({
   );
 }
 
-export function ContestMetaLine({ tdoc, tsdoc }: { tdoc: Tdoc; tsdoc?: Tsdoc | null }) {
+export function ContestMetaLine({ tdoc, tsdoc }: { tdoc: Tdoc, tsdoc?: Tsdoc | null }) {
   return (
     <div className="hx-contest-meta">
       <span><CalendarIcon className="hx-icon-sm" />{formatTimeRange(tdoc, tsdoc)}</span>

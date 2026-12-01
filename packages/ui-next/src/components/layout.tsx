@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { usePageData, useUserContext } from '../context/page-data';
-import { useBuildUrl } from '../hooks/use-build-url';
 import { serverName } from '../globals';
+import { useBuildUrl } from '../hooks/use-build-url';
 import { t } from '../i18n';
-import { Link } from './link';
 import {
   BookIcon, ChevronLeftIcon, DiscussionIcon, FlagIcon, HomeIcon,
   LoginIcon, MenuIcon, TrophyIcon, UserIcon,
 } from './icons';
+import { Link } from './link';
 import { Avatar } from './ui';
 
 interface NavItem {

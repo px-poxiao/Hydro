@@ -1,18 +1,18 @@
 import { useMemo } from 'react';
+import { ContestShell } from '../components/contest/contest-shell';
+import { SendIcon } from '../components/icons';
+import { Link } from '../components/link';
+import { Markdown } from '../components/markdown';
+import { Badge, Empty } from '../components/ui';
 import { usePageData } from '../context/page-data';
-import { useDocumentTitle } from '../hooks/use-document-title';
 import { useBuildUrl } from '../hooks/use-build-url';
+import { useDocumentTitle } from '../hooks/use-document-title';
 import { t } from '../i18n';
 import type { Pdoc, Rdoc, ScratchDoc, Tdoc, Tsdoc, UiHints, UserDoc } from '../types/hydro';
 import {
-  STATUS_SHORT, alphabet, formatDateTime, getScoreColor,
-  objectIdDate, statusClass,
+  alphabet, formatDateTime, getScoreColor,
+  objectIdDate, STATUS_SHORT, statusClass,
 } from '../utils/contest';
-import { ContestShell } from '../components/contest/contest-shell';
-import { Markdown } from '../components/markdown';
-import { Link } from '../components/link';
-import { Badge, Empty } from '../components/ui';
-import { SendIcon } from '../components/icons';
 
 interface Tcdoc {
   _id: string;

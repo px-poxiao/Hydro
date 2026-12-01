@@ -40,20 +40,18 @@ export function Markdown({ children, className, placeholder }: MarkdownProps) {
   const source = children || '';
   const builtEndpoint = useBuildUrl()('markdown');
   const endpoint = !builtEndpoint || builtEndpoint === '#' ? '/markdown' : builtEndpoint;
-  const [html, setHtml] = useState(() => cache.get(source) || '');
+  const [state, setState] = useState(() => ({ source, html: cache.get(source) || '' }));
 
   useEffect(() => {
     let alive = true;
-    if (!source) {
-      setHtml('');
-      return;
-    }
-    setHtml(cache.get(source) || '');
+    if (!source) return undefined;
     renderMarkdown(source, endpoint).then((value) => {
-      if (alive) setHtml(value);
+      if (alive) setState({ source, html: value });
     });
     return () => { alive = false; };
   }, [source, endpoint]);
+
+  const html = state.source === source ? state.html : (cache.get(source) || '');
 
   if (!source) {
     return placeholder ? <p className="hx-muted">{placeholder}</p> : null;

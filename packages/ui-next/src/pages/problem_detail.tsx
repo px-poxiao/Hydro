@@ -3,7 +3,6 @@ import {
   CheckIcon, EditIcon, FileIcon, FlagIcon, SendIcon, StarIcon, TrophyIcon,
 } from '../components/icons';
 import { Link } from '../components/link';
-import { Markdown } from '../components/markdown';
 import { RecordStatusBadge } from '../components/record-status';
 import { Tag } from '../components/ui';
 import { usePageData } from '../context/page-data';
@@ -18,14 +17,6 @@ import {
 } from '../utils/contest';
 import { rootUserClass } from '../utils/user';
 
-interface StatementEntry {
-  name?: string;
-  lang?: string;
-  content?: string;
-  file?: string;
-  render?: any;
-}
-
 interface ProblemDetailArgs {
   pdoc: Pdoc;
   udoc?: UserDoc;
@@ -34,7 +25,7 @@ interface ProblemDetailArgs {
   tdoc?: Tdoc | null;
   tsdoc?: Tsdoc | null;
   mode: 'normal' | 'contest' | 'view' | 'correction' | 'none';
-  statements?: StatementEntry[];
+  statementHtml?: string;
   stmtLangs?: string[];
   preferredLang?: string;
   activeLang?: string;
@@ -55,40 +46,6 @@ function langName(lang?: string): string {
   return LANG_NAMES[lang] || LANG_NAMES[lang.split('_')[0]] || lang;
 }
 
-function pickStatement(args: ProblemDetailArgs, lang: string, file?: string | null) {
-  const statements = args.statements || [];
-  if (statements.length) {
-    let candidates = statements.filter((entry) => entry.lang === lang);
-    if (!candidates.length) candidates = statements.filter((entry) => entry.lang?.startsWith(lang));
-    if (!candidates.length) candidates = statements;
-    const entry = (file && candidates.find((item) => item.name === file)) || candidates[0];
-    if (entry) {
-      if (typeof entry.render === 'string') return { html: entry.render };
-      if (entry.render?.html) return { html: entry.render.html };
-      if (entry.content) return { markdown: entry.content };
-    }
-  }
-
-  const content = args.pdoc?.content;
-  if (!content) return {};
-  if (args.pdoc.html) return { html: content };
-  try {
-    const parsed = JSON.parse(content);
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      const value = parsed[lang] || parsed[lang?.split('_')[0]] || Object.values(parsed)[0];
-      if (typeof value === 'string') return { markdown: value };
-    }
-    if (Array.isArray(parsed)) {
-      const value = parsed.find((item: any) => item?.lang === lang) || parsed[0];
-      if (typeof value === 'string') return { markdown: value };
-      if (value?.content) return { markdown: value.content };
-    }
-  } catch {
-    // Legacy markdown content.
-  }
-  return { markdown: content };
-}
-
 function problemType(config: any): string {
   const type = typeof config === 'string' ? 'unknown' : config?.type || 'default';
   const map: Record<string, string> = {
@@ -105,7 +62,7 @@ export default function ProblemDetail() {
   const pageData = usePageData();
   const args = pageData.args as unknown as ProblemDetailArgs;
   const {
-    pdoc, udoc, psdoc, tdoc, tsdoc, mode = 'normal',
+    pdoc, udoc, psdoc, tdoc, tsdoc, mode = 'normal', statementHtml,
     stmtLangs = [], activeLang = '', stmtFiles = [], owner_udoc, uiHints,
   } = args;
   const hints = uiHints?.problem;
@@ -125,10 +82,6 @@ export default function ProblemDetail() {
     }
   }, [pageData.url]);
   const currentFile = query.get('file');
-  const statement = useMemo(
-    () => pickStatement(args, activeLang || stmtLangs[0] || '', currentFile),
-    [args, activeLang, stmtLangs, currentFile],
-  );
 
   useDocumentTitle(pdoc.title);
 
@@ -253,10 +206,8 @@ export default function ProblemDetail() {
             </blockquote>
           ) : null}
 
-          {statement.html ? (
-            <div className="hx-markdown" dangerouslySetInnerHTML={{ __html: statement.html }} />
-          ) : statement.markdown ? (
-            <Markdown className="hx-problem-statement-body">{statement.markdown}</Markdown>
+          {statementHtml ? (
+            <div className="hx-markdown" dangerouslySetInnerHTML={{ __html: statementHtml }} />
           ) : (
             <div className="hx-empty">
               <p>{t('The statement is not available in the new UI yet.')}</p>

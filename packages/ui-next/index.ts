@@ -4,6 +4,9 @@ import esbuild from 'esbuild';
 import c2k from 'koa2-connect/ts';
 import { createServer, type Plugin } from 'vite';
 import { HandlerCommon, serializer } from '@hydrooj/framework';
+import { renderStatement } from '@hydrooj/ui-default/backendlib/contentRenderer';
+import markdown from '@hydrooj/ui-default/backendlib/markdown.js';
+import { ensureTag, xss } from '@hydrooj/ui-default/backendlib/markdown-it-xss';
 import {
     avatar,
     ContestModel, Context, Handler, Logger,
@@ -381,6 +384,40 @@ function buildUiHints(handler: any, template: string, body: Record<string, any>)
     return hints;
 }
 
+function buildStatementHtml(handler: any, template: string, body: Record<string, any>): string | undefined {
+    if (template !== 'problem_detail.html') return undefined;
+    const pdoc = body?.pdoc || handler.pdoc;
+    if (!pdoc) return undefined;
+    const query = handler.request?.query || {};
+    const tid = body?.tdoc?.docId || query.tid;
+    const language = body?.activeLang || body?.preferredLang
+        || query.lang || handler.user?.viewLang || handler.session?.viewLang || 'zh';
+    const statements = body?.statements || [];
+    if (statements.length) {
+        let candidates = statements.filter((entry: any) => entry.lang === language);
+        if (!candidates.length) candidates = statements.filter((entry: any) => entry.lang?.startsWith(language));
+        if (!candidates.length) candidates = statements;
+        const entry = (query.file && candidates.find((item: any) => item.name === query.file)) || candidates[0];
+        if (entry) return renderStatement(entry, { pdoc, tid });
+    }
+    if (!pdoc.content) return '';
+    let content = pdoc.content;
+    try {
+        content = JSON.parse(content);
+    } catch {
+        // Plain markdown content.
+    }
+    if (content && typeof content === 'object') {
+        const langs = Object.keys(content);
+        const matched = langs.filter((lang) => lang.startsWith(language));
+        if (content[language]) content = content[language];
+        else if (matched.length) content = content[matched[0]];
+        else content = content[langs[0]];
+    }
+    const source = typeof content === 'string' ? content : String(content ?? '');
+    return ensureTag(pdoc.html ? xss.process(source) : markdown.render(source));
+}
+
 const injectedScripts = (resolve: (name: string) => string, viewLang: string) => [
     'code-langs.js',
     'locale-list.js',
@@ -401,7 +438,10 @@ export async function apply(ctx: Context) {
         if (!injects.includes('uihints')) return;
         const response = c.HydroContext?.response;
         if (!response?.body || typeof response.body !== 'object' || Array.isArray(response.body)) return;
-        response.body.uiHints = buildUiHints(c.handler, response.template || '', response.body);
+        const template = response.template || '';
+        response.body.uiHints = buildUiHints(c.handler, template, response.body);
+        const statementHtml = buildStatementHtml(c.handler, template, response.body);
+        if (statementHtml !== undefined) response.body.statementHtml = statementHtml;
     });
 
     if (process.env.DEV) {
@@ -446,6 +486,7 @@ export async function apply(ctx: Context) {
                 const forceLegacy = context.handler.request?.query?.ui === 'legacy';
                 if (legacy && (forceLegacy || !shouldUseNext(name))) return legacy.render(name, args, context);
                 const templateName = context.handler.response.template || name;
+                const statementHtml = buildStatementHtml(context.handler, templateName, args);
                 const serialized = JSON.stringify({
                     HYDRO_INJECTED: true,
                     name: context.handler.context._matchedRouteName,
@@ -455,6 +496,7 @@ export async function apply(ctx: Context) {
                         UiContext: context.handler.UiContext,
                         ...args,
                         uiHints: buildUiHints(context.handler, templateName, args),
+                        ...(statementHtml !== undefined ? { statementHtml } : {}),
                     },
                     url: context.handler.context.req.url!,
                     route_map: ctx.server.routeMap,
@@ -499,6 +541,7 @@ export async function apply(ctx: Context) {
                 if (!fs.existsSync(indexHtml)) return PENDING_HTML;
                 const html = fs.readFileSync(indexHtml, 'utf-8');
                 const templateName = context.handler.response.template || name;
+                const statementHtml = buildStatementHtml(context.handler, templateName, args);
                 const serialized = JSON.stringify({
                     HYDRO_INJECTED: true,
                     name: context.handler.context._matchedRouteName,
@@ -508,6 +551,7 @@ export async function apply(ctx: Context) {
                         UiContext: context.handler.UiContext,
                         ...args,
                         uiHints: buildUiHints(context.handler, templateName, args),
+                        ...(statementHtml !== undefined ? { statementHtml } : {}),
                     },
                     url: context.handler.context.req.url!,
                     route_map: ctx.server.routeMap,

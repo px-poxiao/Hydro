@@ -1,5 +1,9 @@
 import { registerPage } from '../registry/page';
 
+registerPage('homepage', () => import('./homepage'));
+// `main.html` is the template used by the homepage handler.
+registerPage('main', () => import('./homepage'));
+
 // Contest pages (migrated from ui-default)
 registerPage('contest_main', () => import('./contest_main'));
 registerPage('contest_detail', () => import('./contest_detail'));

@@ -11,6 +11,7 @@
  *   3. add a `src/pages/<page>.tsx` implementation.
  */
 export const MIGRATED_TEMPLATES = [
+    'main.html',
     'contest_main.html',
     'contest_detail.html',
     'contest_problemlist.html',

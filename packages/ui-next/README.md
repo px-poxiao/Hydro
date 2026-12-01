@@ -6,6 +6,7 @@ React frontend for Hydro. 本项目采用**渐进式迁移**：ui-next 只接管
 
 当前已迁移：
 
+- 首页 `main.html`
 - 比赛列表 `contest_main.html`
 - 比赛详情 `contest_detail.html`
 - 比赛题目列表 / 提交 / 公告 `contest_problemlist.html`

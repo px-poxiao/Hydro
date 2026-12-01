@@ -107,7 +107,13 @@ export interface UiHints {
   isLoggedIn?: boolean;
   problem?: ProblemHints;
   record?: RecordHints;
+  user?: UserHints;
   [key: string]: any;
+}
+
+export interface UserHints {
+  avatarUrl?: string;
+  canViewPrivateInfo: boolean;
 }
 
 export interface RecordHints {

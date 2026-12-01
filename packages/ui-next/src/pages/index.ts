@@ -7,6 +7,7 @@ registerPage('problem_main', () => import('./problem_main'));
 registerPage('problem_detail', () => import('./problem_detail'));
 registerPage('record_main', () => import('./record_main'));
 registerPage('record_detail', () => import('./record_detail'));
+registerPage('user_detail', () => import('./user_detail'));
 
 // Contest pages (migrated from ui-default)
 registerPage('contest_main', () => import('./contest_main'));

@@ -11,6 +11,7 @@ React frontend for Hydro. 本项目采用**渐进式迁移**：ui-next 只接管
 - 题目详情 `problem_detail.html`
 - 评测记录 `record_main.html`
 - 记录详情 `record_detail.html`
+- 用户主页 `user_detail.html`
 - 比赛列表 `contest_main.html`
 - 比赛详情 `contest_detail.html`
 - 比赛题目列表 / 提交 / 公告 `contest_problemlist.html`

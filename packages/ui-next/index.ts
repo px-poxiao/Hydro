@@ -5,6 +5,7 @@ import c2k from 'koa2-connect/ts';
 import { createServer, type Plugin } from 'vite';
 import { HandlerCommon, serializer } from '@hydrooj/framework';
 import {
+    avatar,
     ContestModel, Context, Handler, Logger,
     NotFoundError, param, PERM, PRIV, SettingModel, sha1, size, Types, yaml,
 } from 'hydrooj';
@@ -300,6 +301,13 @@ function buildUiHints(handler: any, template: string, body: Record<string, any>)
     const isContest = template.startsWith('contest_');
     if (template === 'contest_main.html') {
         hints.canCreateContest = handler.user?.hasPerm(PERM.PERM_CREATE_CONTEST) ?? false;
+    }
+    if (template === 'user_detail.html') {
+        const udoc = body?.udoc || handler.udoc;
+        hints.user = {
+            avatarUrl: udoc?.avatar ? avatar(udoc.avatar, 160) : undefined,
+            canViewPrivateInfo: handler.user.hasPerm(PERM.PERM_VIEW_USER_PRIVATE_INFO),
+        };
     }
     if (template === 'record_main.html') {
         hints.record = {

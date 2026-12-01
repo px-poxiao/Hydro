@@ -16,6 +16,7 @@ export const MIGRATED_TEMPLATES = [
     'problem_detail.html',
     'record_main.html',
     'record_detail.html',
+    'user_detail.html',
     'contest_main.html',
     'contest_detail.html',
     'contest_problemlist.html',

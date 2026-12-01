@@ -3,20 +3,33 @@ import { useCallback } from 'react';
 import { useUiContext } from '@/context/page-data';
 import { useRouteMap } from './use-route-map';
 
+export type UrlParamValue = string | number | undefined | null;
 export interface UrlParams {
-  [key: string]: string;
+  [key: string]: UrlParamValue;
+}
+
+function normalizeParams(params: UrlParams): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null) continue;
+    result[key] = String(value);
+  }
+  return result;
 }
 
 export function useBuildUrl() {
   const routeMap = useRouteMap();
-  const { domainId, domain } = useUiContext();
+  const ui = useUiContext();
+  const domainId = ui?.domainId;
+  const domain = ui?.domain || {};
 
   const getPrefix = useCallback((id?: string) => {
+    if (!domainId) return '';
     id ||= domainId;
-    const domainHost = Array.isArray(domain.host) ? domain.host : [domain.host];
+    const domainHost: string[] = Array.isArray(domain.host) ? domain.host : (domain.host ? [domain.host] : []);
     const currentHost = window.location.host;
-    return id === (domainHost && domainHost.includes(currentHost) ? domainId : 'system') ? '' : `/d/${id}`;
-  }, [domainId, domain]);
+    return id === (domainHost.includes(currentHost) ? domainId : 'system') ? '' : `/d/${id}`;
+  }, [domain, domainId]);
 
   return useCallback((name: string, params: UrlParams = {}, searchParams: Record<string, string> = {}): string => {
     const pattern = routeMap[name];
@@ -25,7 +38,7 @@ export function useBuildUrl() {
       return '#';
     }
 
-    const { domainId: paramDomainId, ...routeParams } = params;
+    const { domainId: paramDomainId, ...routeParams } = normalizeParams(params);
 
     try {
       const prefix = getPrefix(paramDomainId);

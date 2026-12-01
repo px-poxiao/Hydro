@@ -16,6 +16,7 @@ export default defineConfig({
     build: {
         outDir: 'public',
         emptyOutDir: true,
+        assetsDir: 'ui-next-assets',
         rolldownOptions: {
             output: {
                 codeSplitting: true,

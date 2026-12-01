@@ -5,11 +5,30 @@ import c2k from 'koa2-connect/ts';
 import { createServer, type Plugin } from 'vite';
 import { HandlerCommon, serializer } from '@hydrooj/framework';
 import {
-    Context, Handler, Logger,
-    NotFoundError, param, SettingModel, sha1, size, Types,
+    Context, ContestModel, Handler, Logger,
+    NotFoundError, param, PERM, PRIV, SettingModel, sha1, size, Types,
 } from 'hydrooj';
+import { isMigratedTemplate } from './shared/migrated';
 
 const logger = new Logger('ui-next');
+
+/**
+ * Decide whether a template is rendered by ui-next.
+ *
+ * `HYDRO_UI_NEXT_TEMPLATES` can override the built-in migration manifest,
+ * which is handy for a staged rollout:
+ *   HYDRO_UI_NEXT_TEMPLATES=contest_main   # only the contest list
+ *   HYDRO_UI_NEXT_TEMPLATES=none           # force the legacy UI
+ */
+function shouldUseNext(name: string): boolean {
+    const override = process.env.HYDRO_UI_NEXT_TEMPLATES;
+    const normalized = name.endsWith('.html') ? name.slice(0, -5) : name;
+    if (override !== undefined) {
+        if (!override || override === 'none') return false;
+        return override.split(',').map((item) => item.trim()).filter(Boolean).includes(normalized);
+    }
+    return isMigratedTemplate(name);
+}
 
 const PENDING_HTML = `<html>
 <head>
@@ -267,6 +286,54 @@ const HASH_FALLBACK = '00000000';
 
 const getViewLang = (handler: HandlerCommon) => handler.user?.viewLang || handler.session?.viewLang || 'zh';
 
+/**
+ * Permission / status information that the React pages need but that cannot
+ * be derived from the serialized template data alone.
+ *
+ * This is intentionally kept as plain data (booleans + ids) so it is safe to
+ * expose to the browser. Never put secrets (for example `tdoc._code`) here.
+ */
+function buildUiHints(handler: any, template: string, body: Record<string, any>) {
+    const hints: Record<string, any> = {};
+    const isContest = template.startsWith('contest_');
+    if (template === 'contest_main.html') {
+        hints.canCreateContest = handler.user?.hasPerm(PERM.PERM_CREATE_CONTEST) ?? false;
+    }
+    const tdoc = body?.tdoc || handler.tdoc;
+    if (!isContest || !tdoc) return hints;
+
+    const tsdoc = handler.tsdoc || body?.tsdoc;
+    const isDone = ContestModel.isDone(tdoc, tsdoc);
+    const isNotStarted = ContestModel.isNotStarted(tdoc);
+    const isOngoing = ContestModel.isOngoing(tdoc, tsdoc);
+    const isLoggedIn = handler.user?.hasPriv(PRIV.PRIV_USER_PROFILE) ?? false;
+    const canManage = handler.user.own(tdoc) || handler.user.hasPerm(PERM.PERM_EDIT_CONTEST);
+
+    hints.contest = {
+        status: isNotStarted ? 'ready' : isOngoing ? 'live' : 'done',
+        isNotStarted,
+        isOngoing,
+        isDone,
+        isLocked: ContestModel.isLocked(tdoc),
+        isAttended: !!tsdoc?.attend,
+        isLoggedIn,
+        canAttend: isLoggedIn && handler.user.hasPerm(PERM.PERM_ATTEND_CONTEST) && !isDone,
+        canManage,
+        canViewProblems: !!tsdoc?.attend || isDone,
+        canViewScoreboard: ContestModel.canShowScoreboard.call(handler, tdoc, false)
+            || ContestModel.canViewHiddenScoreboard.call(handler, tdoc),
+        canViewAllRecord: handler.user.own(tdoc) || ContestModel.canShowRecord.call(handler, tdoc),
+        canViewSelfRecord: ContestModel.canShowSelfRecord.call(handler, tdoc),
+        requiresCode: !!tdoc._code,
+        allowTeam: !!tdoc.allowTeam,
+        teamOptions: (body?.team_vdocs || []).map((v: any) => ({
+            _id: v._id,
+            displayName: v.displayName || v.name || String(v._id),
+        })),
+    };
+    return hints;
+}
+
 const injectedScripts = (resolve: (name: string) => string, viewLang: string) => [
     'code-langs.js',
     'locale-list.js',
@@ -316,20 +383,26 @@ export async function apply(ctx: Context) {
             output: 'html',
             asFallback: true,
             priority: 100,
-            async render(_name, args, context) {
+            async render(name, args, context) {
+                const legacy = ctx.server.renderers['ui-default'];
+                const forceLegacy = context.handler.request?.query?.ui === 'legacy';
+                if (legacy && (forceLegacy || !shouldUseNext(name))) return legacy.render(name, args, context);
+                const templateName = context.handler.response.template || name;
                 const serialized = JSON.stringify({
                     HYDRO_INJECTED: true,
                     name: context.handler.context._matchedRouteName,
-                    template: context.handler.response.template || '',
+                    template: templateName,
                     args: {
                         UserContext: context.UserContext,
                         UiContext: context.handler.UiContext,
                         ...args,
+                        uiHints: buildUiHints(context.handler, templateName, args),
                     },
                     url: context.handler.context.req.url!,
                     route_map: ctx.server.routeMap,
                     endpoint: ctx.setting.get('server.url') || undefined,
-                }, serializer(false, context.handler));
+                    server_name: ctx.setting.get('server.name') || 'Hydro',
+                }, serializer(false, context.handler)).replace(/</g, '\\u003c');
                 const ts = Date.now();
                 const devAssetUrl = (name: string) => `/plugins/0/${name}?_=${ts}`;
                 const injectHtml = [
@@ -360,24 +433,30 @@ export async function apply(ctx: Context) {
             output: 'html',
             asFallback: true,
             priority: 100,
-            async render(_name, args, context) {
+            async render(name, args, context) {
+                const legacy = ctx.server.renderers['ui-default'];
+                const forceLegacy = context.handler.request?.query?.ui === 'legacy';
+                if (legacy && (forceLegacy || !shouldUseNext(name))) return legacy.render(name, args, context);
                 const indexHtml = path.join(__dirname, 'public', 'index.html');
                 if (!fs.existsSync(indexHtml)) return PENDING_HTML;
                 const html = fs.readFileSync(indexHtml, 'utf-8');
+                const templateName = context.handler.response.template || name;
                 const serialized = JSON.stringify({
                     HYDRO_INJECTED: true,
                     name: context.handler.context._matchedRouteName,
-                    template: context.handler.response.template || '',
+                    template: templateName,
                     args: {
                         UserContext: context.UserContext,
                         UiContext: context.handler.UiContext,
                         ...args,
+                        uiHints: buildUiHints(context.handler, templateName, args),
                     },
                     url: context.handler.context.req.url!,
                     route_map: ctx.server.routeMap,
                     endpoint: ctx.setting.get('server.url') || undefined,
+                    server_name: ctx.setting.get('server.name') || 'Hydro',
                     plugins_url: `/plugins/${hashes['plugins.js'] || HASH_FALLBACK}/plugins.js`,
-                }, serializer(false, context.handler));
+                }, serializer(false, context.handler)).replace(/</g, '\\u003c');
                 const prodAssetUrl = (name: string) => `/plugins/${hashes[name] || HASH_FALLBACK}/${name}`;
                 const injectHtml = [
                     buildInject(serialized),

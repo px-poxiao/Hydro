@@ -1,4 +1,10 @@
 import { registerPage } from '../registry/page';
 
-registerPage('homepage', () => import('./homepage'));
-registerPage('problem_main', () => import('./problem_main'));
+// Contest pages (migrated from ui-default)
+registerPage('contest_main', () => import('./contest_main'));
+registerPage('contest_detail', () => import('./contest_detail'));
+registerPage('contest_problemlist', () => import('./contest_problemlist'));
+registerPage('contest_scoreboard', () => import('./contest_scoreboard'));
+
+// Register additional pages here. Keep `shared/migrated.ts` in sync: any
+// template not listed there is rendered by the legacy ui-default renderer.

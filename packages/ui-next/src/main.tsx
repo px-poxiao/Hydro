@@ -1,3 +1,4 @@
+import './styles/index.css';
 import './pages';
 
 import { StrictMode } from 'react';
@@ -6,8 +7,10 @@ import * as api from './api';
 import App from './app';
 import { PageDataProvider } from './context/page-data';
 import { RouterProvider } from './context/router';
-import { initialPage, pluginsUrl } from './globals';
+import { initialPage, pluginsUrl, serverName } from './globals';
 import { installPlugin } from './registry';
+
+document.title = serverName;
 
 declare global {
   interface Window {

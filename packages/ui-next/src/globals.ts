@@ -15,6 +15,7 @@ if (injectionEl) {
 export const isInjected: boolean = !!injectionData.HYDRO_INJECTED;
 export const hydroDomains: string[] = injectionData.hydro_domains ?? [];
 export const pluginsUrl: string | undefined = injectionData.plugins_url;
+export const serverName: string = injectionData.server_name || 'Hydro';
 
 interface RouteMapStore {
   _routeMap: Record<string, string>;

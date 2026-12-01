@@ -53,3 +53,7 @@ export function useUiContext(): PageData['args']['UiContext'] {
 export function useUserContext(): PageData['args']['UserContext'] {
   return usePageDataContext().data.args.UserContext;
 }
+
+export function useUiHints(): PageData['args']['uiHints'] {
+  return usePageDataContext().data.args.uiHints;
+}

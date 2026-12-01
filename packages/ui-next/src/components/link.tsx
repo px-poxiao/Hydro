@@ -9,14 +9,27 @@ export interface LinkProps extends Omit<React.AnchorHTMLAttributes<HTMLAnchorEle
   to?: string;
   /** Params for route resolution when `to` is given. */
   params?: UrlParams;
+  /** Query string params appended to the resolved URL. */
+  query?: Record<string, string | number | undefined | null>;
+  /** Optional hash appended to the resolved URL. */
+  hash?: string;
 }
 
 function isModifiedEvent(e: React.MouseEvent): boolean {
   return e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
 }
 
+function buildQuery(query?: Record<string, string | number | undefined | null>): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(query || {})) {
+    if (value === undefined || value === null || value === '') continue;
+    result[key] = String(value);
+  }
+  return result;
+}
+
 export const Link: React.FC<React.PropsWithChildren<LinkProps>> = ({
-  href, to, params,
+  href, to, params, query, hash,
   onClick, target, download = false,
   children,
   ...rest
@@ -24,7 +37,11 @@ export const Link: React.FC<React.PropsWithChildren<LinkProps>> = ({
   const buildUrl = useBuildUrl();
   const navigate = useNavigate();
 
-  const resolvedHref = useMemo(() => (to ? buildUrl(to, params) : (href ?? '#')), [buildUrl, href, to, params]);
+  const resolvedHref = useMemo(() => {
+    const base = to ? buildUrl(to, params, buildQuery(query)) : (href ?? '#');
+    if (!hash || base === '#') return base;
+    return `${base}${base.includes('#') ? '' : '#'}${hash.replace(/^#/, '')}`;
+  }, [buildUrl, href, to, params, query, hash]);
 
   const handleClick = useCallback(
     (e: React.MouseEvent<HTMLAnchorElement>) => {

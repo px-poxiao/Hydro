@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   DownloadIcon, FlagIcon, TrophyIcon, UserIcon,
 } from '../components/icons';
@@ -11,7 +12,7 @@ import type {
   Pdoc, Rdoc, Tdoc, UiHints, UserDoc,
 } from '../types/hydro';
 import {
-  formatDateTime, getScoreColor, objectIdDate, STATUS_TEXTS, statusClass,
+  formatDateTime, getScoreColor, objectIdDate, STATUS, STATUS_TEXTS, statusClass,
 } from '../utils/contest';
 import { rootUserClass } from '../utils/user';
 
@@ -66,8 +67,10 @@ function judgeText(value: any): string {
 export default function RecordDetail() {
   const args = usePageData().args as unknown as RecordDetailArgs;
   const {
-    rdoc, udoc, pdoc, tdoc, rev, allRevs = {}, uiHints,
+    rdoc: initialRdoc, udoc, pdoc, tdoc, rev, allRevs = {}, uiHints,
   } = args;
+  const [local, setLocal] = useState(() => ({ id: initialRdoc._id, rdoc: initialRdoc }));
+  const rdoc = local.id === initialRdoc._id ? local.rdoc : initialRdoc;
   const hints = uiHints?.record;
   const status = rdoc.status;
   const statusKind = statusClass(status);
@@ -76,6 +79,39 @@ export default function RecordDetail() {
   const submitAt = objectIdDate(rdoc._id);
   const revisionList = Object.entries(allRevs)
     .sort((a, b) => new Date(b[1]).getTime() - new Date(a[1]).getTime());
+
+  const pending = status === STATUS.WAITING
+    || status === STATUS.JUDGING
+    || status === STATUS.COMPILING
+    || status === STATUS.FETCHED;
+
+  useEffect(() => {
+    if (rev || !pending) return undefined;
+    let alive = true;
+    const url = window.location.pathname + window.location.search;
+    const timer = window.setInterval(async () => {
+      try {
+        const res = await fetch(url, {
+          headers: {
+            Accept: 'application/json',
+            'x-hydro-inject': 'uicontext,usercontext,pagename,uihints',
+          },
+          cache: 'no-store',
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (alive && data?.rdoc) {
+          setLocal({ id: initialRdoc._id, rdoc: data.rdoc });
+        }
+      } catch {
+        // Keep the last known state and retry on the next tick.
+      }
+    }, 2000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [initialRdoc._id, pending, rev]);
 
   useDocumentTitle(`${pdoc?.title || t('Record')} - ${statusText}`);
 

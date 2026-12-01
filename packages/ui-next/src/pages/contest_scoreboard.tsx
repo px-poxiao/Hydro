@@ -11,6 +11,7 @@ import type {
   Pdoc, ScoreboardColumn, ScoreboardRow, Tdoc, Tsdoc, UiHints, UserDoc,
 } from '../types/hydro';
 import { formatDateTime, getScoreColor } from '../utils/contest';
+import { rootUserClass } from '../utils/user';
 
 interface ContestScoreboardArgs {
   tdoc: Tdoc;
@@ -131,7 +132,7 @@ export default function ContestScoreboard() {
               <StarIcon filled={starred} />
             </button>
             {user ? (
-              <Link to="user_detail" params={{ uid }} className="hx-rank-user-name">
+              <Link to="user_detail" params={{ uid }} className={`hx-rank-user-name${rootUserClass(user)}`}>
                 {user.displayName || user.uname}
               </Link>
             ) : (

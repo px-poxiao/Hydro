@@ -13,6 +13,7 @@ import type { Pdoc, Tdoc, Tsdoc, UserDoc } from '../types/hydro';
 import {
   formatDateTime, formatTimeRange, getContestPhase, ruleText,
 } from '../utils/contest';
+import { rootUserClass } from '../utils/user';
 
 interface HomeColumn {
   width?: number;
@@ -193,7 +194,7 @@ function RankingTable({ uids, udict }: { uids: number[], udict: Record<string, U
             <tr key={uid}>
               <td><span className="hx-rank-no">{index + 1}</span></td>
               <td>
-                <Link to="user_detail" params={{ uid }} className="hx-home-user">
+                <Link to="user_detail" params={{ uid }} className={`hx-home-user${rootUserClass(udoc)}`}>
                   {udoc?.displayName || udoc?.uname || `#${uid}`}
                 </Link>
               </td>

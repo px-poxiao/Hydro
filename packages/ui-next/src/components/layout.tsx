@@ -3,6 +3,7 @@ import { usePageData, useUserContext } from '../context/page-data';
 import { brandName } from '../globals';
 import { useBuildUrl } from '../hooks/use-build-url';
 import { t } from '../i18n';
+import { rootUserClass } from '../utils/user';
 import {
   BookIcon, ChevronLeftIcon, DiscussionIcon, FlagIcon, HomeIcon,
   LoginIcon, MenuIcon, TrophyIcon, UserIcon,
@@ -111,7 +112,7 @@ export default function DefaultLayout({ children }: React.PropsWithChildren) {
           {loggedIn ? (
             <>
               <Link to="home_messages" className="hx-top-link" title={t('Messages')}>消息</Link>
-              <Link to="user_detail" params={{ uid: user._id }} className="hx-top-user">{displayName}</Link>
+              <Link to="user_detail" params={{ uid: user._id }} className={`hx-top-user${rootUserClass(user)}`}>{displayName}</Link>
               <Link to="user_detail" params={{ uid: user._id }} className="hx-top-avatar" title={t('My Profile')}>
                 <Avatar user={user} size={34} />
               </Link>

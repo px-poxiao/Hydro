@@ -11,6 +11,7 @@ import type {
   Pdoc, Tdoc, UiHints, UserDoc,
 } from '../types/hydro';
 import { formatDateTime, ruleText } from '../utils/contest';
+import { rootUserClass } from '../utils/user';
 
 interface UserDetailArgs {
   isSelfProfile?: boolean;
@@ -52,7 +53,7 @@ export default function UserDetail() {
             <Avatar user={{ ...udoc, avatarUrl }} size={96} />
           </div>
           <div className="hx-user-hero-main">
-            <h1>{displayName}</h1>
+            <h1><span className={rootUserClass(udoc).trim() || undefined}>{displayName}</span></h1>
             <p className="hx-user-hero-meta">
               <span>{t('UID')}: {udoc._id}</span>
               <span>{t('Registered at')} {formatDateTime(udoc.regat)}</span>

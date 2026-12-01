@@ -461,6 +461,10 @@ class UserModel {
         for (const udoc of vudocs) udict[udoc._id] = udoc;
         if (showPrivateInfo) {
             for (const dudoc of dudocs) Object.assign(udict[dudoc.uid], omit(dudoc, ['_id', 'uid']));
+        } else {
+            for (const dudoc of dudocs) {
+                if (udict[dudoc.uid] && dudoc.role) udict[dudoc.uid].role = dudoc.role;
+            }
         }
         for (const uid of uids) udict[uid] ||= { ...UserModel.defaultUser };
         for (const key in udict) {

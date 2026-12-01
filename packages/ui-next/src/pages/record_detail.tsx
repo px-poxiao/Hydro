@@ -13,6 +13,7 @@ import type {
 import {
   formatDateTime, getScoreColor, objectIdDate, STATUS_TEXTS, statusClass,
 } from '../utils/contest';
+import { rootUserClass } from '../utils/user';
 
 interface TestCase {
   id?: number;
@@ -97,7 +98,7 @@ export default function RecordDetail() {
               </Link>
             ) : <span>{t('Problem')}</span>}
             {udoc ? (
-              <Link to="user_detail" params={{ uid: udoc._id || rdoc.uid }}>
+              <Link to="user_detail" params={{ uid: udoc._id || rdoc.uid }} className={rootUserClass(udoc).trim() || undefined}>
                 <UserIcon className="hx-icon-sm" />{udoc.displayName || udoc.uname}
               </Link>
             ) : null}
@@ -199,7 +200,7 @@ export default function RecordDetail() {
             <div className="hx-info-row">
               <span>{t('Submit By')}</span>
               <b>{udoc ? (
-                <Link to="user_detail" params={{ uid: udoc._id || rdoc.uid }} className="hx-info-user">
+                <Link to="user_detail" params={{ uid: udoc._id || rdoc.uid }} className={`hx-info-user${rootUserClass(udoc)}`}>
                   {udoc.displayName || udoc.uname}
                 </Link>
               ) : `#${rdoc.uid}`}</b>

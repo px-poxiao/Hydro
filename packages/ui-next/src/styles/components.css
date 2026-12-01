@@ -207,6 +207,17 @@
   border: 1px solid rgba(34, 195, 230, 0.18);
 }
 
+/* Root-role usernames */
+.hx-user-root,
+.hx-user-root:visited {
+  color: var(--hx-purple) !important;
+}
+
+.hx-user-root:hover {
+  color: #6b46c1 !important;
+  text-decoration: underline;
+}
+
 /* Forms -------------------------------------------------------------------- */
 
 .hx-field {

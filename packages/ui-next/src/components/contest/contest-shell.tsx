@@ -182,11 +182,19 @@ function CountdownCard({ tdoc, tsdoc, hints }: {
   );
 }
 
-export function ContestInfoCard({ tdoc, tsdoc, ownerName }: { tdoc: Tdoc, tsdoc?: Tsdoc | null, ownerName?: string }) {
+export function ContestInfoCard({ tdoc, tsdoc, ownerName, ownerIsRoot }: {
+  tdoc: Tdoc;
+  tsdoc?: Tsdoc | null;
+  ownerName?: string;
+  ownerIsRoot?: boolean;
+}) {
   return (
     <section className="hx-card hx-side-card">
       <div className="hx-info-row"><span>{t('Contest ID')}</span><b>{tdoc.docId}</b></div>
-      <div className="hx-info-row"><span>{t('Contest host')}</span><b>{ownerName || `#${tdoc.owner}`}</b></div>
+      <div className="hx-info-row">
+        <span>{t('Contest host')}</span>
+        <b className={ownerIsRoot ? 'hx-user-root' : undefined}>{ownerName || `#${tdoc.owner}`}</b>
+      </div>
       <div className="hx-info-row"><span>{t('Rule')}</span><b><Tag color="gray">{ruleText(tdoc.rule)}</Tag></b></div>
       <div className="hx-info-row"><span>{t('Start at')}</span><b>{formatDateTime(tsdoc?.startAt || tdoc.beginAt)}</b></div>
       <div className="hx-info-row"><span>{t('End at')}</span><b>{formatDateTime(tsdoc?.endAt || tdoc.endAt)}</b></div>
@@ -250,6 +258,7 @@ export function ContestShell({
   wide,
   stats,
   ownerName,
+  ownerIsRoot,
   children,
   sidebar = true,
 }: {
@@ -260,6 +269,7 @@ export function ContestShell({
   wide?: boolean;
   stats?: { attend?: number, problems?: number };
   ownerName?: string;
+  ownerIsRoot?: boolean;
   children: React.ReactNode;
   sidebar?: boolean;
 }) {
@@ -271,7 +281,7 @@ export function ContestShell({
         {sidebar ? (
           <aside className="hx-contest-side">
             <CountdownCard tdoc={tdoc} tsdoc={tsdoc} hints={hints} />
-            <ContestInfoCard tdoc={tdoc} tsdoc={tsdoc} ownerName={ownerName} />
+            <ContestInfoCard tdoc={tdoc} tsdoc={tsdoc} ownerName={ownerName} ownerIsRoot={ownerIsRoot} />
             <ContestNavCard tdoc={tdoc} hints={hints} />
           </aside>
         ) : null}

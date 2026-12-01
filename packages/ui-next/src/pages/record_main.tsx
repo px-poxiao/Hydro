@@ -13,6 +13,7 @@ import type {
 import {
   formatDateTime, objectIdDate, ruleText,
   STATUS, STATUS_TEXTS } from '../utils/contest';
+import { rootUserClass } from '../utils/user';
 
 interface RecordMainArgs {
   page: number;
@@ -175,7 +176,7 @@ export default function RecordMain() {
                       <td>{problemLink(rdoc)}</td>
                       <td>
                         {udoc ? (
-                          <Link to="user_detail" params={{ uid: udoc._id || rdoc.uid }} className="hx-record-user">
+                          <Link to="user_detail" params={{ uid: udoc._id || rdoc.uid }} className={`hx-record-user${rootUserClass(udoc)}`}>
                             {udoc.displayName || udoc.uname}
                           </Link>
                         ) : <span className="hx-muted">#{rdoc.uid}</span>}

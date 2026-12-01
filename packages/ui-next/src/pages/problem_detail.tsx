@@ -16,6 +16,7 @@ import type {
 import {
   alphabet, getScoreColor, ruleText,
 } from '../utils/contest';
+import { rootUserClass } from '../utils/user';
 
 interface StatementEntry {
   name?: string;
@@ -319,7 +320,7 @@ export default function ProblemDetail() {
               <span>{t('Uploaded By')}</span>
               <b>
                 {owner_udoc || udoc ? (
-                  <Link to="user_detail" params={{ uid: (owner_udoc || udoc)!._id }} className="hx-info-user">
+                  <Link to="user_detail" params={{ uid: (owner_udoc || udoc)!._id }} className={`hx-info-user${rootUserClass(owner_udoc || udoc)}`}>
                     {(owner_udoc || udoc)!.displayName || (owner_udoc || udoc)!.uname}
                   </Link>
                 ) : '-'}

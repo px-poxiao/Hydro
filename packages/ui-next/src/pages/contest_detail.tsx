@@ -7,6 +7,7 @@ import { usePageData } from '../context/page-data';
 import { useDocumentTitle } from '../hooks/use-document-title';
 import { t } from '../i18n';
 import type { Tdoc, Tsdoc, UiHints, UserDoc } from '../types/hydro';
+import { isRootUser } from '../utils/user';
 
 interface ContestDetailArgs {
   tdoc: Tdoc;
@@ -31,6 +32,7 @@ export default function ContestDetail() {
       active="desc"
       stats={{ attend: tdoc.attend, problems: tdoc.pids?.length }}
       ownerName={udict[tdoc.owner]?.displayName || udict[tdoc.owner]?.uname}
+      ownerIsRoot={isRootUser(udict[tdoc.owner])}
     >
       <div className="hx-prose">
         {hints?.isOngoing ? (

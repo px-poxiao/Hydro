@@ -35,11 +35,11 @@ const PENDING_HTML = `<html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hydro</title>
+    <title>RJOI</title>
     <meta http-equiv="refresh" content="3">
 </head>
 <body>
-    <p>Hydro UI is building, please wait and refresh...</p>
+    <p>RJOI UI is building, please wait and refresh...</p>
 </body>
 </html>`;
 
@@ -448,7 +448,7 @@ export async function apply(ctx: Context) {
                     url: context.handler.context.req.url!,
                     route_map: ctx.server.routeMap,
                     endpoint: ctx.setting.get('server.url') || undefined,
-                    server_name: ctx.setting.get('server.name') || 'Hydro',
+                    server_name: ctx.setting.get('server.name') || 'RJOI',
                 }, serializer(false, context.handler)).replace(/</g, '\\u003c');
                 const ts = Date.now();
                 const devAssetUrl = (assetName: string) => `/plugins/0/${assetName}?_=${ts}`;
@@ -501,7 +501,7 @@ export async function apply(ctx: Context) {
                     url: context.handler.context.req.url!,
                     route_map: ctx.server.routeMap,
                     endpoint: ctx.setting.get('server.url') || undefined,
-                    server_name: ctx.setting.get('server.name') || 'Hydro',
+                    server_name: ctx.setting.get('server.name') || 'RJOI',
                     plugins_url: `/plugins/${hashes['plugins.js'] || HASH_FALLBACK}/plugins.js`,
                 }, serializer(false, context.handler)).replace(/</g, '\\u003c');
                 const prodAssetUrl = (assetName: string) => `/plugins/${hashes[assetName] || HASH_FALLBACK}/${assetName}`;

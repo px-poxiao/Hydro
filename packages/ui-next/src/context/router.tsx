@@ -85,7 +85,7 @@ export const RouterProvider: React.FC<React.PropsWithChildren> = ({ children }) 
           const body = await res.json();
           const pageName = res.headers.get('x-hydro-page') || '';
           const template = res.headers.get('x-hydro-template') || '';
-          console.log('[Hydro] data from', reqUrl, 'received:', body, 'pageName:', pageName);
+          console.log('[RJOI] data from', reqUrl, 'received:', body, 'pageName:', pageName);
 
           if (gen !== genRef.current) return false;
 
@@ -104,11 +104,11 @@ export const RouterProvider: React.FC<React.PropsWithChildren> = ({ children }) 
         } catch (e) {
           if (e instanceof DOMException && e.name === 'AbortError') {
             dispatch({ type: 'FETCH_ABORT' });
-            console.log('[Hydro] navigation to', url, 'aborted');
+            console.log('[RJOI] navigation to', url, 'aborted');
             return false;
           }
           lastError = e instanceof Error ? e : new Error(String(e));
-          console.warn('[Hydro] endpoint', ep, 'failed:', lastError.message);
+          console.warn('[RJOI] endpoint', ep, 'failed:', lastError.message);
           if (controller.signal.aborted) {
             // User-initiated abort propagated through AbortSignal.any
             dispatch({ type: 'FETCH_ABORT' });
@@ -117,7 +117,7 @@ export const RouterProvider: React.FC<React.PropsWithChildren> = ({ children }) 
         }
       }
 
-      console.error('[Hydro] all endpoints failed:', lastError);
+      console.error('[RJOI] all endpoints failed:', lastError);
       if (gen !== genRef.current) return false;
       dispatch({ type: 'FETCH_ERROR', error: lastError! });
       window.location.href = url;
@@ -140,7 +140,7 @@ export const RouterProvider: React.FC<React.PropsWithChildren> = ({ children }) 
   // If no server-side injection, fetch initial page data from the API
   useEffect(() => {
     if (!isInjected) {
-      console.log('[Hydro] no initial data injection found, fetching page data for current URL');
+      console.log('[RJOI] no initial data injection found, fetching page data for current URL');
       fetchPage(window.location.pathname + window.location.search, true);
     }
   }, [fetchPage]);

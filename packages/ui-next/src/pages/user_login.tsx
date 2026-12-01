@@ -1,7 +1,7 @@
 import { LoginIcon } from '../components/icons';
 import { Link } from '../components/link';
 import { usePageData } from '../context/page-data';
-import { serverName } from '../globals';
+import { brandName } from '../globals';
 import { useBuildUrl } from '../hooks/use-build-url';
 import { useDocumentTitle } from '../hooks/use-document-title';
 import { t } from '../i18n';
@@ -30,7 +30,7 @@ export default function UserLogin() {
       <div className="hx-auth-card">
         <div className="hx-auth-brand">
           <span className="hx-brand-dot" />
-          <span>{serverName}</span>
+          <span>{brandName}</span>
         </div>
         <h1 className="hx-auth-title">{t('Login')}</h1>
         <p className="hx-auth-subtitle">{t('Welcome back, sign in to continue.')}</p>

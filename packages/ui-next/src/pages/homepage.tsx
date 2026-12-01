@@ -5,7 +5,7 @@ import { Link } from '../components/link';
 import { Markdown } from '../components/markdown';
 import { Empty, Tag } from '../components/ui';
 import { usePageData } from '../context/page-data';
-import { serverName } from '../globals';
+import { brandName } from '../globals';
 import { useBuildUrl } from '../hooks/use-build-url';
 import { useDocumentTitle } from '../hooks/use-document-title';
 import { t } from '../i18n';
@@ -288,15 +288,14 @@ export default function Homepage() {
   const udict = args.udict || {};
   const domain = args.domain || {};
   const buildUrl = useBuildUrl();
-  const domainName = domain.ui?.name || domain.name || serverName;
-  useDocumentTitle(domainName === serverName ? undefined : domainName);
+  useDocumentTitle(t('Home'));
 
   return (
     <div className="hx-page hx-home">
       <section className="hx-home-hero">
         <div className="hx-home-hero-main">
           <span className="hx-home-hero-tag"><span className="hx-home-hero-dot" />{t('Welcome')}</span>
-          <h1>{domainName}</h1>
+          <h1>{brandName}</h1>
           <p>{domain.ui?.description || t('Start solving problems and join the contests.')}</p>
           <div className="hx-home-hero-actions">
             <Link to="problem_main" className="hx-btn hx-btn--primary">

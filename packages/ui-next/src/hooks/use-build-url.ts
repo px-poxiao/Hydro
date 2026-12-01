@@ -34,7 +34,7 @@ export function useBuildUrl() {
   return useCallback((name: string, params: UrlParams = {}, searchParams: Record<string, string> = {}): string => {
     const pattern = routeMap[name];
     if (!pattern) {
-      console.warn(`[Hydro] Unknown route: ${name}`);
+      console.warn(`[RJOI] Unknown route: ${name}`);
       return '#';
     }
 
@@ -47,7 +47,7 @@ export function useBuildUrl() {
       if (prefix) return `${prefix}${path}${search ? `?${search}` : ''}`;
       return `${path}${search ? `?${search}` : ''}`;
     } catch (e) {
-      console.error(`[Hydro] Failed to build URL for route "${name}":`, e);
+      console.error(`[RJOI] Failed to build URL for route "${name}":`, e);
       return '#';
     }
   }, [routeMap, getPrefix]);

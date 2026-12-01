@@ -20,8 +20,8 @@ export class SlotErrorBoundary extends React.Component<SlotErrorBoundaryProps, S
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
     const tag = this.props.label
-      ? `[Hydro] SlotErrorBoundary(${this.props.slotName}/${this.props.label})`
-      : `[Hydro] SlotErrorBoundary(${this.props.slotName})`;
+      ? `[RJOI] SlotErrorBoundary(${this.props.slotName}/${this.props.label})`
+      : `[RJOI] SlotErrorBoundary(${this.props.slotName})`;
     console.error(tag, error, info.componentStack);
   }
 

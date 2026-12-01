@@ -6,16 +6,17 @@ let injectionData: Record<string, any> = {};
 if (injectionEl) {
   try {
     injectionData = JSON.parse(injectionEl.textContent!);
-    console.log('[Hydro] initial data:', injectionData);
+    console.log('[RJOI] initial data:', injectionData);
   } catch (e) {
-    console.error('[Hydro] Failed to parse injection data:', e);
+    console.error('[RJOI] Failed to parse injection data:', e);
   }
 }
 
 export const isInjected: boolean = !!injectionData.HYDRO_INJECTED;
 export const hydroDomains: string[] = injectionData.hydro_domains ?? [];
 export const pluginsUrl: string | undefined = injectionData.plugins_url;
-export const serverName: string = injectionData.server_name || 'Hydro';
+export const serverName: string = injectionData.server_name || 'RJOI';
+export const brandName = 'RJOI';
 
 export interface CodeLangInfo {
   display?: string;

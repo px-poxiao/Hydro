@@ -7,10 +7,10 @@ import * as api from './api';
 import App from './app';
 import { PageDataProvider } from './context/page-data';
 import { RouterProvider } from './context/router';
-import { initialPage, pluginsUrl, serverName } from './globals';
+import { brandName, initialPage, pluginsUrl } from './globals';
 import { installPlugin } from './registry';
 
-document.title = serverName;
+document.title = brandName;
 
 declare global {
   interface Window {
@@ -31,16 +31,16 @@ async function loadPlugins() {
       await import(/* @vite-ignore */ pluginsUrl || '/plugins.js');
       plugins = window.__hydroPlugins || [];
     } catch (e) {
-      console.warn('[Hydro] Failed to load plugins:', e);
+      console.warn('[RJOI] Failed to load plugins:', e);
     }
   }
 
   for (const plugin of plugins) {
-    console.log(`[Hydro] Installing plugin: ${plugin.name}`);
+    console.log(`[RJOI] Installing plugin: ${plugin.name}`);
     try {
       installPlugin(plugin);
     } catch (e) {
-      console.error(`[Hydro] Failed to install plugin ${plugin.name}:`, e);
+      console.error(`[RJOI] Failed to install plugin ${plugin.name}:`, e);
     }
   }
 }

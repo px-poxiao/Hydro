@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { usePageData, useUserContext } from '../context/page-data';
-import { serverName } from '../globals';
+import { brandName } from '../globals';
 import { useBuildUrl } from '../hooks/use-build-url';
 import { t } from '../i18n';
 import {
@@ -105,7 +105,7 @@ export default function DefaultLayout({ children }: React.PropsWithChildren) {
         </button>
         <Link to="homepage" className="hx-brand">
           <span className="hx-brand-dot" />
-          <span>{serverName}</span>
+          <span>{brandName}</span>
         </Link>
         <div className="hx-topbar-right">
           {loggedIn ? (

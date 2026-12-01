@@ -1,6 +1,6 @@
 # @hydrooj/ui-next
 
-React frontend for Hydro. 本项目采用**渐进式迁移**：ui-next 只接管已经迁移的页面，
+React frontend for RJOI. 本项目采用**渐进式迁移**：ui-next 只接管已经迁移的页面，
 其余页面继续由 `ui-default`（Nunjucks）渲染，因此可以一页一页地重写整个前端而
 不会影响线上功能。
 

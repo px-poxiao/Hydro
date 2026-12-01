@@ -418,6 +418,15 @@ function buildStatementHtml(handler: any, template: string, body: Record<string,
     return ensureTag(pdoc.html ? xss.process(source) : markdown.render(source));
 }
 
+function stripProblemSource(body: Record<string, any>) {
+    if (body?.pdoc && typeof body.pdoc === 'object') {
+        body.pdoc = { ...body.pdoc };
+        delete body.pdoc.content;
+        delete body.pdoc.html;
+    }
+    delete body?.statements;
+}
+
 const injectedScripts = (resolve: (name: string) => string, viewLang: string) => [
     'code-langs.js',
     'locale-list.js',
@@ -442,6 +451,7 @@ export async function apply(ctx: Context) {
         response.body.uiHints = buildUiHints(c.handler, template, response.body);
         const statementHtml = buildStatementHtml(c.handler, template, response.body);
         if (statementHtml !== undefined) response.body.statementHtml = statementHtml;
+        if (template === 'problem_detail.html') stripProblemSource(response.body);
     });
 
     if (process.env.DEV) {
@@ -487,6 +497,7 @@ export async function apply(ctx: Context) {
                 if (legacy && (forceLegacy || !shouldUseNext(name))) return legacy.render(name, args, context);
                 const templateName = context.handler.response.template || name;
                 const statementHtml = buildStatementHtml(context.handler, templateName, args);
+                if (templateName === 'problem_detail.html') stripProblemSource(args);
                 const serialized = JSON.stringify({
                     HYDRO_INJECTED: true,
                     name: context.handler.context._matchedRouteName,
@@ -542,6 +553,7 @@ export async function apply(ctx: Context) {
                 const html = fs.readFileSync(indexHtml, 'utf-8');
                 const templateName = context.handler.response.template || name;
                 const statementHtml = buildStatementHtml(context.handler, templateName, args);
+                if (templateName === 'problem_detail.html') stripProblemSource(args);
                 const serialized = JSON.stringify({
                     HYDRO_INJECTED: true,
                     name: context.handler.context._matchedRouteName,

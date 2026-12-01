@@ -306,6 +306,17 @@ function buildUiHints(handler: any, template: string, body: Record<string, any>)
             canViewJudgeStatistics: handler.user.hasPriv(PRIV.PRIV_VIEW_JUDGE_STATISTICS),
         };
     }
+    if (template === 'record_detail.html') {
+        const rdoc = body?.rdoc || handler.rdoc;
+        const pdoc = body?.pdoc;
+        hints.record = {
+            canViewJudgeStatistics: handler.user.hasPriv(PRIV.PRIV_VIEW_JUDGE_STATISTICS),
+            canRejudge: handler.user.hasPerm(PERM.PERM_REJUDGE) && !rdoc?.files?.hack,
+            canHack: handler.user.hasPerm(PERM.PERM_SUBMIT_PROBLEM)
+                && !!pdoc?.config?.hackable && rdoc?.status === 1 && rdoc?.uid !== handler.user._id,
+            isOwn: rdoc?.uid === handler.user._id,
+        };
+    }
     if (template === 'problem_main.html' || template === 'problem_detail.html') {
         const pdoc = body?.pdoc || handler.pdoc;
         let categories: any[] = [];

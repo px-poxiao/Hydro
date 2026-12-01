@@ -112,6 +112,9 @@ export interface UiHints {
 
 export interface RecordHints {
   canViewJudgeStatistics: boolean;
+  canRejudge?: boolean;
+  canHack?: boolean;
+  isOwn?: boolean;
 }
 
 export interface ProblemHints {

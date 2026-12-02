@@ -328,6 +328,16 @@ function buildUiHints(handler: any, template: string, body: Record<string, any>)
             canViewPrivateInfo: handler.user.hasPerm(PERM.PERM_VIEW_USER_PRIVATE_INFO),
         };
     }
+    if (template === 'problem_solution.html') {
+        hints.solution = {
+            canCreate: handler.user.hasPerm(PERM.PERM_CREATE_PROBLEM_SOLUTION),
+            canVote: handler.user.hasPerm(PERM.PERM_VOTE_PROBLEM_SOLUTION),
+            canReply: handler.user.hasPerm(PERM.PERM_REPLY_PROBLEM_SOLUTION),
+            canEditSelf: handler.user.hasPerm(PERM.PERM_EDIT_PROBLEM_SOLUTION_SELF),
+            canDeleteSelf: handler.user.hasPerm(PERM.PERM_DELETE_PROBLEM_SOLUTION_SELF),
+            canDelete: handler.user.hasPerm(PERM.PERM_DELETE_PROBLEM_SOLUTION),
+        };
+    }
     if (template === 'record_main.html') {
         hints.record = {
             canViewJudgeStatistics: handler.user.hasPriv(PRIV.PRIV_VIEW_JUDGE_STATISTICS),

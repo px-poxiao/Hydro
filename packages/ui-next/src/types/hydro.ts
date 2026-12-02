@@ -109,7 +109,17 @@ export interface UiHints {
   record?: RecordHints;
   user?: UserHints;
   contestEdit?: ContestEditHints;
+  solution?: SolutionHints;
   [key: string]: any;
+}
+
+export interface SolutionHints {
+  canCreate: boolean;
+  canVote: boolean;
+  canReply: boolean;
+  canEditSelf: boolean;
+  canDeleteSelf: boolean;
+  canDelete: boolean;
 }
 
 export interface ContestEditHints {

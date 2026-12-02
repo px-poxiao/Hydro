@@ -328,7 +328,7 @@ function buildUiHints(handler: any, template: string, body: Record<string, any>)
             isOwn: rdoc?.uid === handler.user._id,
         };
     }
-    if (template === 'problem_main.html' || template === 'problem_detail.html') {
+    if (template === 'problem_main.html' || template === 'problem_detail.html' || template === 'problem_submit.html') {
         const pdoc = body?.pdoc || handler.pdoc;
         let categories: any[] = [];
         try {
@@ -348,6 +348,7 @@ function buildUiHints(handler: any, template: string, body: Record<string, any>)
                 || handler.user.hasPerm(PERM.PERM_EDIT_PROBLEM)),
             isContestMode: !!body?.tdoc,
             categories,
+            defaultLang: handler.user.codeLang,
         };
     }
     const tdoc = body?.tdoc || handler.tdoc;

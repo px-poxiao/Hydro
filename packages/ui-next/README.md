@@ -9,6 +9,7 @@ React frontend for RJOI. 本项目采用**渐进式迁移**：ui-next 只接管�
 - 首页 `main.html`
 - 题库 `problem_main.html`
 - 题目详情 `problem_detail.html`
+- 提交代码 `problem_submit.html`
 - 评测记录 `record_main.html`
 - 记录详情 `record_detail.html`
 - 用户主页 `user_detail.html`

@@ -1,0 +1,150 @@
+.hx-submit-page {
+  gap: 18px;
+}
+
+.hx-submit-head {
+  padding: 16px 20px;
+}
+
+.hx-submit-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.hx-submit-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hx-submit-title h1 {
+  color: #16233a;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.hx-submit-title p {
+  margin-top: 3px;
+  color: var(--hx-text-3);
+  font-size: 12.5px;
+}
+
+.hx-submit-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hx-submit-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 18px;
+  align-items: start;
+}
+
+.hx-submit-card {
+  overflow: hidden;
+}
+
+.hx-submit-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.hx-submit-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--hx-line-soft);
+  background: #fafbfd;
+  flex-wrap: wrap;
+}
+
+.hx-submit-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--hx-text-2);
+  font-size: 12.5px;
+}
+
+.hx-submit-hint {
+  color: var(--hx-text-3);
+  font-size: 11.5px;
+}
+
+.hx-submit-toolbar .hx-btn {
+  margin-left: auto;
+}
+
+.hx-submit-editor {
+  width: 100%;
+  min-height: 520px;
+  padding: 16px 18px;
+  border: none;
+  outline: none;
+  resize: vertical;
+  background: #fff;
+  color: #22272e;
+  font-family: var(--hx-mono);
+  font-size: 13.5px;
+  line-height: 1.75;
+  tab-size: 4;
+}
+
+.hx-submit-editor::placeholder {
+  color: #b8c0cc;
+}
+
+.hx-submit-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border-top: 1px solid var(--hx-line-soft);
+  color: var(--hx-text-2);
+  font-size: 12.5px;
+  flex-wrap: wrap;
+}
+
+.hx-submit-file label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hx-submit-file input {
+  font-size: 12px;
+}
+
+.hx-submit-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+@media (max-width: 960px) {
+  .hx-submit-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hx-submit-side {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .hx-submit-editor {
+    min-height: 360px;
+  }
+}

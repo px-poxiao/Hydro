@@ -132,6 +132,7 @@ export interface ProblemHints {
   canEdit: boolean;
   isContestMode: boolean;
   categories: [string, string[]][];
+  defaultLang?: string;
 }
 
 export interface ScoreboardColumn {

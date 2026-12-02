@@ -9,6 +9,7 @@ registerPage('problem_submit', () => import('./problem_submit'));
 registerPage('problem_edit', () => import('./problem_edit'));
 registerPage('contest_edit', () => import('./contest_edit'));
 registerPage('problem_solution', () => import('./problem_solution'));
+registerPage('home_messages', () => import('./home_messages'));
 registerPage('record_main', () => import('./record_main'));
 registerPage('record_detail', () => import('./record_detail'));
 registerPage('user_detail', () => import('./user_detail'));

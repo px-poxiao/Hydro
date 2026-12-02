@@ -23,6 +23,7 @@ export const MIGRATED_TEMPLATES = [
     'user_login.html',
     'user_register.html',
     'home_messages.html',
+    'manage_user_priv.html',
     'contest_main.html',
     'contest_edit.html',
     'contest_detail.html',

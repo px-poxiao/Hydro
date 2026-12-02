@@ -1,0 +1,89 @@
+.hx-user-manage-page {
+  gap: 18px;
+}
+
+.hx-user-manage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  flex-wrap: wrap;
+}
+
+.hx-user-manage-head .hx-page-title {
+  font-size: 19px;
+}
+
+.hx-user-manage-head .hx-page-subtitle code,
+.hx-user-manage-list code,
+.hx-user-priv-item code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #f2f5f9;
+  color: var(--hx-text-2);
+  font-family: var(--hx-mono);
+  font-size: 11.5px;
+}
+
+.hx-user-manage-list {
+  overflow: hidden;
+}
+
+.hx-user-manage-name {
+  color: var(--hx-brand);
+  font-weight: 500;
+}
+
+.hx-user-manage-name:hover {
+  text-decoration: underline;
+}
+
+.hx-user-manage-list tr .hx-tag {
+  margin-left: 6px;
+}
+
+.hx-user-priv-editor {
+  padding: 17px 19px;
+}
+
+.hx-user-priv-editor-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hx-user-priv-editor-head .hx-block-title {
+  margin-bottom: 4px;
+}
+
+.hx-user-priv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 7px 14px;
+  max-height: 300px;
+  margin: 14px 0;
+  overflow-y: auto;
+}
+
+.hx-user-priv-item {
+  align-items: flex-start;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.hx-user-priv-item code {
+  margin-left: 3px;
+}
+
+.hx-user-priv-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hx-user-priv-actions form {
+  display: inline-flex;
+}

@@ -108,7 +108,16 @@ export interface UiHints {
   problem?: ProblemHints;
   record?: RecordHints;
   user?: UserHints;
+  contestEdit?: ContestEditHints;
   [key: string]: any;
+}
+
+export interface ContestEditHints {
+  isCreate: boolean;
+  canAutoHide: boolean;
+  canDelete: boolean;
+  invitationCode: string;
+  files: { name: string, size?: number, url: string }[];
 }
 
 export interface UserHints {

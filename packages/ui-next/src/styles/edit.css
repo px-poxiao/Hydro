@@ -61,6 +61,16 @@
   grid-column: span 2;
 }
 
+.hx-edit-field-full {
+  grid-column: 1 / -1;
+}
+
+.hx-edit-danger-note {
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
 .hx-edit-checkbox {
   align-self: end;
   height: 36px;

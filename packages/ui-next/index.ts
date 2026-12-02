@@ -305,6 +305,22 @@ function buildUiHints(handler: any, template: string, body: Record<string, any>)
     if (template === 'contest_main.html') {
         hints.canCreateContest = handler.user?.hasPerm(PERM.PERM_CREATE_CONTEST) ?? false;
     }
+    if (template === 'contest_edit.html') {
+        const tdoc = body?.tdoc || handler.tdoc;
+        hints.contestEdit = {
+            isCreate: !tdoc,
+            canAutoHide: handler.user.hasPerm(PERM.PERM_EDIT_PROBLEM),
+            canDelete: !!tdoc && (handler.user.own(tdoc) || handler.user.hasPerm(PERM.PERM_EDIT_CONTEST)),
+            invitationCode: tdoc?._code || '',
+            files: (body?.files || tdoc?.files || []).map((file: any) => ({
+                name: file.name,
+                size: file.size,
+                url: tdoc ? handler.url('contest_file_download', {
+                    tid: tdoc.docId, filename: file.name, type: 'public',
+                }) : '',
+            })),
+        };
+    }
     if (template === 'user_detail.html') {
         const udoc = body?.udoc || handler.udoc;
         hints.user = {

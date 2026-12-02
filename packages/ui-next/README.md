@@ -17,6 +17,7 @@ React frontend for RJOI. 本项目采用**渐进式迁移**：ui-next 只接管�
 - 登录 `user_login.html`
 - 注册 `user_register.html`
 - 比赛列表 `contest_main.html`
+- 添加/编辑比赛 `contest_edit.html`
 - 比赛详情 `contest_detail.html`
 - 比赛题目列表 / 提交 / 公告 `contest_problemlist.html`
 - 比赛排行榜 `contest_scoreboard.html`

@@ -328,7 +328,8 @@ function buildUiHints(handler: any, template: string, body: Record<string, any>)
             isOwn: rdoc?.uid === handler.user._id,
         };
     }
-    if (template === 'problem_main.html' || template === 'problem_detail.html' || template === 'problem_submit.html') {
+    if (template === 'problem_main.html' || template === 'problem_detail.html'
+        || template === 'problem_submit.html' || template === 'problem_edit.html') {
         const pdoc = body?.pdoc || handler.pdoc;
         let categories: any[] = [];
         try {

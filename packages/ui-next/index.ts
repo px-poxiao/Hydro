@@ -412,6 +412,22 @@ function buildUiHints(handler: any, template: string, body: Record<string, any>)
     return hints;
 }
 
+function rewriteStatementFileLinks(content: string, pdoc: any, tid?: string): string {
+    return content.replace(/file:\/\/([^ \n)\\"]+)/g, (raw: string) => {
+        const info = raw.match(/file:\/\/([^ \n)\\"]+)/);
+        if (!info) return raw;
+        const fileinfo = info[1];
+        let filename = fileinfo.split('?')[0];
+        try {
+            filename = decodeURIComponent(filename);
+        } catch {
+            // Keep the original file name.
+        }
+        if (!pdoc?.additional_file?.find((file: any) => file.name === filename)) return raw;
+        return `./${pdoc.docId}/file/${fileinfo}${tid ? `${fileinfo.includes('?') ? '&' : '?'}tid=${tid}` : ''}`;
+    });
+}
+
 function buildStatementHtml(handler: any, template: string, body: Record<string, any>): string | undefined {
     if (template !== 'problem_detail.html') return undefined;
     const pdoc = body?.pdoc || handler.pdoc;
@@ -426,7 +442,12 @@ function buildStatementHtml(handler: any, template: string, body: Record<string,
         if (!candidates.length) candidates = statements.filter((entry: any) => entry.lang?.startsWith(language));
         if (!candidates.length) candidates = statements;
         const entry = (query.file && candidates.find((item: any) => item.name === query.file)) || candidates[0];
-        if (entry) return renderStatement(entry, { pdoc, tid });
+        if (entry) {
+            const renderedEntry = entry.content
+                ? { ...entry, content: rewriteStatementFileLinks(entry.content, pdoc, tid) }
+                : entry;
+            return renderStatement(renderedEntry, { pdoc, tid });
+        }
     }
     if (!pdoc.content) return '';
     let content = pdoc.content;
@@ -443,7 +464,8 @@ function buildStatementHtml(handler: any, template: string, body: Record<string,
         else content = content[langs[0]];
     }
     const source = typeof content === 'string' ? content : String(content ?? '');
-    return ensureTag(pdoc.html ? xss.process(source) : markdown.render(source));
+    const rewritten = rewriteStatementFileLinks(source, pdoc, tid);
+    return ensureTag(pdoc.html ? xss.process(rewritten) : markdown.render(rewritten));
 }
 
 function stripProblemSource(body: Record<string, any>) {

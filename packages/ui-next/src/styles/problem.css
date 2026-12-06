@@ -205,49 +205,50 @@
 /* Problem detail                                                            */
 /* ------------------------------------------------------------------------- */
 
-.hx-problem-detail-head {
-  padding: 17px 20px 13px;
+.hx-problem-detail-page {
+  gap: 12px;
 }
 
-.hx-problem-detail-title-row {
+.hx-problem-detail-head {
+  padding: 18px 20px 14px;
+}
+
+.hx-problem-head-top {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
 }
 
-.hx-problem-detail-title {
+.hx-problem-title {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   min-width: 0;
   flex-wrap: wrap;
-}
-
-.hx-problem-detail-title h1 {
-  min-width: 0;
   color: #16233a;
   font-size: 19px;
-  font-weight: 700;
-  line-height: 1.45;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.hx-problem-title-text {
+  min-width: 0;
   word-break: break-word;
 }
 
-.hx-problem-detail-index {
+.hx-problem-contest-tag {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-width: 34px;
-  height: 27px;
-  padding: 0 8px;
-  border-radius: 6px;
-  background: #eef3fb;
-  color: #3a7bd5;
-  font-family: var(--hx-mono);
-  font-size: 13px;
-  font-weight: 700;
-  flex: none;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 4px;
+  background: var(--hx-brand-softer);
+  color: var(--hx-brand);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .hx-problem-star-form {
@@ -255,25 +256,29 @@
   margin: 0;
 }
 
-.hx-problem-meta {
+.hx-problem-head-actions {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
-  color: var(--hx-text-3);
-  font-size: 12.5px;
+  margin-left: auto;
   flex-wrap: wrap;
 }
 
-.hx-problem-contest-ref {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: 4px;
+.hx-problem-head-actions .hx-btn {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 6px;
+  font-size: 13.5px;
 }
 
-.hx-problem-contest-ref a {
+.hx-problem-head-actions .hx-btn--ghost {
   color: var(--hx-brand);
+}
+
+.hx-contest-problem-nav-row {
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--hx-line-soft);
 }
 
 .hx-contest-problem-nav {
@@ -334,14 +339,14 @@
 
 .hx-problem-detail-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 20px;
   align-items: start;
 }
 
 .hx-problem-statement {
-  min-height: 420px;
-  padding: 0 24px 24px;
+  min-height: 360px;
+  padding: 0 24px 20px;
 }
 
 .hx-statement-tabs {
@@ -384,8 +389,78 @@
 .hx-problem-detail-side {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
   min-width: 0;
+}
+
+.hx-problem-info-card {
+  padding: 20px 22px;
+}
+
+.hx-problem-info-card .hx-block-title {
+  margin-bottom: 13px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #eef1f6;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.hx-problem-info-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.hx-problem-info-table tr {
+  border-bottom: 1px solid #f2f5f9;
+}
+
+.hx-problem-info-table tr:last-child {
+  border-bottom: none;
+}
+
+.hx-problem-info-table th {
+  width: 72px;
+  padding: 11px 0;
+  color: #8a94a3;
+  font-weight: 500;
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.hx-problem-info-table td {
+  padding: 11px 0;
+  color: #22272e;
+  font-weight: 500;
+  text-align: right;
+  vertical-align: middle;
+  word-break: break-word;
+}
+
+.hx-problem-info-table .hx-problem-td-pid {
+  color: var(--hx-brand);
+  font-family: var(--hx-mono);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.hx-problem-info-table .hx-problem-td-user a {
+  color: var(--hx-brand);
+}
+
+.hx-problem-info-table .hx-problem-td-diff {
+  font-weight: 700;
+}
+
+.hx-problem-info-table .hx-problem-td-tags {
+  line-height: 1.2;
+  white-space: normal;
+}
+
+.hx-problem-info-table .hx-problem-td-tags .hx-tag {
+  margin: 2px 0 2px 4px;
+  font-size: 12px;
 }
 
 .hx-problem-actions {

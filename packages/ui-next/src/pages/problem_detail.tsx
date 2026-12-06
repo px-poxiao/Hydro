@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { ContestInfoCard } from '../components/contest/contest-shell';
 import {
   CheckIcon, EditIcon, FileIcon, FlagIcon, SendIcon, StarIcon, TrophyIcon,
 } from '../components/icons';
@@ -12,9 +13,7 @@ import { t } from '../i18n';
 import type {
   Pdoc, ScratchDoc, Tdoc, Tsdoc, UiHints, UserDoc,
 } from '../types/hydro';
-import {
-  alphabet, getScoreColor, ruleText,
-} from '../utils/contest';
+import { alphabet, getScoreColor, ruleText } from '../utils/contest';
 import { rootUserClass } from '../utils/user';
 
 interface ProblemDetailArgs {
@@ -46,16 +45,19 @@ function langName(lang?: string): string {
   return LANG_NAMES[lang] || LANG_NAMES[lang.split('_')[0]] || lang;
 }
 
-function problemType(config: any): string {
-  const type = typeof config === 'string' ? 'unknown' : config?.type || 'default';
-  const map: Record<string, string> = {
-    default: t('Traditional'),
-    objective: t('Objective'),
-    submit_answer: t('Submit Answer'),
-    remote_judge: t('Remote Judge'),
-    unknown: t('Unknown'),
-  };
-  return map[type] || type;
+function formatTime(ms?: number): string {
+  if (ms === undefined) return '-';
+  return ms > 0 && ms % 1000 === 0 ? `${ms / 1000}s` : `${ms}ms`;
+}
+
+function formatMemory(mb?: number): string {
+  return mb === undefined ? '-' : `${mb}MB`;
+}
+
+function problemTitle(pid: string, title?: string): string {
+  const name = (title || '').trim();
+  if (!name) return pid;
+  return name.toUpperCase().includes(pid.toUpperCase()) ? name : `${pid} ${name}`;
 }
 
 export default function ProblemDetail() {
@@ -67,11 +69,10 @@ export default function ProblemDetail() {
   } = args;
   const hints = uiHints?.problem;
   const buildUrl = useBuildUrl();
-  const pid = pdoc.pid || pdoc.docId;
+  const pid = String(pdoc.pid || pdoc.docId);
   const tid = tdoc?.docId;
   const config = pdoc.config;
   const isContest = !!tdoc;
-  const contestIndex = tdoc?.pids?.indexOf(pdoc.docId) ?? -1;
   const modeAllowsSubmit = !isContest || mode === 'contest' || mode === 'correction';
 
   const query = useMemo(() => {
@@ -89,25 +90,37 @@ export default function ProblemDetail() {
   const detailQuery: Record<string, string> = isContest && tid ? { tid } : {};
   const info = (config && typeof config === 'object') ? config : {};
   const timeText = info.timeMin !== undefined
-    ? (info.timeMin === info.timeMax ? `${info.timeMin}ms` : `${info.timeMin}~${info.timeMax}ms`)
-    : '';
+    ? (info.timeMin === info.timeMax ? formatTime(info.timeMin) : `${info.timeMin}~${info.timeMax}ms`)
+    : '-';
   const memoryText = info.memoryMin !== undefined
-    ? (info.memoryMin === info.memoryMax ? `${info.memoryMin}MiB` : `${info.memoryMin}~${info.memoryMax}MiB`)
-    : '';
+    ? (info.memoryMin === info.memoryMax ? formatMemory(info.memoryMin) : `${info.memoryMin}~${info.memoryMax}MB`)
+    : '-';
   const detailHref = buildUrl('problem_detail', { pid }, detailQuery);
   const showStar = !isContest && uiHints?.isLoggedIn;
   const status = psdoc?.status;
+  const author = owner_udoc || udoc;
+  const uiDomain = pageData.args.UiContext?.domain || {};
+  const bankName = isContest ? t('Contest') : (uiDomain.name || uiDomain.displayName || 'RJOI');
+  const acceptance = pdoc.nSubmit
+    ? `${Math.round(((pdoc.nAccept || 0) / pdoc.nSubmit) * 100)}%`
+    : '-';
 
   return (
     <div className="hx-page hx-problem-detail-page">
       <section className="hx-card hx-problem-detail-head">
-        <div className="hx-problem-detail-title-row">
-          <div className="hx-problem-detail-title">
-            <span className="hx-problem-detail-index">
-              {isContest && contestIndex >= 0 ? alphabet(contestIndex) : `#${pid}`}
-            </span>
-            <h1>{pdoc.title}</h1>
-            {status !== undefined ? <RecordStatusBadge status={status} score={psdoc?.score} showScore /> : null}
+        <div className="hx-problem-head-top">
+          <h1 className="hx-problem-title">
+            <span className="hx-problem-title-text">{problemTitle(pid, pdoc.title)}</span>
+            {isContest && tdoc ? (
+              <Link
+                to="contest_detail"
+                params={{ tid }}
+                className="hx-problem-contest-tag"
+                title={tdoc.title}
+              >
+                {t('Contest')} #{String(tid).slice(-6)}
+              </Link>
+            ) : null}
             {showStar ? (
               <form method="post" action={detailHref} className="hx-problem-star-form">
                 <input type="hidden" name="operation" value="star" />
@@ -117,8 +130,29 @@ export default function ProblemDetail() {
                 </button>
               </form>
             ) : null}
+          </h1>
+          <div className="hx-problem-head-actions">
+            {hints?.canSubmit && modeAllowsSubmit ? (
+              <Link to="problem_submit" params={{ pid }} query={submitQuery} className="hx-btn hx-btn--primary hx-btn--sm">
+                <SendIcon className="hx-icon-sm" />{t('Submit Problem')}
+              </Link>
+            ) : null}
+            {hints?.canViewSolution ? (
+              <Link to="problem_solution" params={{ pid }} className="hx-btn hx-btn--ghost hx-btn--sm">
+                <CheckIcon className="hx-icon-sm" />{t('View Solutions')}
+              </Link>
+            ) : null}
+            <Link
+              to="record_main"
+              query={{ pid, ...(tid ? { tid } : {}) }}
+              className="hx-btn hx-btn--ghost hx-btn--sm"
+            >
+              <FlagIcon className="hx-icon-sm" />{t('Submissions')}
+            </Link>
           </div>
-          {isContest && tdoc?.pids?.length ? (
+        </div>
+        {isContest && tdoc?.pids?.length ? (
+          <div className="hx-contest-problem-nav-row">
             <div className="hx-contest-problem-nav">
               <Link to="contest_problemlist" params={{ tid }} className="hx-contest-problem-nav-home">
                 <TrophyIcon className="hx-icon-sm" />{t('Problem List')}
@@ -138,22 +172,10 @@ export default function ProblemDetail() {
                   </Link>
                 );
               })}
-            </div>
-          ) : null}
-        </div>
-        <div className="hx-problem-meta">
-          {!isContest ? <span>{t('ID')}: {pdoc.docId}</span> : null}
-          <Tag color="gray">{problemType(config)}</Tag>
-          {timeText ? <span>{timeText}</span> : null}
-          {memoryText ? <span>{memoryText}</span> : null}
-          {pdoc.tag?.map((tag) => <Tag key={tag} color="teal">{tag}</Tag>)}
-          {isContest && tdoc ? (
-            <span className="hx-problem-contest-ref">
-              <Link to="contest_detail" params={{ tid }}>{tdoc.title}</Link>
               <Tag color="purple">{ruleText(tdoc.rule)}</Tag>
-            </span>
-          ) : null}
-        </div>
+            </div>
+          </div>
+        ) : null}
       </section>
 
       <div className="hx-problem-detail-layout">
@@ -205,6 +227,11 @@ export default function ProblemDetail() {
               <p>{t('No submission language available for this problem.')}</p>
             </blockquote>
           ) : null}
+          {!pdoc.data?.length && !pdoc.reference ? (
+            <blockquote className="hx-blockquote hx-blockquote--warn">
+              <p>{t('No testdata at current.')}</p>
+            </blockquote>
+          ) : null}
 
           {statementHtml ? (
             <div className="hx-markdown" dangerouslySetInnerHTML={{ __html: statementHtml }} />
@@ -217,14 +244,66 @@ export default function ProblemDetail() {
         </section>
 
         <aside className="hx-problem-detail-side">
+          <section className="hx-card hx-problem-side-card hx-problem-info-card">
+            <h3 className="hx-block-title">{t('Problem Info')}</h3>
+            <table className="hx-problem-info-table">
+              <tbody>
+                <tr>
+                  <th>{t('Problem ID')}</th>
+                  <td className="hx-problem-td-pid">{pid}</td>
+                </tr>
+                <tr>
+                  <th>{t('Author')}</th>
+                  <td className="hx-problem-td-user">
+                    {author ? (
+                      <Link to="user_detail" params={{ uid: author._id }} className={rootUserClass(author)}>
+                        {author.displayName || author.uname}
+                      </Link>
+                    ) : '-'}
+                  </td>
+                </tr>
+                <tr><th>{t('Time Limit')}</th><td>{timeText}</td></tr>
+                <tr><th>{t('Memory Limit')}</th><td>{memoryText}</td></tr>
+                <tr>
+                  <th>{t('Difficulty')}</th>
+                  <td
+                    className="hx-problem-td-diff"
+                    style={pdoc.difficulty ? { color: getScoreColor(Number(pdoc.difficulty) * 10) } : undefined}
+                  >
+                    {pdoc.difficulty || '-'}
+                  </td>
+                </tr>
+                <tr><th>{t('Bank')}</th><td>{bankName}</td></tr>
+                <tr>
+                  <th>{t('Tags')}</th>
+                  <td className="hx-problem-td-tags">
+                    {pdoc.tag?.length
+                      ? pdoc.tag.map((tag) => <Tag key={tag} color="teal">{tag}</Tag>)
+                      : '-'}
+                  </td>
+                </tr>
+                {!isContest ? (
+                  <>
+                    <tr><th>{t('Solved By')}</th><td>{pdoc.nAccept ?? 0}</td></tr>
+                    <tr><th>{t('Total Submissions')}</th><td>{pdoc.nSubmit ?? 0}</td></tr>
+                    <tr><th>{t('Acceptance rate')}</th><td>{acceptance}</td></tr>
+                  </>
+                ) : null}
+                {status !== undefined ? (
+                  <tr>
+                    <th>{t('Status')}</th>
+                    <td><RecordStatusBadge status={status} score={psdoc?.score} showScore /></td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </section>
+
+          {isContest && tdoc ? <ContestInfoCard tdoc={tdoc} tsdoc={tsdoc} /> : null}
+
           <section className="hx-card hx-problem-side-card">
             <h3 className="hx-block-title">{t('Actions')}</h3>
             <div className="hx-problem-actions">
-              {hints?.canSubmit && modeAllowsSubmit ? (
-                <Link to="problem_submit" params={{ pid }} query={submitQuery} className="hx-btn hx-btn--primary hx-btn--block">
-                  <SendIcon className="hx-icon-sm" />{t('Submit')}
-                </Link>
-              ) : null}
               {isContest && mode !== 'contest' ? (
                 <Link to="problem_detail" params={{ pid }} className="hx-btn hx-btn--ghost hx-btn--block">
                   <FlagIcon className="hx-icon-sm" />{t('Open in Problem Set')}
@@ -247,9 +326,16 @@ export default function ProblemDetail() {
                 <TrophyIcon className="hx-icon-sm" />{t('Statistics')}
               </Link>
               {hints?.canEdit ? (
-                <Link to="problem_edit" params={{ pid }} className="hx-side-nav-link">
-                  <EditIcon className="hx-icon-sm" />{t('Edit')}
-                </Link>
+                <>
+                  <Link to="problem_edit" params={{ pid }} className="hx-side-nav-link">
+                    <EditIcon className="hx-icon-sm" />{t('Edit')}
+                  </Link>
+                  {!isContest && !pdoc.reference ? (
+                    <Link to="problem_config" params={{ pid }} className="hx-side-nav-link">
+                      <TrophyIcon className="hx-icon-sm" />{t('Judge Config')}
+                    </Link>
+                  ) : null}
+                </>
               ) : null}
               {hints?.canRejudge && !isContest ? (
                 <form method="post" action={detailHref}>
@@ -260,38 +346,6 @@ export default function ProblemDetail() {
                 </form>
               ) : null}
             </div>
-          </section>
-
-          <section className="hx-card hx-problem-side-card">
-            <h3 className="hx-block-title">{t('Information')}</h3>
-            <div className="hx-info-row"><span>{t('Type')}</span><b>{problemType(config)}</b></div>
-            {timeText ? <div className="hx-info-row"><span>{t('Time Limit')}</span><b>{timeText}</b></div> : null}
-            {memoryText ? <div className="hx-info-row"><span>{t('Memory Limit')}</span><b>{memoryText}</b></div> : null}
-            <div className="hx-info-row">
-              <span>{t('Uploaded By')}</span>
-              <b>
-                {owner_udoc || udoc ? (
-                  <Link to="user_detail" params={{ uid: (owner_udoc || udoc)!._id }} className={`hx-info-user${rootUserClass(owner_udoc || udoc)}`}>
-                    {(owner_udoc || udoc)!.displayName || (owner_udoc || udoc)!.uname}
-                  </Link>
-                ) : '-'}
-              </b>
-            </div>
-            {!isContest ? (
-              <>
-                <div className="hx-info-row"><span>{t('Tried')}</span><b>{pdoc.nSubmit ?? 0}</b></div>
-                <div className="hx-info-row"><span>{t('Accepted')}</span><b>{pdoc.nAccept ?? 0}</b></div>
-                {pdoc.difficulty ? (
-                  <div className="hx-info-row">
-                    <span>{t('Difficulty')}</span>
-                    <b style={{ color: getScoreColor(Number(pdoc.difficulty) * 10) }}>{pdoc.difficulty}</b>
-                  </div>
-                ) : null}
-              </>
-            ) : null}
-            {status !== undefined ? (
-              <div className="hx-info-row"><span>{t('Status')}</span><b><RecordStatusBadge status={status} score={psdoc?.score} showScore /></b></div>
-            ) : null}
           </section>
         </aside>
       </div>

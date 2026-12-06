@@ -7,6 +7,7 @@ import { useBuildUrl } from '../hooks/use-build-url';
 import { useDocumentTitle } from '../hooks/use-document-title';
 import { t } from '../i18n';
 import type { Pdoc, UiHints } from '../types/hydro';
+import { difficultyLabel } from '../utils/difficulty';
 
 interface StatementEntry {
   name: string;
@@ -122,7 +123,7 @@ export default function ProblemEdit() {
                 <span>{t('Difficulty')}</span>
                 <select name="difficulty" className="hx-select" value={difficulty} onChange={(event) => setDifficulty(event.target.value)}>
                   <option value="">-</option>
-                  {DIFFICULTIES.map((value) => <option key={value} value={value}>{value || 0}</option>)}
+                  {DIFFICULTIES.map((value) => <option key={value} value={value}>{difficultyLabel(value)}</option>)}
                 </select>
               </label>
               <label className="hx-checkbox hx-edit-checkbox">

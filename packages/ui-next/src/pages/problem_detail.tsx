@@ -13,7 +13,8 @@ import { t } from '../i18n';
 import type {
   Pdoc, ScratchDoc, Tdoc, Tsdoc, UiHints, UserDoc,
 } from '../types/hydro';
-import { alphabet, getScoreColor, ruleText } from '../utils/contest';
+import { alphabet, ruleText } from '../utils/contest';
+import { difficultyColor, difficultyLabel } from '../utils/difficulty';
 import { rootUserClass } from '../utils/user';
 
 interface ProblemDetailArgs {
@@ -268,9 +269,9 @@ export default function ProblemDetail() {
                   <th>{t('Difficulty')}</th>
                   <td
                     className="hx-problem-td-diff"
-                    style={pdoc.difficulty ? { color: getScoreColor(Number(pdoc.difficulty) * 10) } : undefined}
+                    style={{ color: difficultyColor(pdoc.difficulty) }}
                   >
-                    {pdoc.difficulty || '-'}
+                    {difficultyLabel(pdoc.difficulty)}
                   </td>
                 </tr>
                 <tr><th>{t('Bank')}</th><td>{bankName}</td></tr>

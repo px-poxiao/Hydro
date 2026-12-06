@@ -9,6 +9,9 @@ import { useBuildUrl } from '../hooks/use-build-url';
 import { useDocumentTitle } from '../hooks/use-document-title';
 import { t } from '../i18n';
 import type { Pdoc, ScratchDoc, UiHints } from '../types/hydro';
+import {
+  DIFFICULTY_LEVELS, difficultyColor, difficultyLabel,
+} from '../utils/difficulty';
 
 interface ProblemMainArgs {
   page: number;
@@ -28,9 +31,6 @@ interface QueryFilters {
   namespaces: string[];
   text: string;
 }
-
-const DIFFICULTY_COLORS = ['#fe4c61', '#f39c11', '#ffc116', '#52c41a', '#11ade0', '#3498db', '#9d3dcf', '#0e1d69'];
-const DIFFICULTY_LEVELS = DIFFICULTY_COLORS.map((_, index) => index + 1);
 
 function parseQuery(qs: string): QueryFilters {
   const filters: QueryFilters = { categories: [], difficulties: [], namespaces: [], text: '' };
@@ -114,7 +114,7 @@ export default function ProblemMain() {
   for (const level of filters.difficulties) {
     selectedChips.push({
       key: `difficulty:${level}`,
-      label: `${t('Difficulty')}: ${level}`,
+      label: `${t('Difficulty')}: ${difficultyLabel(level)}`,
       query: queryFor({ difficulties: filters.difficulties.filter((item) => item !== level) }),
     });
   }
@@ -168,9 +168,9 @@ export default function ProblemMain() {
               to="problem_main"
               query={queryFor({ difficulties: [level] })}
               className={`hx-pf-chip hx-pf-chip--diff${filters.difficulties.includes(level) ? ' is-active' : ''}`}
-              title={`${t('Difficulty')} ${level}`}
+              title={`${t('Difficulty')} ${difficultyLabel(level)}`}
             >
-              <span style={{ color: DIFFICULTY_COLORS[level - 1] }}>{level}</span>
+              <span style={{ color: difficultyColor(level) }}>{difficultyLabel(level)}</span>
             </Link>
           ))}
         </div>
@@ -259,8 +259,7 @@ export default function ProblemMain() {
             {pdocs.map((pdoc) => {
               const psdoc = psdict[pdoc.docId];
               const pid = String(pdoc.pid || pdoc.docId);
-              const difficulty = Number(pdoc.difficulty);
-              const hasDifficulty = Number.isFinite(difficulty) && difficulty > 0;
+              const difficulty = pdoc.difficulty;
               const rate = pdoc.nSubmit ? Math.round(((pdoc.nAccept || 0) / pdoc.nSubmit) * 100) : 0;
               return (
                 <div className="hx-pt-row" key={pdoc.docId}>
@@ -278,11 +277,8 @@ export default function ProblemMain() {
                       <span key={tag} className={`hx-tagx hx-tagx--${tagKind(tag)}`}>{tag}</span>
                     ))}
                   </span>
-                  <span
-                    className="hx-pt-diff"
-                    style={hasDifficulty ? { color: DIFFICULTY_COLORS[difficulty - 1] || undefined } : undefined}
-                  >
-                    {hasDifficulty ? difficulty : '-'}
+                  <span className="hx-pt-diff" style={{ color: difficultyColor(difficulty) }}>
+                    {difficultyLabel(difficulty)}
                   </span>
                   <span className="hx-pt-rate">
                     <span className="hx-pt-bar"><i style={{ width: `${rate}%` }} /></span>

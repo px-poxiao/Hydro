@@ -309,11 +309,6 @@ export default function ProblemDetail() {
                   <FlagIcon className="hx-icon-sm" />{t('Open in Problem Set')}
                 </Link>
               ) : null}
-              {hints?.canViewDiscussion ? (
-                <Link to="discussion_node" params={{ type: 'problem', name: pdoc.docId }} className="hx-side-nav-link">
-                  <FlagIcon className="hx-icon-sm" />{t('Discussion')}{args.discussionCount !== undefined ? ` (${args.discussionCount})` : ''}
-                </Link>
-              ) : null}
               {hints?.canViewSolution ? (
                 <Link to="problem_solution" params={{ pid }} className="hx-side-nav-link">
                   <CheckIcon className="hx-icon-sm" />{t('Solutions')}{args.solutionCount !== undefined ? ` (${args.solutionCount})` : ''}

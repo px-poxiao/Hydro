@@ -128,16 +128,11 @@ export default function ProblemSubmit() {
             <div className="hx-info-row"><span>{t('Language')}</span><b>{langRange[lang] || lang}</b></div>
             <div className="hx-info-row"><span>{t('Code Length')}</span><b>{code.length}</b></div>
           </section>
-          {hints?.canViewDiscussion ? (
+          {tdoc ? (
             <section className="hx-card hx-problem-side-card hx-side-nav">
-              <Link to="discussion_node" params={{ type: 'problem', name: pdoc.docId }} className="hx-side-nav-link">
-                <FlagIcon className="hx-icon-sm" />{t('Discussion')}
+              <Link to="contest_problemlist" params={{ tid }} className="hx-side-nav-link">
+                <TrophyIcon className="hx-icon-sm" />{t('Problem List')}
               </Link>
-              {tdoc ? (
-                <Link to="contest_problemlist" params={{ tid }} className="hx-side-nav-link">
-                  <TrophyIcon className="hx-icon-sm" />{t('Problem List')}
-                </Link>
-              ) : null}
             </section>
           ) : null}
         </aside>

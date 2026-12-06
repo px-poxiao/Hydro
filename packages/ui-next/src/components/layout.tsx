@@ -5,7 +5,7 @@ import { useBuildUrl } from '../hooks/use-build-url';
 import { t } from '../i18n';
 import { rootUserClass } from '../utils/user';
 import {
-  BookIcon, ChevronLeftIcon, DiscussionIcon, FlagIcon, HomeIcon,
+  BookIcon, ChevronLeftIcon, FlagIcon, HomeIcon,
   LoginIcon, MenuIcon, TrophyIcon, UserIcon,
 } from './icons';
 import { Link } from './link';
@@ -47,13 +47,6 @@ const NAV: NavItem[] = [
     label: t('Records'),
     icon: FlagIcon,
     match: (name, template) => name.startsWith('record_') || template.startsWith('record_'),
-  },
-  {
-    key: 'discussions',
-    route: 'discussion_main',
-    label: t('Discussions'),
-    icon: DiscussionIcon,
-    match: (name, template) => name.startsWith('discussion_') || template.startsWith('discussion_'),
   },
 ];
 

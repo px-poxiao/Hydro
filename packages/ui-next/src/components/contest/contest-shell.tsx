@@ -9,7 +9,7 @@ import {
   getCountdown, ruleText, splitCountdown,
 } from '../../utils/contest';
 import {
-  CalendarIcon, CheckIcon, ClockIcon, DiscussionIcon,
+  CalendarIcon, CheckIcon, ClockIcon,
   EditIcon, FlagIcon, PrintIcon, SettingsIcon, TrophyIcon, UsersIcon,
 } from '../icons';
 import { Link } from '../link';
@@ -218,9 +218,6 @@ export function ContestNavCard({ tdoc, hints }: { tdoc: Tdoc, hints?: ContestHin
           <TrophyIcon className="hx-icon-sm" />{t('Scoreboard')}
         </Link>
       ) : null}
-      <Link to="discussion_node" params={{ type: 'contest', name: tdoc.docId }} className="hx-side-nav-link">
-        <DiscussionIcon className="hx-icon-sm" />{t('Discussion')}
-      </Link>
       {hints?.canViewAllRecord ? (
         <Link to="record_main" query={{ tid: tdoc.docId }} className="hx-side-nav-link">
           <FlagIcon className="hx-icon-sm" />{t('All Submissions')}

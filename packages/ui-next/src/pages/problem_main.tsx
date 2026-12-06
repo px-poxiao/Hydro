@@ -1,13 +1,14 @@
-import { BookIcon, PlusIcon, SearchIcon } from '../components/icons';
+import { type FormEvent, useMemo } from 'react';
+import { PlusIcon, SearchIcon } from '../components/icons';
 import { Link } from '../components/link';
 import { RecordStatusBadge } from '../components/record-status';
-import { Empty, Pagination, Tag } from '../components/ui';
+import { Empty, Pagination } from '../components/ui';
 import { usePageData } from '../context/page-data';
+import { useNavigate } from '../context/router';
 import { useBuildUrl } from '../hooks/use-build-url';
 import { useDocumentTitle } from '../hooks/use-document-title';
 import { t } from '../i18n';
 import type { Pdoc, ScratchDoc, UiHints } from '../types/hydro';
-import { getScoreColor } from '../utils/contest';
 
 interface ProblemMainArgs {
   page: number;
@@ -21,6 +22,51 @@ interface ProblemMainArgs {
   uiHints?: UiHints;
 }
 
+interface QueryFilters {
+  categories: string[];
+  difficulties: number[];
+  namespaces: string[];
+  text: string;
+}
+
+const DIFFICULTY_COLORS = ['#fe4c61', '#f39c11', '#ffc116', '#52c41a', '#11ade0', '#3498db', '#9d3dcf', '#0e1d69'];
+const DIFFICULTY_LEVELS = DIFFICULTY_COLORS.map((_, index) => index + 1);
+
+function parseQuery(qs: string): QueryFilters {
+  const filters: QueryFilters = { categories: [], difficulties: [], namespaces: [], text: '' };
+  const words: string[] = [];
+  for (const token of qs.split(/\s+/).filter(Boolean)) {
+    if (token.startsWith('category:')) filters.categories.push(token.slice('category:'.length));
+    else if (token.startsWith('difficulty:')) {
+      for (const value of token.slice('difficulty:'.length).split(',')) {
+        const level = Number(value);
+        if (Number.isSafeInteger(level)) filters.difficulties.push(level);
+      }
+    } else if (token.startsWith('namespace:')) filters.namespaces.push(token.slice('namespace:'.length));
+    else words.push(token);
+  }
+  filters.text = words.join(' ');
+  return filters;
+}
+
+function buildQuery(filters: QueryFilters): string {
+  const tokens: string[] = [];
+  for (const category of filters.categories) tokens.push(`category:${category}`);
+  if (filters.difficulties.length) {
+    const levels = [...new Set(filters.difficulties)].sort((a, b) => a - b);
+    tokens.push(`difficulty:${levels.join(',')}`);
+  }
+  for (const namespace of filters.namespaces) tokens.push(`namespace:${namespace}`);
+  if (filters.text.trim()) tokens.push(filters.text.trim());
+  return tokens.join(' ');
+}
+
+function tagKind(tag: string): 'title' | 'time' | 'algo' {
+  if (/^\d{4}$/.test(tag)) return 'time';
+  if (/RJ|入门|赛|官方|公开/.test(tag)) return 'title';
+  return 'algo';
+}
+
 export default function ProblemMain() {
   const args = usePageData().args as unknown as ProblemMainArgs;
   const {
@@ -30,7 +76,8 @@ export default function ProblemMain() {
   const hints = uiHints?.problem;
   const loggedIn = !!uiHints?.isLoggedIn;
   const buildUrl = useBuildUrl();
-  const baseQuery = { q: qs || undefined, sort: sort !== 'default' ? sort : undefined };
+  const navigate = useNavigate();
+  const filters = useMemo(() => parseQuery(qs), [qs]);
 
   useDocumentTitle(t('Problems'));
 
@@ -38,137 +85,221 @@ export default function ProblemMain() {
     ? t('{0} problems', pcount)
     : t('Over {0} problems', pcount);
 
+  const queryFor = (next: Partial<QueryFilters>): Record<string, string | undefined> => {
+    const q = buildQuery({ ...filters, ...next });
+    return {
+      q: q || undefined,
+      sort: sort !== 'default' ? sort : undefined,
+    };
+  };
+
+  const submitSearch = (event: FormEvent) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget as HTMLFormElement);
+    const query = queryFor({ text: String(data.get('keyword') || '').trim() });
+    const searchQuery: Record<string, string> = {};
+    if (query.q) searchQuery.q = query.q;
+    if (query.sort) searchQuery.sort = query.sort;
+    navigate(buildUrl('problem_main', {}, searchQuery));
+  };
+
+  const selectedChips: { key: string, label: string, query: Record<string, string | undefined> }[] = [];
+  for (const namespace of filters.namespaces) {
+    selectedChips.push({
+      key: `namespace:${namespace}`,
+      label: `${t('Bank')}: ${namespace}`,
+      query: queryFor({ namespaces: filters.namespaces.filter((item) => item !== namespace) }),
+    });
+  }
+  for (const level of filters.difficulties) {
+    selectedChips.push({
+      key: `difficulty:${level}`,
+      label: `${t('Difficulty')}: ${level}`,
+      query: queryFor({ difficulties: filters.difficulties.filter((item) => item !== level) }),
+    });
+  }
+  for (const category of filters.categories) {
+    selectedChips.push({
+      key: `category:${category}`,
+      label: `${t('Category')}: ${category}`,
+      query: queryFor({ categories: filters.categories.filter((item) => item !== category) }),
+    });
+  }
+  if (filters.text) {
+    selectedChips.push({
+      key: 'text',
+      label: `${t('Keyword')}: ${filters.text}`,
+      query: queryFor({ text: '' }),
+    });
+  }
+
+  const namespaceOptions = hints?.namespaces?.length
+    ? [{ label: t('All'), value: '' }, ...hints.namespaces.map((namespace) => ({ label: namespace, value: namespace }))]
+    : [{ label: t('All'), value: '' }];
+  const activeNamespace = filters.namespaces[0] || '';
+
   return (
     <div className="hx-page hx-problem-page">
-      <section className="hx-card hx-problem-head">
-        <div className="hx-problem-head-main">
-          <div>
-            <h1 className="hx-page-title"><BookIcon className="hx-page-title-icon" />{t('Problems')}</h1>
-            <p className="hx-page-subtitle">{countText}</p>
-          </div>
-          <form id="problem-search-form" method="get" action={buildUrl('problem_main')} className="hx-problem-search">
-            <label className="hx-search">
-              <SearchIcon className="hx-search-icon" />
-              <input
-                name="q"
-                type="text"
-                defaultValue={qs}
-                placeholder={t('Search problems...')}
-              />
-            </label>
-            <select
-              name="sort"
-              className="hx-select hx-select--sm"
-              defaultValue={sort}
-              onChange={(event) => event.currentTarget.form?.requestSubmit()}
+      <form className="hx-pfilter" onSubmit={submitSearch}>
+        <div className="hx-pf-row">
+          {namespaceOptions.map((option) => (
+            <Link
+              key={option.value || 'all'}
+              to="problem_main"
+              query={queryFor({ namespaces: option.value ? [option.value] : [] })}
+              className={`hx-pf-chip${activeNamespace === option.value ? ' is-active' : ''}`}
             >
-              <option value="default">{t('sort::default')}</option>
-              <option value="recent">{t('sort::recent')}</option>
-            </select>
-            <button type="submit" className="hx-btn hx-btn--primary hx-btn--sm">{t('Search')}</button>
-          </form>
+              {option.label}
+            </Link>
+          ))}
         </div>
-      </section>
 
-      <div className="hx-problem-layout">
-        <section className="hx-card hx-problem-list-card">
-          {!pdocs.length ? (
-            <Empty>{t('Sorry, there are no problems in the problem set.')}</Empty>
-          ) : (
-            <div className="hx-table-scroll">
-              <table className="hx-table hx-problem-table-main">
-                <thead>
-                  <tr>
-                    {loggedIn ? <th style={{ width: 96 }}>{t('Status')}</th> : null}
-                    <th style={{ width: 82 }}>{t('ID')}</th>
-                    <th>{t('Problem')}</th>
-                    <th style={{ width: 96 }}>{t('AC')} / {t('Tried')}</th>
-                    <th style={{ width: 88 }}>{t('Difficulty')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pdocs.map((pdoc) => {
-                    const psdoc = psdict[pdoc.docId];
-                    const difficulty = pdoc.difficulty;
-                    const pid = pdoc.pid || pdoc.docId;
-                    return (
-                      <tr key={pdoc.docId}>
-                        {loggedIn ? (
-                          <td>
-                            {psdoc?.rid || psdoc?.status !== undefined
-                              ? <RecordStatusBadge status={psdoc.status} />
-                              : <span className="hx-muted">-</span>}
-                          </td>
-                        ) : null}
-                        <td className="hx-problem-id">{pid}</td>
-                        <td className="hx-problem-name">
-                          <Link to="problem_detail" params={{ pid }}>{pdoc.title}</Link>
-                          {pdoc.tag?.length ? (
-                            <span className="hx-problem-tags">
-                              {pdoc.tag.slice(0, 3).map((tag) => <Tag key={tag} color="gray">{tag}</Tag>)}
-                            </span>
-                          ) : null}
-                        </td>
-                        <td>{pdoc.nAccept ?? 0} / {pdoc.nSubmit ?? 0}</td>
-                        <td>
-                          {difficulty !== undefined && difficulty !== null && Number(difficulty) > 0 ? (
-                            <span className="hx-difficulty" style={{ color: getScoreColor(Number(difficulty) * 10) }}>
-                              {difficulty}
-                            </span>
-                          ) : <span className="hx-muted">-</span>}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <Pagination current={page} total={ppcount} to="problem_main" query={baseQuery} />
-        </section>
+        <div className="hx-pf-row">
+          <Link
+            to="problem_main"
+            query={queryFor({ difficulties: [] })}
+            className={`hx-pf-chip${filters.difficulties.length ? '' : ' is-active'}`}
+          >
+            {t('All')}
+          </Link>
+          {DIFFICULTY_LEVELS.map((level) => (
+            <Link
+              key={level}
+              to="problem_main"
+              query={queryFor({ difficulties: [level] })}
+              className={`hx-pf-chip hx-pf-chip--diff${filters.difficulties.includes(level) ? ' is-active' : ''}`}
+              title={`${t('Difficulty')} ${level}`}
+            >
+              <span style={{ color: DIFFICULTY_COLORS[level - 1] }}>{level}</span>
+            </Link>
+          ))}
+        </div>
 
-        <aside className="hx-problem-side">
+        <div className="hx-pf-row">
           {hints?.categories?.length ? (
-            <section className="hx-card hx-problem-side-card">
-              <h3 className="hx-block-title">{t('Categories')}</h3>
-              <div className="hx-category-groups">
-                {hints.categories.map(([category, children]) => (
-                  <div key={category} className="hx-category-group">
-                    <Link to="problem_main" query={{ q: `category:${category}` }} className="hx-category-title">
-                      {category}
-                    </Link>
-                    {children?.length ? (
-                      <div className="hx-category-chips">
-                        {children.map((child) => (
-                          <Link key={child} to="problem_main" query={{ q: `category:${child}` }} className="hx-category-chip">
+            <details className="hx-pf-dd">
+              <summary>{t('Filter conditions (algorithm / type)')}</summary>
+              <div className="hx-pf-dd-menu">
+                {hints.categories.map(([group, children]) => (
+                  <div key={group} className="hx-pf-dd-group">
+                    <div className="hx-pf-dd-title">{group}</div>
+                    <div className="hx-pf-dd-items">
+                      {children?.map((child) => {
+                        const active = filters.categories.includes(child);
+                        return (
+                          <Link
+                            key={child}
+                            to="problem_main"
+                            query={queryFor({
+                              categories: active
+                                ? filters.categories.filter((item) => item !== child)
+                                : [...filters.categories, child],
+                            })}
+                            className={`hx-pf-dd-item${active ? ' is-active' : ''}`}
+                          >
                             {child}
                           </Link>
-                        ))}
-                      </div>
-                    ) : null}
+                        );
+                      })}
+                    </div>
                   </div>
                 ))}
               </div>
-            </section>
+            </details>
           ) : null}
+          <label className="hx-pf-search">
+            <input
+              key={filters.text}
+              name="keyword"
+              defaultValue={filters.text}
+              placeholder={t('Search problems...')}
+            />
+            <SearchIcon className="hx-search-icon" />
+          </label>
+          <label className="hx-pf-check" title={t('Statement search is provided by the site search service.')}>
+            <input type="checkbox" disabled />
+            {t('Search statement')}
+          </label>
+        </div>
 
-          {hints?.canCreate ? (
-            <section className="hx-card hx-problem-side-card">
-              <h3 className="hx-block-title">{t('Create Problem')}</h3>
-              <Link to="problem_create" className="hx-btn hx-btn--primary hx-btn--block">
-                <PlusIcon className="hx-icon-sm" />{t('Create a problem')}
+        <div className="hx-pf-row hx-pf-row--selected">
+          <div className="hx-pf-chips">
+            {selectedChips.length ? selectedChips.map((chip) => (
+              <span key={chip.key} className="hx-pf-selchip">
+                {chip.label}
+                <Link to="problem_main" query={chip.query} className="hx-pf-selchip-x" aria-label={t('Remove')}>×</Link>
+              </span>
+            )) : <span className="hx-pf-empty">{t('No filter selected.')}</span>}
+          </div>
+          <div className="hx-pf-actions">
+            {hints?.canCreate ? (
+              <Link to="problem_create" className="hx-pf-create">
+                <PlusIcon className="hx-icon-sm" />{t('Create Problem')}
               </Link>
-            </section>
-          ) : null}
+            ) : null}
+            <Link to="problem_main" query={{ sort: sort !== 'default' ? sort : undefined }} className="hx-pf-clear">
+              {t('Clear filters')}
+            </Link>
+            <button type="submit" className="hx-pf-submit">{t('Search')}</button>
+          </div>
+        </div>
+      </form>
 
-          <section className="hx-card hx-problem-side-card hx-problem-tip">
-            <h3 className="hx-block-title">{t('Search tips')}</h3>
-            <p>{t('Use keywords to filter the problem set.')}</p>
-            <code>category:dp</code>
-            <code>difficulty:3</code>
-          </section>
-        </aside>
-      </div>
+      <section className="hx-plist">
+        {pdocs.length ? (
+          <div className="hx-ptable">
+            {pdocs.map((pdoc) => {
+              const psdoc = psdict[pdoc.docId];
+              const pid = String(pdoc.pid || pdoc.docId);
+              const difficulty = Number(pdoc.difficulty);
+              const hasDifficulty = Number.isFinite(difficulty) && difficulty > 0;
+              const rate = pdoc.nSubmit ? Math.round(((pdoc.nAccept || 0) / pdoc.nSubmit) * 100) : 0;
+              return (
+                <div className="hx-pt-row" key={pdoc.docId}>
+                  <span className="hx-pt-st">
+                    {loggedIn && (psdoc?.rid || psdoc?.status !== undefined)
+                      ? <RecordStatusBadge status={psdoc.status} />
+                      : null}
+                  </span>
+                  <span className="hx-pt-pid">{pid}</span>
+                  <span className="hx-pt-name">
+                    <Link to="problem_detail" params={{ pid }}>{pdoc.title}</Link>
+                  </span>
+                  <span className="hx-pt-tags">
+                    {pdoc.tag?.slice(0, 4).map((tag) => (
+                      <span key={tag} className={`hx-tagx hx-tagx--${tagKind(tag)}`}>{tag}</span>
+                    ))}
+                  </span>
+                  <span
+                    className="hx-pt-diff"
+                    style={hasDifficulty ? { color: DIFFICULTY_COLORS[difficulty - 1] || undefined } : undefined}
+                  >
+                    {hasDifficulty ? difficulty : '-'}
+                  </span>
+                  <span className="hx-pt-rate">
+                    <span className="hx-pt-bar"><i style={{ width: `${rate}%` }} /></span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <Empty>{t('Sorry, there are no problems in the problem set.')}</Empty>
+        )}
+
+        <div className="hx-plist-meta">
+          <span>{countText}</span>
+          {ppcount > 1 ? (
+            <Pagination
+              current={page}
+              total={ppcount}
+              to="problem_main"
+              query={{ q: qs || undefined, sort: sort !== 'default' ? sort : undefined }}
+            />
+          ) : null}
+        </div>
+        <div className="hx-plist-foot">© {new Date().getFullYear()} RJOI</div>
+      </section>
     </div>
   );
 }

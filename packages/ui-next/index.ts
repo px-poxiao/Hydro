@@ -375,6 +375,8 @@ function buildUiHints(handler: any, template: string, body: Record<string, any>)
                 || handler.user.hasPerm(PERM.PERM_EDIT_PROBLEM)),
             isContestMode: !!body?.tdoc,
             categories,
+            domainName: handler.domain?.name || '',
+            namespaces: Object.keys(handler.domain?.namespaces || {}),
             defaultLang: handler.user.codeLang,
         };
     }

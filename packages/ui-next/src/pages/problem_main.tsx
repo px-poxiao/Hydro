@@ -248,6 +248,14 @@ export default function ProblemMain() {
       <section className="hx-plist">
         {pdocs.length ? (
           <div className="hx-ptable">
+            <div className="hx-pt-head">
+              <span className="hx-pt-head-st">{t('Status')}</span>
+              <span>{t('Problem ID')}</span>
+              <span>{t('Problem')}</span>
+              <span className="hx-pt-head-tags">{t('Tags')}</span>
+              <span className="hx-pt-head-diff">{t('Difficulty')}</span>
+              <span className="hx-pt-head-rate">{t('Acceptance rate')}</span>
+            </div>
             {pdocs.map((pdoc) => {
               const psdoc = psdict[pdoc.docId];
               const pid = String(pdoc.pid || pdoc.docId);

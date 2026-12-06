@@ -98,7 +98,7 @@ export default function DefaultLayout({ children }: React.PropsWithChildren) {
           <MenuIcon />
         </button>
         <Link to="homepage" className="hx-brand">
-          <span className="hx-brand-dot" />
+          <span className="hx-brand-mark">R</span>
           <span>{brandName}</span>
         </Link>
         <div className="hx-topbar-right">

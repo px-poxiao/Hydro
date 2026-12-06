@@ -26,6 +26,7 @@ const FALLBACK: Record<string, string> = {
   'Contest Description': '比赛说明',
   'Contest Clarifications': '比赛公告',
   Submissions: '提交记录',
+  'Submission Records': '提交记录',
   Problem: '题目',
   Status: '状态',
   Score: '得分',

@@ -148,7 +148,7 @@ export default function ProblemDetail() {
               query={{ pid, ...(tid ? { tid } : {}) }}
               className="hx-btn hx-btn--ghost hx-btn--sm"
             >
-              <FlagIcon className="hx-icon-sm" />{t('Submissions')}
+              <FlagIcon className="hx-icon-sm" />{t('Submission Records')}
             </Link>
           </div>
         </div>

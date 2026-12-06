@@ -103,6 +103,13 @@ export default function ProblemMain() {
     navigate(buildUrl('problem_main', {}, searchQuery));
   };
 
+  const banks = hints?.banks?.length ? hints.banks : ['RJOI', '主题库'];
+  const activeBank = banks.find((bank) => filters.categories.includes(bank)) || '';
+  const queryForBank = (bank: string) => {
+    const rest = filters.categories.filter((category) => !banks.includes(category));
+    return queryFor({ categories: bank ? [...rest, bank] : rest });
+  };
+
   const selectedChips: { key: string, label: string, query: Record<string, string | undefined> }[] = [];
   for (const namespace of filters.namespaces) {
     selectedChips.push({
@@ -121,7 +128,7 @@ export default function ProblemMain() {
   for (const category of filters.categories) {
     selectedChips.push({
       key: `category:${category}`,
-      label: `${t('Category')}: ${category}`,
+      label: `${banks.includes(category) ? t('Bank') : t('Category')}: ${category}`,
       query: queryFor({ categories: filters.categories.filter((item) => item !== category) }),
     });
   }
@@ -133,23 +140,25 @@ export default function ProblemMain() {
     });
   }
 
-  const namespaceOptions = hints?.namespaces?.length
-    ? [{ label: t('All'), value: '' }, ...hints.namespaces.map((namespace) => ({ label: namespace, value: namespace }))]
-    : [{ label: t('All'), value: '' }];
-  const activeNamespace = filters.namespaces[0] || '';
-
   return (
     <div className="hx-page hx-problem-page">
       <form className="hx-pfilter" onSubmit={submitSearch}>
         <div className="hx-pf-row">
-          {namespaceOptions.map((option) => (
+          <Link
+            to="problem_main"
+            query={queryForBank('')}
+            className={`hx-pf-chip${activeBank ? '' : ' is-active'}`}
+          >
+            {t('All')}
+          </Link>
+          {banks.map((bank) => (
             <Link
-              key={option.value || 'all'}
+              key={bank}
               to="problem_main"
-              query={queryFor({ namespaces: option.value ? [option.value] : [] })}
-              className={`hx-pf-chip${activeNamespace === option.value ? ' is-active' : ''}`}
+              query={queryForBank(bank)}
+              className={`hx-pf-chip${activeBank === bank ? ' is-active' : ''}`}
             >
-              {option.label}
+              {bank}
             </Link>
           ))}
         </div>

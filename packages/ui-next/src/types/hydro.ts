@@ -151,6 +151,7 @@ export interface ProblemHints {
   canEdit: boolean;
   isContestMode: boolean;
   categories: [string, string[]][];
+  banks?: string[];
   domainName?: string;
   namespaces?: string[];
   defaultLang?: string;

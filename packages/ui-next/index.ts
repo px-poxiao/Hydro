@@ -316,6 +316,9 @@ function normalizeProblemCategories(parsed: any): [string, string[]][] {
     return [];
 }
 
+const PROBLEM_BANK_GROUP = '题库';
+const DEFAULT_PROBLEM_BANKS = ['RJOI', '主题库'];
+
 function buildUiHints(handler: any, template: string, body: Record<string, any>) {
     const hints: Record<string, any> = {};
     const isLoggedIn = handler.user?.hasPriv(PRIV.PRIV_USER_PROFILE) ?? false;
@@ -382,6 +385,8 @@ function buildUiHints(handler: any, template: string, body: Record<string, any>)
         } catch (e) {
             logger.debug('Failed to parse problem.categories: %o', e);
         }
+        const bankGroup = categories.find(([name]) => name === PROBLEM_BANK_GROUP);
+        const banks = bankGroup?.[1]?.length ? bankGroup[1] : DEFAULT_PROBLEM_BANKS;
         hints.problem = {
             canCreate: handler.user.hasPerm(PERM.PERM_CREATE_PROBLEM),
             canSubmit: handler.user.hasPerm(PERM.PERM_SUBMIT_PROBLEM),
@@ -392,7 +397,8 @@ function buildUiHints(handler: any, template: string, body: Record<string, any>)
             canEdit: !!pdoc && (handler.user.own(pdoc, PERM.PERM_EDIT_PROBLEM_SELF)
                 || handler.user.hasPerm(PERM.PERM_EDIT_PROBLEM)),
             isContestMode: !!body?.tdoc,
-            categories,
+            categories: categories.filter(([name]) => name !== PROBLEM_BANK_GROUP),
+            banks,
             domainName: handler.domain?.name || '',
             namespaces: Object.keys(handler.domain?.namespaces || {}),
             defaultLang: handler.user.codeLang,

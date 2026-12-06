@@ -101,7 +101,9 @@ export default function ProblemDetail() {
   const status = psdoc?.status;
   const author = owner_udoc || udoc;
   const uiDomain = pageData.args.UiContext?.domain || {};
-  const bankName = isContest ? t('Contest') : (uiDomain.name || uiDomain.displayName || 'RJOI');
+  const bankName = isContest
+    ? t('Contest')
+    : (hints?.banks?.find((bank) => pdoc.tag?.includes(bank)) || uiDomain.name || uiDomain.displayName || 'RJOI');
   const acceptance = pdoc.nSubmit
     ? `${Math.round(((pdoc.nAccept || 0) / pdoc.nSubmit) * 100)}%`
     : '-';

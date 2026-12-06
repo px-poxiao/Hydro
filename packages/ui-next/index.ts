@@ -297,6 +297,25 @@ const getViewLang = (handler: HandlerCommon) => handler.user?.viewLang || handle
  * This is intentionally kept as plain data (booleans + ids) so it is safe to
  * expose to the browser. Never put secrets (for example `tdoc._code`) here.
  */
+function normalizeProblemCategories(parsed: any): [string, string[]][] {
+    if (Array.isArray(parsed)) {
+        const result: [string, string[]][] = [];
+        for (const item of parsed) {
+            if (!Array.isArray(item) || !item.length) continue;
+            const [name, children] = item;
+            result.push([String(name), Array.isArray(children) ? children.map(String) : []]);
+        }
+        return result;
+    }
+    if (parsed && typeof parsed === 'object') {
+        return Object.entries(parsed).map(([name, children]): [string, string[]] => [
+            name,
+            Array.isArray(children) ? children.map(String) : [],
+        ]);
+    }
+    return [];
+}
+
 function buildUiHints(handler: any, template: string, body: Record<string, any>) {
     const hints: Record<string, any> = {};
     const isLoggedIn = handler.user?.hasPriv(PRIV.PRIV_USER_PROFILE) ?? false;
@@ -357,10 +376,9 @@ function buildUiHints(handler: any, template: string, body: Record<string, any>)
     if (template === 'problem_main.html' || template === 'problem_detail.html'
         || template === 'problem_submit.html' || template === 'problem_edit.html') {
         const pdoc = body?.pdoc || handler.pdoc;
-        let categories: any[] = [];
+        let categories: [string, string[]][] = [];
         try {
-            const parsed = yaml.load(handler.ctx?.setting?.get?.('problem.categories') || '');
-            if (Array.isArray(parsed)) categories = parsed;
+            categories = normalizeProblemCategories(yaml.load(handler.ctx?.setting?.get?.('problem.categories') || ''));
         } catch (e) {
             logger.debug('Failed to parse problem.categories: %o', e);
         }

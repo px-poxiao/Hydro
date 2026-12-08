@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import {
-  ChevronDownIcon, SendIcon, ThumbUpIcon,
+  ChevronDownIcon, ThumbUpIcon,
 } from '../components/icons';
 import { Link } from '../components/link';
 import { Markdown } from '../components/markdown';
+import { SolutionEditor } from '../components/solution-editor';
 import { Pagination } from '../components/ui';
 import { usePageData, useUserContext } from '../context/page-data';
-import { useNavigate } from '../context/router';
 import { useBuildUrl } from '../hooks/use-build-url';
 import { useDocumentTitle } from '../hooks/use-document-title';
 import { t } from '../i18n';
@@ -86,13 +86,12 @@ export default function ProblemSolution() {
   } = args;
   const user = useUserContext() as any;
   const hints = uiHints?.solution;
-  const navigate = useNavigate();
   const buildUrl = useBuildUrl();
   const pid = String(pdoc.pid || pdoc.docId);
   const action = buildUrl('problem_solution', { pid });
   const [search, setSearch] = useState('');
   const [editorOpen, setEditorOpen] = useState(false);
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
 
   const entries = useMemo(() => psdocs.map((solution, index) => ({
     solution,
@@ -103,9 +102,10 @@ export default function ProblemSolution() {
     ? entries.find((entry) => String(entry.solution._id) === String(sid)) || entries[0]
     : null;
   const isDetail = !!sid;
+  const isCreating = !isDetail && editorOpen;
   const pageTitle = isDetail
     ? (currentEntry?.title || t('Solutions'))
-    : t('Solutions');
+    : isCreating ? `${t('Create Solution')} · ${pid}` : t('Solutions');
 
   useDocumentTitle(`${pageTitle} - ${pdoc.title}`);
 
@@ -119,8 +119,8 @@ export default function ProblemSolution() {
     });
   }, [entries, search, udict]);
 
-  const toggleExpanded = (id: string) => {
-    setExpanded((previous) => {
+  const toggleCollapsed = (id: string) => {
+    setCollapsed((previous) => {
       const next = new Set(previous);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -142,11 +142,21 @@ export default function ProblemSolution() {
     <div className="hx-page hx-solution-page">
       <section className="hx-card hx-sl-head">
         <div className="hx-sl-head-main">
-          <h1 className="hx-sl-title">{isDetail ? pageTitle : `${t('Solutions')} · ${pid}`}</h1>
-          {!isDetail ? <span className="hx-sl-count">{t('Total {0} solutions', pscount)}</span> : null}
+          <h1 className="hx-sl-title">
+            {isDetail || isCreating ? pageTitle : `${t('Solutions')} · ${pid}`}
+          </h1>
+          {!isDetail && !isCreating ? <span className="hx-sl-count">{t('Total {0} solutions', pscount)}</span> : null}
         </div>
         <div className="hx-sl-actions">
-          {isDetail ? (
+          {isCreating ? (
+            <button
+              type="button"
+              className="hx-btn hx-btn--ghost hx-btn--sm"
+              onClick={() => setEditorOpen(false)}
+            >
+              {t('Back to solutions')}
+            </button>
+          ) : isDetail ? (
             <Link to="problem_solution" params={{ pid }} className="hx-btn hx-btn--ghost hx-btn--sm">
               {t('Back to solution list')}
             </Link>
@@ -176,53 +186,21 @@ export default function ProblemSolution() {
       </section>
 
       {!isDetail && editorOpen && hints?.canCreate ? (
-        <section className="hx-card hx-sl-editor">
-          <h3 className="hx-block-title">{t('Write Your Solution')}</h3>
-          <form method="post" action={action} className="hx-sl-editor-form">
-            <input type="hidden" name="operation" value="submit" />
-            <textarea
-              name="content"
-              className="hx-textarea"
-              rows={8}
-              required
-              placeholder={t('Write in Markdown...')}
-            />
-            <div className="hx-sl-editor-actions">
-              <button type="button" className="hx-btn hx-btn--ghost" onClick={() => setEditorOpen(false)}>{t('Cancel')}</button>
-              <button type="submit" className="hx-btn hx-btn--primary">
-                <SendIcon className="hx-icon-sm" />{t('Share')}
-              </button>
-            </div>
-          </form>
-        </section>
+        <SolutionEditor action={action} onCancel={() => setEditorOpen(false)} />
       ) : null}
 
-      {!isDetail ? (
+      {!isDetail && !isCreating ? (
         <section className="hx-card hx-sl-card">
           {visibleEntries.length ? (
             <div className="hx-sl-list">
               {visibleEntries.map(({ solution, title }) => {
                 const own = solution.owner === user?._id;
-                const isOpen = expanded.has(solution._id);
+                const isOpen = !collapsed.has(solution._id);
                 const likes = Math.max(0, solution.vote || 0);
                 return (
-                  <div
-                    key={solution._id}
-                    className="hx-sl-item"
-                    onClick={(event) => {
-                      const target = event.target as HTMLElement;
-                      if (target.closest('button, a')) return;
-                      navigate(buildUrl('problem_solution_detail', { pid, sid: solution._id }));
-                    }}
-                  >
+                  <div key={solution._id} className="hx-sl-item">
                     <div className="hx-sl-item-head">
-                      <Link
-                        to="problem_solution_detail"
-                        params={{ pid, sid: solution._id }}
-                        className="hx-sl-item-title"
-                      >
-                        {title}
-                      </Link>
+                      <span className="hx-sl-item-title">{title}</span>
                       {own ? <span className="hx-sl-badge hx-sl-badge--mine">{t('My Solution')}</span> : null}
                       <span className="hx-sl-badge hx-sl-badge--public">{t('Public')}</span>
                     </div>
@@ -237,10 +215,7 @@ export default function ProblemSolution() {
                       <button
                         type="button"
                         className={`hx-sl-expand${isOpen ? ' is-open' : ''}`}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          toggleExpanded(solution._id);
-                        }}
+                        onClick={() => toggleCollapsed(solution._id)}
                         aria-expanded={isOpen}
                         title={isOpen ? t('Collapse') : t('Expand')}
                       >

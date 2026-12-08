@@ -203,6 +203,7 @@ const FALLBACK: Record<string, string> = {
   'Selected tags': '已选标签',
   'Search all tags': '搜索全部标签',
   'No matching tags': '没有匹配的标签',
+  'No tags selected.': '暂未选择标签',
   Confirm: '确认',
   'Search statement': '搜索题面',
   'Statement search is provided by the site search service.': '题面搜索由站点搜索服务提供。',

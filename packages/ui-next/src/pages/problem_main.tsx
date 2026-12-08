@@ -80,7 +80,6 @@ export default function ProblemMain() {
   const filters = useMemo(() => parseQuery(qs), [qs]);
   const [tagModalOpen, setTagModalOpen] = useState(false);
   const [tagDraft, setTagDraft] = useState<string[]>([]);
-  const [tagTab, setTagTab] = useState('');
   const [tagSearch, setTagSearch] = useState('');
 
   useDocumentTitle(t('Problems'));
@@ -115,10 +114,12 @@ export default function ProblemMain() {
   };
 
   const tagCategories = hints?.categories || [];
+  const allTags = Array.from(new Set(tagCategories.flatMap(([, children]) => children || [])));
+  const tagKeyword = tagSearch.trim().toLowerCase();
+  const filteredTags = allTags.filter((tag) => !tagKeyword || tag.toLowerCase().includes(tagKeyword));
   const selectedTags = filters.categories.filter((category) => !banks.includes(category));
   const openTagModal = () => {
     setTagDraft(selectedTags);
-    setTagTab(tagCategories[0]?.[0] || '');
     setTagSearch('');
     setTagModalOpen(true);
   };
@@ -136,8 +137,6 @@ export default function ProblemMain() {
     setTagModalOpen(false);
     navigate(buildUrl('problem_main', {}, searchQuery));
   };
-  const tagSearching = !!tagSearch.trim();
-
   const selectedChips: { key: string, label: string, query: Record<string, string | undefined> }[] = [];
   for (const namespace of filters.namespaces) {
     selectedChips.push({
@@ -270,19 +269,7 @@ export default function ProblemMain() {
               <h3>{t('Select Tags')}</h3>
               <button type="button" className="hx-tag-close" onClick={() => setTagModalOpen(false)} aria-label={t('Close')}>×</button>
             </div>
-            <div className="hx-tag-tabs-row">
-              <div className="hx-tag-tabs">
-                {tagCategories.map(([group]) => (
-                  <button
-                    key={group}
-                    type="button"
-                    className={`hx-tag-tab${tagTab === group ? ' is-active' : ''}`}
-                    onClick={() => setTagTab(group)}
-                  >
-                    {group}
-                  </button>
-                ))}
-              </div>
+            <div className="hx-tag-toolbar">
               <label className="hx-tag-search">
                 <input
                   value={tagSearch}
@@ -292,33 +279,43 @@ export default function ProblemMain() {
               </label>
             </div>
             <div className="hx-tag-body">
-              <div className="hx-tag-selected">{t('Selected tags')} (<b>{tagDraft.length}</b>)</div>
-              {tagCategories.map(([group, children]) => {
-                if (!tagSearching && group !== tagTab) return null;
-                const keyword = tagSearch.trim().toLowerCase();
-                const filtered = (children || []).filter((child) => !keyword || child.toLowerCase().includes(keyword));
-                if (tagSearching && !filtered.length) return null;
-                return (
-                  <div key={group} className="hx-tag-group">
-                    <div className="hx-tag-group-title">{group}</div>
-                    <div className="hx-tag-chips">
-                      {filtered.length ? filtered.map((child) => {
-                        const active = tagDraft.includes(child);
-                        return (
-                          <button
-                            key={child}
-                            type="button"
-                            className={`hx-tag-chip${active ? ' is-active' : ''}`}
-                            onClick={() => toggleDraftTag(child)}
-                          >
-                            {child}
-                          </button>
-                        );
-                      }) : <span className="hx-tag-empty">{t('No matching tags')}</span>}
-                    </div>
+              <div className="hx-tag-selected">
+                <div className="hx-tag-selected-title">{t('Selected tags')} (<b>{tagDraft.length}</b>)</div>
+                {tagDraft.length ? (
+                  <div className="hx-tag-selected-list">
+                    {tagDraft.map((tag) => (
+                      <span key={tag} className="hx-tag-selected-chip">
+                        {tag}
+                        <button
+                          type="button"
+                          className="hx-tag-selected-x"
+                          onClick={() => toggleDraftTag(tag)}
+                          aria-label={`${t('Remove')} ${tag}`}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
                   </div>
-                );
-              })}
+                ) : <span className="hx-tag-empty">{t('No tags selected.')}</span>}
+              </div>
+              <div className="hx-tag-all">
+                <div className="hx-tag-chips">
+                  {filteredTags.length ? filteredTags.map((tag) => {
+                    const active = tagDraft.includes(tag);
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        className={`hx-tag-chip${active ? ' is-active' : ''}`}
+                        onClick={() => toggleDraftTag(tag)}
+                      >
+                        {tag}
+                      </button>
+                    );
+                  }) : <span className="hx-tag-empty">{t('No matching tags')}</span>}
+                </div>
+              </div>
             </div>
             <div className="hx-tag-foot">
               <button type="button" className="hx-btn hx-btn--primary" onClick={applyDraftTags}>{t('Confirm')}</button>

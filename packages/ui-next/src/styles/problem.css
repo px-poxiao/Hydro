@@ -285,7 +285,22 @@
 }
 
 .hx-tag-all {
-  padding-top: 16px;
+  padding-top: 0;
+}
+
+.hx-tag-group {
+  padding: 16px 0;
+  border-bottom: 1px solid #f6f8fb;
+}
+
+.hx-tag-group:last-child {
+  border-bottom: none;
+}
+
+.hx-tag-group-title {
+  margin-bottom: 12px;
+  color: #16233a;
+  font-size: 15.5px;
 }
 
 .hx-tag-chips {

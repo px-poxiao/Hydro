@@ -114,9 +114,7 @@ export default function ProblemMain() {
   };
 
   const tagCategories = hints?.categories || [];
-  const allTags = Array.from(new Set(tagCategories.flatMap(([, children]) => children || [])));
   const tagKeyword = tagSearch.trim().toLowerCase();
-  const filteredTags = allTags.filter((tag) => !tagKeyword || tag.toLowerCase().includes(tagKeyword));
   const selectedTags = filters.categories.filter((category) => !banks.includes(category));
   const openTagModal = () => {
     setTagDraft(selectedTags);
@@ -300,21 +298,34 @@ export default function ProblemMain() {
                 ) : <span className="hx-tag-empty">{t('No tags selected.')}</span>}
               </div>
               <div className="hx-tag-all">
-                <div className="hx-tag-chips">
-                  {filteredTags.length ? filteredTags.map((tag) => {
-                    const active = tagDraft.includes(tag);
-                    return (
-                      <button
-                        key={tag}
-                        type="button"
-                        className={`hx-tag-chip${active ? ' is-active' : ''}`}
-                        onClick={() => toggleDraftTag(tag)}
-                      >
-                        {tag}
-                      </button>
-                    );
-                  }) : <span className="hx-tag-empty">{t('No matching tags')}</span>}
-                </div>
+                {tagCategories.map(([group, children]) => {
+                  const tags = (children || []).filter((tag) => !tagKeyword || tag.toLowerCase().includes(tagKeyword));
+                  if (tagKeyword && !tags.length) return null;
+                  return (
+                    <div key={group} className="hx-tag-group">
+                      <div className="hx-tag-group-title">{group}</div>
+                      <div className="hx-tag-chips">
+                        {tags.length ? tags.map((tag) => {
+                          const active = tagDraft.includes(tag);
+                          return (
+                            <button
+                              key={tag}
+                              type="button"
+                              className={`hx-tag-chip${active ? ' is-active' : ''}`}
+                              onClick={() => toggleDraftTag(tag)}
+                            >
+                              {tag}
+                            </button>
+                          );
+                        }) : <span className="hx-tag-empty">{t('No tags in this group.')}</span>}
+                      </div>
+                    </div>
+                  );
+                })}
+                {tagKeyword && !tagCategories.some(([, children]) => (children || [])
+                  .some((tag) => tag.toLowerCase().includes(tagKeyword))) ? (
+                    <span className="hx-tag-empty">{t('No matching tags')}</span>
+                  ) : null}
               </div>
             </div>
             <div className="hx-tag-foot">

@@ -212,6 +212,21 @@ export default function ProblemSolution() {
                       ) : <span>#{solution.owner}</span>}
                       <span>{formatDateTime(objectIdDate(solution._id))}</span>
                       <span>{t('{0} likes', likes)}</span>
+                      {canManage(solution) ? (
+                        <form
+                          method="post"
+                          action={action}
+                          className="hx-sl-delete"
+                          onSubmit={(event) => {
+                            // eslint-disable-next-line no-alert
+                            if (!window.confirm(t('Delete this solution?'))) event.preventDefault();
+                          }}
+                        >
+                          <input type="hidden" name="operation" value="delete_solution" />
+                          <input type="hidden" name="psid" value={solution._id} />
+                          <button type="submit">{t('Delete')}</button>
+                        </form>
+                      ) : null}
                       <button
                         type="button"
                         className={`hx-sl-expand${isOpen ? ' is-open' : ''}`}

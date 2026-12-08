@@ -165,6 +165,9 @@ export default function DefaultLayout({ children }: React.PropsWithChildren) {
         <main className="hx-main">
           {children}
           <footer className="hx-footer">
+            <span className="hx-footer-copy">
+              Powered by <a href="https://hydro.js.org" target="_blank" rel="noreferrer">Hydro</a>, Modified by {brandName}
+            </span>
             <a href={legacyHref}>{t('Open classic UI')}</a>
           </footer>
         </main>

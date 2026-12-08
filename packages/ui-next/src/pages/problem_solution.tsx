@@ -1,8 +1,12 @@
-import { SendIcon, TrophyIcon, UserIcon } from '../components/icons';
+import { useMemo, useState } from 'react';
+import {
+  ChevronDownIcon, SendIcon, ThumbUpIcon,
+} from '../components/icons';
 import { Link } from '../components/link';
 import { Markdown } from '../components/markdown';
-import { Empty, Pagination, Tag } from '../components/ui';
+import { Pagination } from '../components/ui';
 import { usePageData, useUserContext } from '../context/page-data';
+import { useNavigate } from '../context/router';
 import { useBuildUrl } from '../hooks/use-build-url';
 import { useDocumentTitle } from '../hooks/use-document-title';
 import { t } from '../i18n';
@@ -37,29 +41,40 @@ interface ProblemSolutionArgs {
   uiHints?: UiHints;
 }
 
-function VoteBox({ solution, canVote, myVote, action }: {
+function solutionTitle(solution: SolutionDoc, index: number): string {
+  const content = (solution.content || '').replace(/\r/g, '').trim();
+  const line = content.split('\n').map((item) => item.trim()).find(Boolean) || '';
+  if (!line || line.startsWith('```')) return t('Solution #{0}', index + 1);
+  const cleaned = line
+    .replace(/^#{1,6}\s*/, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`~>]/g, '')
+    .trim();
+  return cleaned.slice(0, 80) || t('Solution #{0}', index + 1);
+}
+
+function VotePill({ solution, canVote, active, action }: {
   solution: SolutionDoc;
   canVote: boolean;
-  myVote?: number;
+  active?: boolean;
   action: string;
 }) {
+  const count = Math.max(0, solution.vote || 0);
   if (!canVote) {
-    return <div className="hx-solution-vote"><b>{solution.vote || 0}</b><span>{t('Votes')}</span></div>;
+    return (
+      <span className="hx-sl-like">
+        <ThumbUpIcon className="hx-icon-sm" />{count}
+      </span>
+    );
   }
   return (
-    <div className="hx-solution-vote">
-      <form method="post" action={action}>
-        <input type="hidden" name="operation" value="upvote" />
-        <input type="hidden" name="psid" value={solution._id} />
-        <button type="submit" className={`hx-solution-vote-btn${myVote === 1 ? ' is-active' : ''}`} title={t('Upvote')}>▲</button>
-      </form>
-      <b>{solution.vote || 0}</b>
-      <form method="post" action={action}>
-        <input type="hidden" name="operation" value="downvote" />
-        <input type="hidden" name="psid" value={solution._id} />
-        <button type="submit" className={`hx-solution-vote-btn${myVote === -1 ? ' is-active' : ''}`} title={t('Downvote')}>▼</button>
-      </form>
-    </div>
+    <form method="post" action={action} className="hx-sl-like-form">
+      <input type="hidden" name="operation" value="upvote" />
+      <input type="hidden" name="psid" value={solution._id} />
+      <button type="submit" className={`hx-sl-like${active ? ' is-active' : ''}`} title={t('Upvote')}>
+        <ThumbUpIcon className="hx-icon-sm" />{count}
+      </button>
+    </form>
   );
 }
 
@@ -71,140 +86,273 @@ export default function ProblemSolution() {
   } = args;
   const user = useUserContext() as any;
   const hints = uiHints?.solution;
+  const navigate = useNavigate();
   const buildUrl = useBuildUrl();
-  const pid = pdoc.pid || pdoc.docId;
+  const pid = String(pdoc.pid || pdoc.docId);
   const action = buildUrl('problem_solution', { pid });
+  const [search, setSearch] = useState('');
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 
-  useDocumentTitle(`${t('Solutions')} - ${pdoc.title}`);
+  const entries = useMemo(() => psdocs.map((solution, index) => ({
+    solution,
+    title: solutionTitle(solution, index),
+  })), [psdocs]);
+
+  const currentEntry = sid
+    ? entries.find((entry) => String(entry.solution._id) === String(sid)) || entries[0]
+    : null;
+  const isDetail = !!sid;
+  const pageTitle = isDetail
+    ? (currentEntry?.title || t('Solutions'))
+    : t('Solutions');
+
+  useDocumentTitle(`${pageTitle} - ${pdoc.title}`);
+
+  const visibleEntries = useMemo(() => {
+    const keyword = search.trim().toLowerCase();
+    if (!keyword) return entries;
+    return entries.filter(({ solution, title }) => {
+      const udoc = udict[solution.owner];
+      const author = (udoc?.displayName || udoc?.uname || '').toLowerCase();
+      return title.toLowerCase().includes(keyword) || author.includes(keyword);
+    });
+  }, [entries, search, udict]);
+
+  const toggleExpanded = (id: string) => {
+    setExpanded((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const canManage = (solution: SolutionDoc) => {
     if (hints?.canDelete) return true;
-    return hints?.canDeleteSelf && solution.owner === user?._id;
+    return !!hints?.canDeleteSelf && solution.owner === user?._id;
+  };
+
+  const authorName = (solution: SolutionDoc) => {
+    const udoc = udict[solution.owner];
+    return udoc ? (udoc.displayName || udoc.uname) : `#${solution.owner}`;
   };
 
   return (
     <div className="hx-page hx-solution-page">
-      <section className="hx-card hx-solution-head">
-        <div>
-          <h1 className="hx-page-title">{t('{0} solutions', pscount)}</h1>
-          <p className="hx-page-subtitle">
-            <Link to="problem_detail" params={{ pid }}>{pdoc.title}</Link>
-          </p>
+      <section className="hx-card hx-sl-head">
+        <div className="hx-sl-head-main">
+          <h1 className="hx-sl-title">{isDetail ? pageTitle : `${t('Solutions')} · ${pid}`}</h1>
+          {!isDetail ? <span className="hx-sl-count">{t('Total {0} solutions', pscount)}</span> : null}
         </div>
-        <Link to="problem_detail" params={{ pid }} className="hx-btn hx-btn--ghost hx-btn--sm">
-          <TrophyIcon className="hx-icon-sm" />{t('Back to problem')}
-        </Link>
+        <div className="hx-sl-actions">
+          {isDetail ? (
+            <Link to="problem_solution" params={{ pid }} className="hx-btn hx-btn--ghost hx-btn--sm">
+              {t('Back to solution list')}
+            </Link>
+          ) : (
+            <>
+              <input
+                className="hx-sl-search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t('Search articles / authors')}
+              />
+              {hints?.canCreate ? (
+                <button
+                  type="button"
+                  className="hx-btn hx-btn--ghost hx-btn--sm"
+                  onClick={() => setEditorOpen((value) => !value)}
+                >
+                  {t('Create Solution')}
+                </button>
+              ) : null}
+              <Link to="problem_detail" params={{ pid }} className="hx-btn hx-btn--ghost hx-btn--sm">
+                {t('Back to problem')}
+              </Link>
+            </>
+          )}
+        </div>
       </section>
 
-      <div className="hx-solution-layout">
-        <div className="hx-solution-main">
-          {hints?.canCreate && !sid ? (
-            <section className="hx-card hx-solution-editor">
-              <h3 className="hx-block-title">{t('Write Your Solution')}</h3>
-              <form method="post" action={action} className="hx-solution-form">
-                <input type="hidden" name="operation" value="submit" />
-                <label className="hx-field">
-                  <span>{t('Content')}</span>
-                  <textarea name="content" className="hx-textarea" rows={7} required placeholder={t('Write in Markdown...')} />
-                </label>
-                <button type="submit" className="hx-btn hx-btn--primary">
-                  <SendIcon className="hx-icon-sm" />{t('Share')}
-                </button>
-              </form>
-            </section>
-          ) : null}
+      {!isDetail && editorOpen && hints?.canCreate ? (
+        <section className="hx-card hx-sl-editor">
+          <h3 className="hx-block-title">{t('Write Your Solution')}</h3>
+          <form method="post" action={action} className="hx-sl-editor-form">
+            <input type="hidden" name="operation" value="submit" />
+            <textarea
+              name="content"
+              className="hx-textarea"
+              rows={8}
+              required
+              placeholder={t('Write in Markdown...')}
+            />
+            <div className="hx-sl-editor-actions">
+              <button type="button" className="hx-btn hx-btn--ghost" onClick={() => setEditorOpen(false)}>{t('Cancel')}</button>
+              <button type="submit" className="hx-btn hx-btn--primary">
+                <SendIcon className="hx-icon-sm" />{t('Share')}
+              </button>
+            </div>
+          </form>
+        </section>
+      ) : null}
 
-          {!psdocs.length ? (
-            <section className="hx-card"><Empty>{t('No solutions so far...')}</Empty></section>
-          ) : psdocs.map((solution) => {
-            const udoc = udict[solution.owner];
-            const pss = pssdict[solution._id] || {};
-            const own = solution.owner === user?._id;
-            return (
-              <article key={solution._id} className="hx-card hx-solution-item">
-                <div className="hx-solution-item-head">
-                  <VoteBox solution={solution} canVote={!!hints?.canVote} myVote={pss.vote} action={action} />
-                  <div className="hx-solution-author">
-                    {udoc ? (
-                      <Link to="user_detail" params={{ uid: udoc._id || solution.owner }}>
-                        <UserIcon className="hx-icon-sm" />{udoc.displayName || udoc.uname}
+      {!isDetail ? (
+        <section className="hx-card hx-sl-card">
+          {visibleEntries.length ? (
+            <div className="hx-sl-list">
+              {visibleEntries.map(({ solution, title }) => {
+                const own = solution.owner === user?._id;
+                const isOpen = expanded.has(solution._id);
+                const likes = Math.max(0, solution.vote || 0);
+                return (
+                  <div
+                    key={solution._id}
+                    className="hx-sl-item"
+                    onClick={(event) => {
+                      const target = event.target as HTMLElement;
+                      if (target.closest('button, a')) return;
+                      navigate(buildUrl('problem_solution_detail', { pid, sid: solution._id }));
+                    }}
+                  >
+                    <div className="hx-sl-item-head">
+                      <Link
+                        to="problem_solution_detail"
+                        params={{ pid, sid: solution._id }}
+                        className="hx-sl-item-title"
+                      >
+                        {title}
                       </Link>
-                    ) : <span>#{solution.owner}</span>}
-                    <span>{formatDateTime(objectIdDate(solution._id))}</span>
-                    {own ? <Tag color="teal">{t('You')}</Tag> : null}
+                      {own ? <span className="hx-sl-badge hx-sl-badge--mine">{t('My Solution')}</span> : null}
+                      <span className="hx-sl-badge hx-sl-badge--public">{t('Public')}</span>
+                    </div>
+                    <div className="hx-sl-meta">
+                      {udict[solution.owner] ? (
+                        <Link to="user_detail" params={{ uid: udict[solution.owner]._id || solution.owner }}>
+                          {authorName(solution)}
+                        </Link>
+                      ) : <span>#{solution.owner}</span>}
+                      <span>{formatDateTime(objectIdDate(solution._id))}</span>
+                      <span>{t('{0} likes', likes)}</span>
+                      <button
+                        type="button"
+                        className={`hx-sl-expand${isOpen ? ' is-open' : ''}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          toggleExpanded(solution._id);
+                        }}
+                        aria-expanded={isOpen}
+                        title={isOpen ? t('Collapse') : t('Expand')}
+                      >
+                        <ChevronDownIcon />
+                      </button>
+                    </div>
+                    {isOpen ? (
+                      <div className="hx-sl-body">
+                        {solution.content?.trim()
+                          ? <Markdown>{solution.content}</Markdown>
+                          : <span className="hx-sl-body-empty">{t('This solution has no content yet.')}</span>}
+                      </div>
+                    ) : null}
                   </div>
-                  {canManage(solution) ? (
-                    <form
-                      method="post"
-                      action={action}
-                      className="hx-solution-delete"
-                      onSubmit={(event) => {
-                        // eslint-disable-next-line no-alert
-                        if (!window.confirm(t('Delete this solution?'))) event.preventDefault();
-                      }}
-                    >
-                      <input type="hidden" name="operation" value="delete_solution" />
-                      <input type="hidden" name="psid" value={solution._id} />
-                      <button type="submit" className="hx-link-btn hx-link-btn--danger">{t('Delete')}</button>
-                    </form>
-                  ) : null}
-                </div>
-                <Markdown className="hx-solution-content">{solution.content}</Markdown>
-
-                {solution.reply?.length ? (
-                  <ul className="hx-solution-replies">
-                    {solution.reply.map((reply) => {
-                      const replyUser = udict[reply.owner];
-                      return (
-                        <li key={reply._id}>
-                          <div className="hx-solution-reply-head">
-                            {replyUser ? (
-                              <Link to="user_detail" params={{ uid: replyUser._id || reply.owner }}>{replyUser.displayName || replyUser.uname}</Link>
-                            ) : <span>#{reply.owner}</span>}
-                            <span>{formatDateTime(objectIdDate(reply._id))}</span>
-                          </div>
-                          <Markdown>{reply.content}</Markdown>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : null}
-
-                {hints?.canReply ? (
-                  <details className="hx-solution-reply-form">
-                    <summary>{t('Reply')}</summary>
-                    <form method="post" action={action}>
-                      <input type="hidden" name="operation" value="reply" />
-                      <input type="hidden" name="psid" value={solution._id} />
-                      <textarea name="content" className="hx-textarea" rows={3} required placeholder={t('Write a reply...')} />
-                      <button type="submit" className="hx-btn hx-btn--ghost hx-btn--sm">{t('Reply')}</button>
-                    </form>
-                  </details>
-                ) : null}
-              </article>
-            );
-          })}
-
-          {!sid ? <Pagination current={page} total={pcount} to="problem_solution" params={{ pid }} /> : null}
-          {sid ? (
-            <Link to="problem_solution" params={{ pid }} className="hx-btn hx-btn--ghost hx-btn--block">
-              {t('View all {0} solutions', pscount)}
-            </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="hx-sl-empty">
+              {search.trim()
+                ? t('No solutions match your search.')
+                : t('No solutions so far...')}
+              {!search.trim() && hints?.canCreate
+                ? ` ${t('Click "Create Solution" to write the first one.')}`
+                : null}
+            </div>
+          )}
+          {pcount > 1 ? (
+            <div className="hx-sl-pagination">
+              <Pagination current={page} total={pcount} to="problem_solution" params={{ pid }} />
+            </div>
           ) : null}
-        </div>
+        </section>
+      ) : null}
 
-        <aside className="hx-solution-side">
-          <section className="hx-card hx-problem-side-card">
-            <h3 className="hx-block-title">{t('Problem')}</h3>
-            <div className="hx-info-row"><span>{t('ID')}</span><b>{pdoc.pid || pdoc.docId}</b></div>
-            <div className="hx-info-row"><span>{t('Title')}</span><b>{pdoc.title}</b></div>
-            <div className="hx-info-row"><span>{t('Solutions')}</span><b>{pscount}</b></div>
-            <Link to="problem_detail" params={{ pid }} className="hx-btn hx-btn--ghost hx-btn--block">
-              {t('Back to problem')}
-            </Link>
-          </section>
-        </aside>
-      </div>
+      {isDetail && currentEntry ? (
+        <section className="hx-card hx-sl-article">
+          <div className="hx-sl-article-meta">
+            <span className="hx-sl-article-pid">{pid}</span>
+            {udict[currentEntry.solution.owner] ? (
+              <Link to="user_detail" params={{ uid: udict[currentEntry.solution.owner]._id || currentEntry.solution.owner }}>
+                {authorName(currentEntry.solution)}
+              </Link>
+            ) : <span>#{currentEntry.solution.owner}</span>}
+            <span>{formatDateTime(objectIdDate(currentEntry.solution._id))}</span>
+            <VotePill
+              solution={currentEntry.solution}
+              canVote={!!hints?.canVote}
+              active={pssdict[currentEntry.solution._id]?.vote === 1}
+              action={action}
+            />
+            {canManage(currentEntry.solution) ? (
+              <form
+                method="post"
+                action={action}
+                className="hx-sl-delete"
+                onSubmit={(event) => {
+                  // eslint-disable-next-line no-alert
+                  if (!window.confirm(t('Delete this solution?'))) event.preventDefault();
+                }}
+              >
+                <input type="hidden" name="operation" value="delete_solution" />
+                <input type="hidden" name="psid" value={currentEntry.solution._id} />
+                <button type="submit">{t('Delete')}</button>
+              </form>
+            ) : null}
+          </div>
+
+          <div className="hx-sl-article-content">
+            {currentEntry.solution.content?.trim()
+              ? <Markdown>{currentEntry.solution.content}</Markdown>
+              : <p className="hx-sl-body-empty">{t('This solution has no content yet.')}</p>}
+          </div>
+
+          {currentEntry.solution.reply?.length ? (
+            <ul className="hx-sl-replies">
+              {currentEntry.solution.reply.map((reply) => {
+                const replyUser = udict[reply.owner];
+                return (
+                  <li key={reply._id}>
+                    <div className="hx-sl-reply-head">
+                      {replyUser ? (
+                        <Link to="user_detail" params={{ uid: replyUser._id || reply.owner }}>{replyUser.displayName || replyUser.uname}</Link>
+                      ) : <span>#{reply.owner}</span>}
+                      <span>{formatDateTime(objectIdDate(reply._id))}</span>
+                    </div>
+                    <Markdown>{reply.content}</Markdown>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+
+          {hints?.canReply ? (
+            <details className="hx-sl-reply-form">
+              <summary>{t('Reply')}</summary>
+              <form method="post" action={action}>
+                <input type="hidden" name="operation" value="reply" />
+                <input type="hidden" name="psid" value={currentEntry.solution._id} />
+                <textarea name="content" className="hx-textarea" rows={3} required placeholder={t('Write a reply...')} />
+                <button type="submit" className="hx-btn hx-btn--ghost hx-btn--sm">{t('Reply')}</button>
+              </form>
+            </details>
+          ) : null}
+        </section>
+      ) : null}
+
+      {isDetail && !currentEntry ? (
+        <section className="hx-card">
+          <div className="hx-sl-empty">{t('No solutions so far...')}</div>
+        </section>
+      ) : null}
     </div>
   );
 }

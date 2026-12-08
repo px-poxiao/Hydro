@@ -119,6 +119,13 @@ export const ChevronDownIcon = (props: IconProps) => (
   </Icon>
 );
 
+export const ThumbUpIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3z" />
+    <path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
+  </Icon>
+);
+
 export const StarIcon = ({ filled, ...props }: IconProps & { filled?: boolean }) => (
   <Icon {...props} fill={filled ? 'currentColor' : 'none'}>
     <path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />

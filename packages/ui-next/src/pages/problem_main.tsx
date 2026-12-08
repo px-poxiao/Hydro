@@ -1,4 +1,4 @@
-import { type FormEvent, useMemo } from 'react';
+import { type FormEvent, useMemo, useState } from 'react';
 import { PlusIcon, SearchIcon } from '../components/icons';
 import { Link } from '../components/link';
 import { RecordStatusBadge } from '../components/record-status';
@@ -78,6 +78,10 @@ export default function ProblemMain() {
   const buildUrl = useBuildUrl();
   const navigate = useNavigate();
   const filters = useMemo(() => parseQuery(qs), [qs]);
+  const [tagModalOpen, setTagModalOpen] = useState(false);
+  const [tagDraft, setTagDraft] = useState<string[]>([]);
+  const [tagTab, setTagTab] = useState('');
+  const [tagSearch, setTagSearch] = useState('');
 
   useDocumentTitle(t('Problems'));
 
@@ -109,6 +113,30 @@ export default function ProblemMain() {
     const rest = filters.categories.filter((category) => !banks.includes(category));
     return queryFor({ categories: bank ? [...rest, bank] : rest });
   };
+
+  const tagCategories = hints?.categories || [];
+  const selectedTags = filters.categories.filter((category) => !banks.includes(category));
+  const openTagModal = () => {
+    setTagDraft(selectedTags);
+    setTagTab(tagCategories[0]?.[0] || '');
+    setTagSearch('');
+    setTagModalOpen(true);
+  };
+  const toggleDraftTag = (tag: string) => {
+    setTagDraft((previous) => (previous.includes(tag)
+      ? previous.filter((item) => item !== tag)
+      : [...previous, tag]));
+  };
+  const applyDraftTags = () => {
+    const bankTags = filters.categories.filter((category) => banks.includes(category));
+    const query = queryFor({ categories: [...bankTags, ...tagDraft] });
+    const searchQuery: Record<string, string> = {};
+    if (query.q) searchQuery.q = query.q;
+    if (query.sort) searchQuery.sort = query.sort;
+    setTagModalOpen(false);
+    navigate(buildUrl('problem_main', {}, searchQuery));
+  };
+  const tagSearching = !!tagSearch.trim();
 
   const selectedChips: { key: string, label: string, query: Record<string, string | undefined> }[] = [];
   for (const namespace of filters.namespaces) {
@@ -185,36 +213,12 @@ export default function ProblemMain() {
         </div>
 
         <div className="hx-pf-row">
-          {hints?.categories?.length ? (
-            <details className="hx-pf-dd">
-              <summary>{t('Filter conditions (algorithm / type)')}</summary>
-              <div className="hx-pf-dd-menu">
-                {hints.categories.map(([group, children]) => (
-                  <div key={group} className="hx-pf-dd-group">
-                    <div className="hx-pf-dd-title">{group}</div>
-                    <div className="hx-pf-dd-items">
-                      {children?.map((child) => {
-                        const active = filters.categories.includes(child);
-                        return (
-                          <Link
-                            key={child}
-                            to="problem_main"
-                            query={queryFor({
-                              categories: active
-                                ? filters.categories.filter((item) => item !== child)
-                                : [...filters.categories, child],
-                            })}
-                            className={`hx-pf-dd-item${active ? ' is-active' : ''}`}
-                          >
-                            {child}
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </details>
+          {tagCategories.length ? (
+            <button type="button" className="hx-pf-tagbtn" onClick={openTagModal}>
+              {selectedTags.length
+                ? t('Filter conditions ({0})', selectedTags.length)
+                : t('Filter conditions (algorithm / type)')}
+            </button>
           ) : null}
           <label className="hx-pf-search">
             <input
@@ -253,6 +257,75 @@ export default function ProblemMain() {
           </div>
         </div>
       </form>
+
+      {tagModalOpen ? (
+        <div
+          className="hx-tag-mask"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setTagModalOpen(false);
+          }}
+        >
+          <div className="hx-tag-modal" role="dialog" aria-modal="true" aria-label={t('Select Tags')}>
+            <div className="hx-tag-head">
+              <h3>{t('Select Tags')}</h3>
+              <button type="button" className="hx-tag-close" onClick={() => setTagModalOpen(false)} aria-label={t('Close')}>×</button>
+            </div>
+            <div className="hx-tag-tabs-row">
+              <div className="hx-tag-tabs">
+                {tagCategories.map(([group]) => (
+                  <button
+                    key={group}
+                    type="button"
+                    className={`hx-tag-tab${tagTab === group ? ' is-active' : ''}`}
+                    onClick={() => setTagTab(group)}
+                  >
+                    {group}
+                  </button>
+                ))}
+              </div>
+              <label className="hx-tag-search">
+                <input
+                  value={tagSearch}
+                  onChange={(event) => setTagSearch(event.target.value)}
+                  placeholder={t('Search all tags')}
+                />
+              </label>
+            </div>
+            <div className="hx-tag-body">
+              <div className="hx-tag-selected">{t('Selected tags')} (<b>{tagDraft.length}</b>)</div>
+              {tagCategories.map(([group, children]) => {
+                if (!tagSearching && group !== tagTab) return null;
+                const keyword = tagSearch.trim().toLowerCase();
+                const filtered = (children || []).filter((child) => !keyword || child.toLowerCase().includes(keyword));
+                if (tagSearching && !filtered.length) return null;
+                return (
+                  <div key={group} className="hx-tag-group">
+                    <div className="hx-tag-group-title">{group}</div>
+                    <div className="hx-tag-chips">
+                      {filtered.length ? filtered.map((child) => {
+                        const active = tagDraft.includes(child);
+                        return (
+                          <button
+                            key={child}
+                            type="button"
+                            className={`hx-tag-chip${active ? ' is-active' : ''}`}
+                            onClick={() => toggleDraftTag(child)}
+                          >
+                            {child}
+                          </button>
+                        );
+                      }) : <span className="hx-tag-empty">{t('No matching tags')}</span>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="hx-tag-foot">
+              <button type="button" className="hx-btn hx-btn--primary" onClick={applyDraftTags}>{t('Confirm')}</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <section className="hx-plist">
         {pdocs.length ? (

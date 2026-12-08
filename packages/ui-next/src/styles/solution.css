@@ -152,6 +152,31 @@
   text-decoration: underline;
 }
 
+.hx-sl-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+
+.hx-sl-item-actions .hx-sl-delete {
+  margin-left: 0;
+}
+
+.hx-sl-edit {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--hx-brand);
+  font-family: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.hx-sl-edit:hover {
+  text-decoration: underline;
+}
+
 .hx-sl-expand {
   display: inline-flex;
   align-items: center;
@@ -249,6 +274,19 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.hx-sl-editor-form--inline {
+  margin-top: 12px;
+}
+
+.hx-sl-editor-form--inline .hx-sl-editor-textarea {
+  min-height: 260px;
+}
+
+.hx-sl-editor-form--inline .hx-sl-editor-preview-body {
+  min-height: 260px;
+  max-height: 420px;
 }
 
 .hx-sl-editor-split {

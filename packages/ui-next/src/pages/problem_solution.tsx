@@ -91,6 +91,7 @@ export default function ProblemSolution() {
   const action = buildUrl('problem_solution', { pid });
   const [search, setSearch] = useState('');
   const [editorOpen, setEditorOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
 
   const entries = useMemo(() => psdocs.map((solution, index) => ({
@@ -133,6 +134,11 @@ export default function ProblemSolution() {
     return !!hints?.canDeleteSelf && solution.owner === user?._id;
   };
 
+  const canEdit = (solution: SolutionDoc) => {
+    if (hints?.canEdit) return true;
+    return !!hints?.canEditSelf && solution.owner === user?._id;
+  };
+
   const authorName = (solution: SolutionDoc) => {
     const udoc = udict[solution.owner];
     return udoc ? (udoc.displayName || udoc.uname) : `#${solution.owner}`;
@@ -172,7 +178,10 @@ export default function ProblemSolution() {
                 <button
                   type="button"
                   className="hx-btn hx-btn--ghost hx-btn--sm"
-                  onClick={() => setEditorOpen((value) => !value)}
+                  onClick={() => {
+                    setEditingId(null);
+                    setEditorOpen((value) => !value);
+                  }}
                 >
                   {t('Create Solution')}
                 </button>
@@ -212,32 +221,63 @@ export default function ProblemSolution() {
                       ) : <span>#{solution.owner}</span>}
                       <span>{formatDateTime(objectIdDate(solution._id))}</span>
                       <span>{t('{0} likes', likes)}</span>
-                      {canManage(solution) ? (
-                        <form
-                          method="post"
-                          action={action}
-                          className="hx-sl-delete"
-                          onSubmit={(event) => {
-                            // eslint-disable-next-line no-alert
-                            if (!window.confirm(t('Delete this solution?'))) event.preventDefault();
-                          }}
-                        >
-                          <input type="hidden" name="operation" value="delete_solution" />
-                          <input type="hidden" name="psid" value={solution._id} />
-                          <button type="submit">{t('Delete')}</button>
-                        </form>
+                      {editingId !== solution._id ? (
+                        <div className="hx-sl-item-actions">
+                          {canEdit(solution) ? (
+                            <button
+                              type="button"
+                              className="hx-sl-edit"
+                              onClick={() => {
+                                setEditingId(solution._id);
+                                setCollapsed((previous) => {
+                                  if (!previous.has(solution._id)) return previous;
+                                  const next = new Set(previous);
+                                  next.delete(solution._id);
+                                  return next;
+                                });
+                              }}
+                            >
+                              {t('Edit')}
+                            </button>
+                          ) : null}
+                          {canManage(solution) ? (
+                            <form
+                              method="post"
+                              action={action}
+                              className="hx-sl-delete"
+                              onSubmit={(event) => {
+                                // eslint-disable-next-line no-alert
+                                if (!window.confirm(t('Delete this solution?'))) event.preventDefault();
+                              }}
+                            >
+                              <input type="hidden" name="operation" value="delete_solution" />
+                              <input type="hidden" name="psid" value={solution._id} />
+                              <button type="submit">{t('Delete')}</button>
+                            </form>
+                          ) : null}
+                          <button
+                            type="button"
+                            className={`hx-sl-expand${isOpen ? ' is-open' : ''}`}
+                            onClick={() => toggleCollapsed(solution._id)}
+                            aria-expanded={isOpen}
+                            title={isOpen ? t('Collapse') : t('Expand')}
+                          >
+                            <ChevronDownIcon />
+                          </button>
+                        </div>
                       ) : null}
-                      <button
-                        type="button"
-                        className={`hx-sl-expand${isOpen ? ' is-open' : ''}`}
-                        onClick={() => toggleCollapsed(solution._id)}
-                        aria-expanded={isOpen}
-                        title={isOpen ? t('Collapse') : t('Expand')}
-                      >
-                        <ChevronDownIcon />
-                      </button>
                     </div>
-                    {isOpen ? (
+                    {editingId === solution._id ? (
+                      <SolutionEditor
+                        action={action}
+                        onCancel={() => setEditingId(null)}
+                        initialContent={solution.content || ''}
+                        operation="edit_solution"
+                        psid={solution._id}
+                        submitLabel={t('Save')}
+                        embedded
+                      />
+                    ) : isOpen ? (
                       <div className="hx-sl-body">
                         {solution.content?.trim()
                           ? <Markdown>{solution.content}</Markdown>

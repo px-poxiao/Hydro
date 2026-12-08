@@ -355,6 +355,7 @@ function buildUiHints(handler: any, template: string, body: Record<string, any>)
             canCreate: handler.user.hasPerm(PERM.PERM_CREATE_PROBLEM_SOLUTION),
             canVote: handler.user.hasPerm(PERM.PERM_VOTE_PROBLEM_SOLUTION),
             canReply: handler.user.hasPerm(PERM.PERM_REPLY_PROBLEM_SOLUTION),
+            canEdit: handler.user.hasPerm(PERM.PERM_EDIT_PROBLEM_SOLUTION),
             canEditSelf: handler.user.hasPerm(PERM.PERM_EDIT_PROBLEM_SOLUTION_SELF),
             canDeleteSelf: handler.user.hasPerm(PERM.PERM_DELETE_PROBLEM_SOLUTION_SELF),
             canDelete: handler.user.hasPerm(PERM.PERM_DELETE_PROBLEM_SOLUTION),

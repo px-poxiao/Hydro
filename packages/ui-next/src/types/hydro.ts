@@ -117,6 +117,7 @@ export interface SolutionHints {
   canCreate: boolean;
   canVote: boolean;
   canReply: boolean;
+  canEdit: boolean;
   canEditSelf: boolean;
   canDeleteSelf: boolean;
   canDelete: boolean;

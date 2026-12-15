@@ -867,6 +867,12 @@
   padding: 22px 24px 20px;
 }
 
+.hx-problem-statement pre > code[class^="language-input"],
+.hx-problem-statement pre > code[class^="language-output"] {
+  display: block;
+  line-height: 1.4;
+}
+
 .hx-problem-statement > .hx-statement-tabs:first-child {
   margin-top: -22px;
 }

@@ -97,3 +97,33 @@ code
     display: none !important;
   }
 }
+pre.shiki, pre.shiki span
+  color: var(--shiki-light)
+  font-style: var(--shiki-light-font-style, inherit)
+  font-weight: var(--shiki-light-font-weight, inherit)
+  text-decoration: var(--shiki-light-text-decoration, inherit)
+
+.theme--dark pre.shiki, .theme--dark pre.shiki span
+  color: var(--shiki-dark)
+
+pre.shiki > code
+  color: inherit
+
+.md-block
+  padding: 10px 14px
+  margin-bottom: 14px
+  border-left: 3px solid #3498db
+  background: rgba(52, 152, 219, .08)
+
+  summary
+    cursor: pointer
+    font-weight: bold
+
+.md-align-center
+  text-align: center
+
+.md-align-right
+  text-align: right
+
+.md-align-left
+  text-align: left

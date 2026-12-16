@@ -19,7 +19,7 @@ export interface CompileCtx {
 }
 
 export interface Renderer {
-    render(entry: StatementEntry, ctx: RenderCtx): string;
+    render(entry: StatementEntry, ctx: RenderCtx): string | Promise<string>;
     compile?(entry: StatementEntry, ctx: CompileCtx): Promise<any>;
 }
 

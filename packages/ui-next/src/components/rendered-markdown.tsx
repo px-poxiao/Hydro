@@ -51,32 +51,13 @@ function prepareCodeBlocks(root: HTMLElement) {
   }
 }
 
-function prepareCallouts(root: HTMLElement) {
-  for (const callout of root.querySelectorAll('.md-block')) {
-    const title = callout.querySelector(':scope > .md-block-title');
-    const body = callout.querySelector<HTMLElement>(':scope > .md-block-body');
-    if (!title || !body) continue;
-    const details = document.createElement('details');
-    const summary = document.createElement('summary');
-    details.className = callout.className;
-    details.open = body.style.display !== 'none';
-    body.style.removeProperty('display');
-    title.querySelector('.toggle-btn')?.remove();
-    summary.append(...title.childNodes);
-    details.append(summary, body);
-    callout.replaceWith(details);
-  }
-}
-
-export function ProblemStatement({ html }: { html: string }) {
+export function RenderedMarkdown({ html, className }: { html: string, className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const root = ref.current!;
-    // Only the server-rendered, sanitized statement enters this container.
+    // Only sanitized server HTML or escaped fallback text enters this container.
     root.innerHTML = html;
-    root.querySelectorAll('a.heading-anchor').forEach((anchor) => anchor.remove());
     prepareCodeBlocks(root);
-    prepareCallouts(root);
   }, [html]);
-  return <div ref={ref} className="hx-markdown hx-statement-content" />;
+  return <div ref={ref} className={['hx-markdown', className].filter(Boolean).join(' ')} />;
 }

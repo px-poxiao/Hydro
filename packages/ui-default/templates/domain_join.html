@@ -20,7 +20,7 @@
       </div>
       {% if domainInfo['bulletin'] %}
         <div class="section__body typo">
-          {{ domainInfo['bulletin']|markdown }}
+          {{ domainInfo['bulletin']|markdown|safe }}
         </div>
       {% endif %}
       <div class="section__body typo">

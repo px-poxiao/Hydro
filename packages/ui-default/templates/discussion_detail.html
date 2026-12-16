@@ -78,9 +78,10 @@
         <h1 class="section__title">{{ _('{0} comments').format(drcount) }}</h1>
       </div>
       <div class="section__body">
+        {% set renderedDocs = drdocs|renderComments %}
         {{ comments.render(
           view = 'discussion',
-          docs = drdocs,
+          docs = renderedDocs,
           udict = udict,
           comment_ref = 'drid',
           reply_ref = 'drrid',

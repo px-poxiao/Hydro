@@ -103,6 +103,10 @@ const prismjsApiWrap = {
     $dom.find('pre code').get().forEach((code) => {
       const $code = $(code);
       const $pre = $code.parent();
+      if ($pre.hasClass('shiki')) {
+        Prism.hooks.run('complete', { element: code, code: code.textContent, language: 'none' });
+        return;
+      }
       $pre.addClass('syntax-hl');
       const language = ($(code).attr('class') || '').trim();
       // try to map the language name

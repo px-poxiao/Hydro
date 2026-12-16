@@ -1,11 +1,11 @@
 import $ from 'jquery';
-import { debounce } from 'lodash';
 import { nanoid } from 'nanoid';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import DOMAttachedObject from 'vj/components/DOMAttachedObject';
 import { getTheme, i18n } from 'vj/utils';
 import uploadFiles from '../upload';
+import { useMarkdown } from './useMarkdown';
 
 interface MonacoOptions {
   language?: string;
@@ -160,20 +160,23 @@ export default class Editor extends DOMAttachedObject {
     const ele = document.createElement('div');
     const value = $dom.val();
     const { onChange } = this.options;
-    const { MdEditor } = await import('./mdeditor');
+    const { MdEditor, filePreviewPrefix } = await import('./mdeditor');
 
-    const debouncedTrigger = debounce(() => {
-      $(document.querySelector('.md-editor-preview')).trigger('vjContentNew');
-    }, 500, { trailing: true });
     const renderCallback = (ref) => {
       this.markdownEditor = ref;
-      setTimeout(debouncedTrigger, 200);
     };
 
     function EditorComponent() {
       const [val, setVal] = React.useState(value);
+      const text = String(val || '');
+      const html = useMarkdown(filePreviewPrefix ? text.replace(/file:\/\//g, filePreviewPrefix) : text, 300);
+      React.useEffect(() => {
+        that.markdownEditor?.rerender();
+      }, [html]);
       that.setMarkdownEditorValue = setVal;
       return <MdEditor
+        sanitize={() => html}
+        onHtmlChanged={() => $(ele).find('.md-editor-preview').trigger('vjContentNew')}
         className="textbox"
         autoFocus={hasFocus}
         codeTheme="github"
@@ -227,7 +230,6 @@ export default class Editor extends DOMAttachedObject {
           $dom.val(v);
           $dom.text(v);
           onChange?.(v);
-          setTimeout(debouncedTrigger, 100);
         }}
         onUploadImg={async (files, callback) => {
           if (!files.length) return null;

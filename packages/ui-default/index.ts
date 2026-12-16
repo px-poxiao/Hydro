@@ -6,7 +6,7 @@ import {
 } from 'hydrooj';
 import convert from 'schemastery-jsonschema';
 import { presetRenderers } from './backendlib/contentRenderer';
-import markdown from './backendlib/markdown';
+import { renderMarkdown } from './backendlib/renderMarkdown';
 import { TemplateService } from './backendlib/template';
 
 class WikiHelpHandler extends Handler {
@@ -67,9 +67,7 @@ class MarkdownHandler extends Handler {
   noCheckPermView = true;
 
   async post({ text, inline = false }) {
-    this.response.body = inline
-      ? markdown.renderInline(text)
-      : markdown.render(text);
+    this.response.body = await renderMarkdown(text, inline);
     this.response.type = 'text/html';
     this.response.status = 200;
   }
@@ -209,7 +207,7 @@ export function apply(ctx: Context, config: ReturnType<typeof Config>) {
   ctx.on('handler/after/DiscussionRaw', async (that) => {
     if (that.args.render && that.response.type === 'text/markdown') {
       that.response.type = 'text/html';
-      that.response.body = await markdown.render(that.response.body);
+      that.response.body = await renderMarkdown(that.response.body);
     }
   });
   ctx.on('handler/after', async (that) => {

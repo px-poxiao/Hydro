@@ -5,8 +5,8 @@ import c2k from 'koa2-connect/ts';
 import { createServer, type Plugin } from 'vite';
 import { HandlerCommon, serializer } from '@hydrooj/framework';
 import { renderStatement } from '@hydrooj/ui-default/backendlib/contentRenderer';
-import markdown from '@hydrooj/ui-default/backendlib/markdown.js';
 import { ensureTag, xss } from '@hydrooj/ui-default/backendlib/markdown-it-xss';
+import { renderMarkdown } from '@hydrooj/ui-default/backendlib/renderMarkdown';
 import {
     avatar,
     ContestModel, Context, Handler, Logger,
@@ -456,19 +456,6 @@ function rewriteStatementFileLinks(content: string, pdoc: any, tid?: string): st
     });
 }
 
-async function renderProblemMarkdown(source: string): Promise<string> {
-    // Hydro's media directives are not part of the Luogu dialect.
-    if (!/@\[(?:pdf|video|youtube|bilibili|url|msoffice|youku|vimeo|vine|prezi)\]\(/i.test(source)) {
-        try {
-            const { renderMarkdown } = await import('@luogu-saver-next/markdown-renderer');
-            return await renderMarkdown(source);
-        } catch (err) {
-            logger.warn('Luogu Markdown rendering failed, using Hydro: %s', err.message);
-        }
-    }
-    return ensureTag(markdown.render(source));
-}
-
 async function buildStatementHtml(handler: any, template: string, body: Record<string, any>): Promise<string | undefined> {
     if (template !== 'problem_detail.html') return undefined;
     const pdoc = body?.pdoc || handler.pdoc;
@@ -487,9 +474,6 @@ async function buildStatementHtml(handler: any, template: string, body: Record<s
             const renderedEntry = entry.content
                 ? { ...entry, content: rewriteStatementFileLinks(entry.content, pdoc, tid) }
                 : entry;
-            if (/\.md$/i.test(entry.name) && typeof renderedEntry.content === 'string') {
-                return renderProblemMarkdown(renderedEntry.content);
-            }
             return renderStatement(renderedEntry, { pdoc, tid });
         }
     }
@@ -509,7 +493,7 @@ async function buildStatementHtml(handler: any, template: string, body: Record<s
     }
     const source = typeof content === 'string' ? content : String(content ?? '');
     const rewritten = rewriteStatementFileLinks(source, pdoc, tid);
-    return pdoc.html ? ensureTag(xss.process(rewritten)) : renderProblemMarkdown(rewritten);
+    return pdoc.html ? ensureTag(xss.process(rewritten)) : renderMarkdown(rewritten);
 }
 
 function trimProblemPayload(template: string, body: Record<string, any>) {

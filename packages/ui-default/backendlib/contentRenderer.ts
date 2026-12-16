@@ -1,10 +1,10 @@
 import type { Renderer, StatementEntry } from 'hydrooj';
 import { escape } from 'lodash';
-import markdown from './markdown';
 import { ensureTag, xss } from './markdown-it-xss';
+import { renderMarkdown } from './renderMarkdown';
 
 export const presetRenderers: Record<string, Renderer> = {
-  md: { render: (entry) => ensureTag(markdown.render(entry.content || '')) },
+  md: { render: (entry) => renderMarkdown(entry.content) },
   html: { render: (entry) => ensureTag(xss.process(entry.content || '')) },
   pdf: {
     render: (entry, ctx) => {
@@ -16,7 +16,8 @@ export const presetRenderers: Record<string, Renderer> = {
 };
 
 export function renderStatement(entry: StatementEntry, ctx: any) {
-  const renderer = global.Hydro?.module?.contentRenderer?.[entry.name.split('.').pop()];
+  const ext = entry.name.split('.').pop();
+  const renderer = global.Hydro?.module?.contentRenderer?.[ext] || (ext.toLowerCase() === 'md' ? presetRenderers.md : undefined);
   if (typeof renderer?.render !== 'function') return `<pre>${escape(entry.content || '')}</pre>`;
   return renderer.render(entry, ctx);
 }

@@ -9,9 +9,9 @@ import { convert } from 'html-to-text';
 import jsesc from 'jsesc';
 import nunjucks from 'nunjucks';
 import { renderStatement } from './contentRenderer';
-import markdown from './markdown';
 import { ensureTag, xss } from './markdown-it-xss';
 import * as misc from './misc';
+import { renderMarkdown } from './renderMarkdown';
 
 const argv = cac().parse();
 
@@ -74,15 +74,29 @@ class Nunjucks extends nunjucks.Environment {
     this.addFilter('parseYaml', (self) => yaml.load(self));
     this.addFilter('dumpYaml', (self) => yaml.dump(self));
     this.addFilter('assign', (self, data) => Object.assign(self, data));
-    this.addFilter('markdown', (self) => ensureTag(markdown.render(self)));
-    this.addFilter('markdownInline', (self) => ensureTag(markdown.renderInline(self)));
+    const asyncFilter = (name: string, fn: (...args: any[]) => any) => {
+      this.addFilter(name, (...args) => {
+        const callback = args.pop();
+        Promise.resolve().then(() => fn(...args)).then((value) => callback(null, value), callback);
+      }, true);
+    };
+    asyncFilter('markdown', (source) => renderMarkdown(source));
+    asyncFilter('markdownInline', (source) => renderMarkdown(source, true));
+    // Nunjucks macros are synchronous. Prepare comments before entering the macro.
+    asyncFilter('renderComments', async (docs) => Promise.all((docs || []).map(async (doc) => ({
+      ...doc,
+      renderedContent: await renderMarkdown(doc.content),
+      reply: await Promise.all((doc.reply || []).map(async (reply) => ({
+        ...reply, renderedContent: await renderMarkdown(reply.content),
+      }))),
+    }))));
     this.addFilter('ansi', (self) => misc.ansiToHtml(self));
     this.addFilter('base64_encode', (s) => Buffer.from(s).toString('base64'));
     this.addFilter('base64_decode', (s) => Buffer.from(s, 'base64').toString());
     this.addFilter('jsesc', (self) => jsesc(self, { isScriptContext: true }));
     this.addFilter('bitand', (self, val) => self & val);
     this.addFilter('toString', (self, s) => (typeof self === 'string' ? self : JSON.stringify(self, replacer(s))));
-    this.addFilter('content', (content, language, html) => {
+    const renderContent = (content, language, html) => {
       let s: any = '';
       try {
         s = JSON.parse(content);
@@ -96,13 +110,14 @@ class Nunjucks extends nunjucks.Environment {
         else if (f.length) s = s[f[0]];
         else s = s[langs[0]];
       }
-      return ensureTag(html ? xss.process(s) : markdown.render(s));
-    });
-    this.addFilter('statementRender', (statements: any[], language: string, file: string, pdoc: any, tid?: string) => {
+      return html ? ensureTag(xss.process(s)) : renderMarkdown(s);
+    };
+    asyncFilter('content', renderContent);
+    asyncFilter('statementRender', (statements: any[], language: string, file: string, pdoc: any, tid?: string) => {
       if (!statements?.length) {
         // legacy problems without statement rows render the raw content field
         if (!pdoc?.content) return '';
-        return this.getFilter('content')(pdoc.content, language, pdoc.html);
+        return renderContent(pdoc.content, language, pdoc.html);
       }
       let candidates = statements.filter((s) => s.lang === language);
       if (!candidates.length) candidates = statements.filter((s) => s.lang?.startsWith(language));

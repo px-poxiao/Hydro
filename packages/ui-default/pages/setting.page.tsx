@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import Schema from 'schemastery';
+import { useMarkdown } from 'vj/components/editor/useMarkdown';
 import Notification from 'vj/components/notification';
 import DomComponent from 'vj/components/react/DomComponent';
 import { NamedPage } from 'vj/misc/Page';
@@ -15,16 +16,10 @@ const page = new NamedPage('manage_config', async () => {
     import('@hydrooj/components'),
     import('vj/components/monaco/loader'),
   ]);
-  const { monaco, registerAction, renderMarkdown } = await load(['yaml']);
+  const { monaco, registerAction } = await load(['yaml']);
 
   function Markdown({ source }) {
-    const rendered = React.useMemo(() => {
-      const res = renderMarkdown({ value: source || '' });
-      const value = res.element.innerHTML;
-      res.dispose();
-      return value;
-    }, [source]);
-    // Markdown snippet come from trusted backend code, no need to sanitize here
+    const rendered = useMarkdown(source);
     return <div dangerouslySetInnerHTML={{ __html: rendered }} />;
   }
 

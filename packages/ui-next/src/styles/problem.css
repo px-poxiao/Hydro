@@ -867,12 +867,6 @@
   padding: 22px 24px 20px;
 }
 
-.hx-problem-statement pre > code[class^="language-input"],
-.hx-problem-statement pre > code[class^="language-output"] {
-  display: block;
-  line-height: 1.4;
-}
-
 .hx-problem-statement > .hx-statement-tabs:first-child {
   margin-top: -22px;
 }
@@ -1098,8 +1092,15 @@
   min-width: 0;
 }
 
-.hx-statement-code pre {
-  line-height: 1.5;
+.hx-statement-content pre {
+  padding: 10px 12px;
+  line-height: 1.2;
+}
+
+.hx-statement-content pre > code {
+  display: block;
+  font-size: 15px;
+  line-height: inherit;
 }
 
 .hx-code-copy {

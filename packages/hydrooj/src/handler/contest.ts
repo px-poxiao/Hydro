@@ -452,7 +452,7 @@ export class ContestEditHandler extends Handler {
     @param('title', Types.Title)
     @param('content', Types.Content)
     @param('rule', Types.String)
-    @param('pids', Types.Content)
+    @param('pids', Types.Content, true)
     @param('rated', Types.Boolean)
     @param('code', Types.String, true)
     @param('autoHide', Types.Boolean)
@@ -467,7 +467,7 @@ export class ContestEditHandler extends Handler {
     @param('langs', Types.CommaSeperatedArray, true)
     async postUpdate(
         domainId: string, tid: ObjectId, beginAtDate: string, beginAtTime: string, duration: number,
-        title: string, content: string, rule: string, _pids: string, rated = false,
+        title: string, content: string, rule: string, _pids = '', rated = false,
         _code = '', autoHide = false, assign: string[] = [], lock: number = null,
         contestDuration: number = null, maintainer: number[] = [], allowViewCode = false, allowPrint = false,
         keepScoreboardHidden = false, allowTeam = false, langs: string[] = [],
@@ -501,7 +501,7 @@ export class ContestEditHandler extends Handler {
         };
         await ScheduleModel.deleteMany(task);
         const operation = [];
-        if (Date.now() <= endAt.getTime() && autoHide) {
+        if (pids.length && Date.now() <= endAt.getTime() && autoHide) {
             await Promise.all(pids.map((pid) => problem.edit(domainId, pid, { hidden: true })));
             operation.push('unhide');
         }

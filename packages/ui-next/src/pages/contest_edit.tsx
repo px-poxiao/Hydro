@@ -29,6 +29,10 @@ function splitDate(value?: string) {
   };
 }
 
+function validateHours(input: HTMLInputElement) {
+  input.setCustomValidity(input.valueAsNumber <= 0 ? t('Duration must be positive') : '');
+}
+
 function endAtText(date: string, time: string, hours: number): string {
   const start = new Date(`${date}T${time}:00`);
   if (Number.isNaN(start.getTime())) return '-';
@@ -122,7 +126,7 @@ export default function ContestEdit() {
               </label>
               <label className="hx-field">
                 <span>{t('Duration (hours)')}</span>
-                <input name="duration" type="number" min="0.1" step="0.1" className="hx-input" value={duration} onChange={(event) => setDuration(event.target.value)} required />
+                <input name="duration" type="number" min="0" step="any" onInput={(event) => validateHours(event.currentTarget)} className="hx-input" value={duration} onChange={(event) => setDuration(event.target.value)} required />
               </label>
               <label className="hx-field">
                 <span>{t('End Time')}</span>
@@ -199,7 +203,7 @@ export default function ContestEdit() {
               {ruleSettings.flexible ? (
                 <label className="hx-field">
                   <span>{t('Flexible Duration')}</span>
-                  <input name="contestDuration" type="number" min="0.1" step="0.1" className="hx-input" value={contestDuration} onChange={(event) => setContestDuration(event.target.value)} placeholder={t('(leave blank if none)')} />
+                  <input name="contestDuration" type="number" min="0" step="any" onInput={(event) => validateHours(event.currentTarget)} className="hx-input" value={contestDuration} onChange={(event) => setContestDuration(event.target.value)} placeholder={t('(leave blank if none)')} />
                 </label>
               ) : null}
             </div>

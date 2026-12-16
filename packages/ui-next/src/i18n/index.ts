@@ -201,6 +201,7 @@ const FALLBACK: Record<string, string> = {
   'Filter conditions (algorithm / type)': '筛选条件（算法/类型）',
   'Filter conditions ({0})': '筛选条件（{0}）',
   'Enter tags manually': '手动输入标签',
+  'Duration must be positive': '比赛时长必须大于 0',
   'Input #{0}': '输入 #{0}',
   'Output #{0}': '输出 #{0}',
   Copy: '复制',

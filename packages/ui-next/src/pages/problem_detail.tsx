@@ -4,6 +4,7 @@ import {
   CheckIcon, DownloadIcon, FlagIcon, SendIcon, StarIcon, TrophyIcon,
 } from '../components/icons';
 import { Link } from '../components/link';
+import { ProblemStatement } from '../components/problem-statement';
 import { RecordStatusBadge } from '../components/record-status';
 import { Tag } from '../components/ui';
 import { usePageData } from '../context/page-data';
@@ -235,7 +236,7 @@ export default function ProblemDetail() {
           ) : null}
 
           {statementHtml ? (
-            <div className="hx-markdown" dangerouslySetInnerHTML={{ __html: statementHtml }} />
+            <ProblemStatement html={statementHtml} />
           ) : (
             <div className="hx-empty">
               <p>{t('The statement is not available in the new UI yet.')}</p>

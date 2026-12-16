@@ -456,7 +456,20 @@ function rewriteStatementFileLinks(content: string, pdoc: any, tid?: string): st
     });
 }
 
-function buildStatementHtml(handler: any, template: string, body: Record<string, any>): string | undefined {
+async function renderProblemMarkdown(source: string): Promise<string> {
+    // Hydro's media directives are not part of the Luogu dialect.
+    if (!/@\[(?:pdf|video|youtube|bilibili|url|msoffice|youku|vimeo|vine|prezi)\]\(/i.test(source)) {
+        try {
+            const { renderMarkdown } = await import('@luogu-saver-next/markdown-renderer');
+            return await renderMarkdown(source);
+        } catch (err) {
+            logger.warn('Luogu Markdown rendering failed, using Hydro: %s', err.message);
+        }
+    }
+    return ensureTag(markdown.render(source));
+}
+
+async function buildStatementHtml(handler: any, template: string, body: Record<string, any>): Promise<string | undefined> {
     if (template !== 'problem_detail.html') return undefined;
     const pdoc = body?.pdoc || handler.pdoc;
     if (!pdoc) return undefined;
@@ -474,6 +487,9 @@ function buildStatementHtml(handler: any, template: string, body: Record<string,
             const renderedEntry = entry.content
                 ? { ...entry, content: rewriteStatementFileLinks(entry.content, pdoc, tid) }
                 : entry;
+            if (/\.md$/i.test(entry.name) && typeof renderedEntry.content === 'string') {
+                return renderProblemMarkdown(renderedEntry.content);
+            }
             return renderStatement(renderedEntry, { pdoc, tid });
         }
     }
@@ -493,7 +509,7 @@ function buildStatementHtml(handler: any, template: string, body: Record<string,
     }
     const source = typeof content === 'string' ? content : String(content ?? '');
     const rewritten = rewriteStatementFileLinks(source, pdoc, tid);
-    return ensureTag(pdoc.html ? xss.process(rewritten) : markdown.render(rewritten));
+    return pdoc.html ? ensureTag(xss.process(rewritten)) : renderProblemMarkdown(rewritten);
 }
 
 function trimProblemPayload(template: string, body: Record<string, any>) {
@@ -534,7 +550,7 @@ export async function apply(ctx: Context) {
         if (!response?.body || typeof response.body !== 'object' || Array.isArray(response.body)) return;
         const template = response.template || '';
         response.body.uiHints = buildUiHints(c.handler, template, response.body);
-        const statementHtml = buildStatementHtml(c.handler, template, response.body);
+        const statementHtml = await buildStatementHtml(c.handler, template, response.body);
         if (statementHtml !== undefined) response.body.statementHtml = statementHtml;
         trimProblemPayload(template, response.body);
     });
@@ -581,7 +597,7 @@ export async function apply(ctx: Context) {
                 const forceLegacy = context.handler.request?.query?.ui === 'legacy';
                 if (legacy && (forceLegacy || !shouldUseNext(name))) return legacy.render(name, args, context);
                 const templateName = context.handler.response.template || name;
-                const statementHtml = buildStatementHtml(context.handler, templateName, args);
+                const statementHtml = await buildStatementHtml(context.handler, templateName, args);
                 trimProblemPayload(templateName, args);
                 const serialized = JSON.stringify({
                     HYDRO_INJECTED: true,
@@ -637,7 +653,7 @@ export async function apply(ctx: Context) {
                 if (!fs.existsSync(indexHtml)) return PENDING_HTML;
                 const html = fs.readFileSync(indexHtml, 'utf-8');
                 const templateName = context.handler.response.template || name;
-                const statementHtml = buildStatementHtml(context.handler, templateName, args);
+                const statementHtml = await buildStatementHtml(context.handler, templateName, args);
                 trimProblemPayload(templateName, args);
                 const serialized = JSON.stringify({
                     HYDRO_INJECTED: true,

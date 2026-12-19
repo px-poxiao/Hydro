@@ -19,6 +19,17 @@ interface DetailArgs {
   replies: { _id: string, owner: number, content: string, created: string }[];
 }
 
+function RecommendationLevel({ level }: { level?: number }) {
+  return (
+    <label className="hx-field">
+      推荐等级
+      <select name="value" className="hx-select" defaultValue={level || 2}>
+        {[1, 2, 3].map((n) => <option key={n} value={n}>{n} 级 · 基础置顶量 {10 * n}</option>)}
+      </select>
+    </label>
+  );
+}
+
 function Management({ article }: { article: ArticleContent }) {
   if (article.state === 'pending') {
     return (
@@ -39,14 +50,11 @@ function Management({ article }: { article: ArticleContent }) {
     <section className="hx-card hx-article-pad hx-article-stack">
       <h2 className="hx-block-title">推荐管理</h2>
       <ArticleForm article={article} className="hx-article-stack">
-        <label className="hx-field">
-          推荐等级
-          <select name="value" className="hx-select" defaultValue="2">
-            {[1, 2, 3].map((n) => <option key={n} value={n}>{n} 级 · 基础置顶量 {10 * n}</option>)}
-          </select>
-        </label>
+        {!!article.requestedLevel && <span>作者申请了 {article.requestedLevel} 级推荐</span>}
+        <RecommendationLevel level={article.requestedLevel} />
         <div className="hx-article-actions">
           <button className="hx-btn hx-btn--sm" name="action" value="recommend">全站推荐</button>
+          {!!article.requestedLevel && <button className="hx-btn hx-btn--sm hx-btn--ghost" name="action" value="decline">拒绝申请</button>}
           {article.recommended && <button className="hx-btn hx-btn--sm hx-btn--ghost" name="action" value="withdraw">撤销推荐</button>}
         </div>
       </ArticleForm>
@@ -132,6 +140,17 @@ export default function ArticleDetail() {
             </ArticleForm>
           )}
         </section>
+        {editable && !admin && published && !article.recommended && (
+          <section className="hx-card hx-article-pad">
+            <h2 className="hx-block-title">申请全站推荐</h2>
+            {article.requestedLevel ? <p>已申请 {article.requestedLevel} 级推荐，等待管理员审核。</p> : (
+              <ArticleForm article={article} className="hx-article-stack">
+                <RecommendationLevel />
+                <button className="hx-btn hx-btn--sm" name="action" value="request">提交申请</button>
+              </ArticleForm>
+            )}
+          </section>
+        )}
         {admin && <Management article={article} />}
       </aside>
     </div>

@@ -19,6 +19,7 @@ interface Article {
     published?: Date;
     note: string;
     recommended: boolean;
+    requestedLevel?: number;
     ranking: Ranking;
     likes: { uid: number, points: number }[];
     stars: number[];
@@ -107,6 +108,9 @@ class ArticleListHandler extends ArticleBaseHandler {
         } else if (view === 'review') {
             this.checkPriv(PRIV.PRIV_EDIT_SYSTEM);
             filter.state = 'pending';
+        } else if (view === 'requests') {
+            this.checkPriv(PRIV.PRIV_EDIT_SYSTEM);
+            filter.requestedLevel = { $gt: 0 };
         } else if (view === 'stars') {
             this.checkPriv(PRIV.PRIV_USER_PROFILE);
             filter.stars = this.user._id;
@@ -156,7 +160,7 @@ class ArticleEditHandler extends ArticleBaseHandler {
         const updated = new Date();
         const fields = {
             title: field(title, 'title', 100), body: field(content, 'content', 65535),
-            category, pid: field(pid, 'pid', 64, true), updated, recommended: false, note: '',
+            category, pid: field(pid, 'pid', 64, true), updated, recommended: false, requestedLevel: 0, note: '',
         };
         await this.checkProblem(fields.pid);
         if (!a) {
@@ -192,6 +196,7 @@ class ArticleDetailHandler extends ArticleBaseHandler {
         this.response.body = {
             article: {
                 ...summary(a), body: a.body, revision: a.revision, note: privateView ? a.note : '',
+                requestedLevel: privateView ? a.requestedLevel : undefined,
                 base: this.admin ? Math.round(a.ranking.base * 100) / 100 : undefined,
                 liked: a.likes.some((l) => l.uid === this.user._id), starred: a.stars.includes(this.user._id),
             },
@@ -228,7 +233,24 @@ class ArticleDetailHandler extends ArticleBaseHandler {
             notice = action === 'approve' ? '已通过审核' : '已退回修改，请查看审核意见';
         } else {
             if (a.state !== 'published') throw new ForbiddenError();
-            if (action === 'comment') {
+            if (['request', 'decline', 'recommend', 'withdraw'].includes(action) && number(revision, 'revision') !== a.revision) {
+                throw new ValidationError('revision');
+            }
+            if (action === 'request' || action === 'decline') {
+                if (action === 'request') {
+                    if (uid !== a.owner || a.recommended || a.requestedLevel) throw new ForbiddenError();
+                    if (!['1', '2', '3'].includes(value)) throw new ValidationError('value');
+                    await this.limitRate('article_recommend', 3600, 10);
+                } else {
+                    this.checkPriv(PRIV.PRIV_EDIT_SYSTEM);
+                    if (!a.requestedLevel) throw new ValidationError('state');
+                    notice = '的全站推荐申请未通过';
+                }
+                const result = await this.posts.updateOne(match, {
+                    $set: { requestedLevel: action === 'request' ? Number(value) : 0 }, $inc: { revision: 1 },
+                });
+                if (!result.matchedCount) throw new ValidationError('revision');
+            } else if (action === 'comment') {
                 const text = field(content, 'content', 4000);
                 await this.limitRate('article_comment', 60, 15);
                 await this.ctx.db.collection('article.comments').insertOne({ aid: a._id, owner: uid, content: text, created: new Date() });
@@ -266,9 +288,12 @@ class ArticleDetailHandler extends ArticleBaseHandler {
                         ranking.boosts.push({ amount: Number(value), start: now });
                     } else throw new ValidationError('action');
                 }
+                const recommendation = action === 'recommend' || action === 'withdraw';
                 const result = await this.posts.updateOne({ ...match, ranking: a.ranking }, {
+                    ...(recommendation ? { $inc: { revision: 1 } } : {}),
                     $set: {
                         ranking: rankAt(ranking, now), recommended,
+                        ...(recommendation ? { requestedLevel: 0 } : {}),
                         ...(['like', 'unlike'].includes(action) ? { likes } : {}),
                     },
                 });

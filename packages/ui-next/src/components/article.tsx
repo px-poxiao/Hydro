@@ -23,6 +23,7 @@ export interface ArticleContent extends Article {
   body: string;
   revision: number;
   base?: number;
+  requestedLevel?: number;
   note: string;
   liked: boolean;
   starred: boolean;

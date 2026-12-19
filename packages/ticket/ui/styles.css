@@ -246,6 +246,35 @@
     justify-content: flex-end;
 }
 
+.hx-ticket-rules {
+    margin-top: 20px;
+    border-top: 1px solid var(--hx-line-soft);
+    padding-top: 14px;
+}
+
+.hx-ticket-rules summary {
+    cursor: pointer;
+    color: var(--hx-brand-dark);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.hx-ticket-rules-body {
+    margin-top: 10px;
+    color: var(--hx-text-2);
+    font-size: 13px;
+    line-height: 1.8;
+}
+
+.hx-ticket-rules-body p {
+    margin: 8px 0;
+}
+
+.hx-ticket-rules-body ul {
+    margin: 8px 0;
+    padding-left: 20px;
+}
+
 .hx-ticket-inline-fields {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

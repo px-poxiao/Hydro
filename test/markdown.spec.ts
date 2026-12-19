@@ -26,3 +26,9 @@ test('Markdown headings, highlighted code, disclosures and HTML filtering', asyn
     assert.match(html, /<details class="md-block info">/);
     assert.doesNotMatch(html, /heading-anchor|heading-pin-icon|<script|onerror/);
 });
+
+test('KaTeX uses the UI stylesheet sizing classes for subscripts and superscripts', async () => {
+    const html = await renderMarkdown('$a_1, a_n, x^2, a_{i_j}$');
+    assert.match(html, /katex-sizing reset-size6 size3/);
+    assert.match(html, /katex-sizing reset-size3 size1/);
+});

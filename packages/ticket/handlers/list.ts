@@ -14,7 +14,7 @@ export class TicketMainHandler extends Handler {
         const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
         const selectedTypes = String(types || '').split(',')
             .map((item) => item.trim())
-            .filter((item) => item && Object.prototype.hasOwnProperty.call(TICKET_TYPE_META, item));
+            .filter((item) => item && Object.hasOwn(TICKET_TYPE_META, item));
         const conditions: any[] = [];
         if (mine) conditions.push({ owner: this.user._id });
         if (selectedTypes.length) conditions.push({ type: { $in: selectedTypes } });

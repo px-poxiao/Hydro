@@ -28,5 +28,7 @@ export interface PluginDefinition {
 export function installPlugin(plugin: PluginDefinition): () => void {
   const api = createPluginAPI();
   const cleanup = plugin.setup(api);
-  return () => cleanup?.();
+  return () => {
+    if (typeof cleanup === 'function') cleanup();
+  };
 }

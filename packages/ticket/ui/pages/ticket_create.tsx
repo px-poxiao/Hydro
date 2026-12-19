@@ -1,7 +1,9 @@
+/* eslint-disable max-len */
+import '../styles.css';
+
 import {
     Link, React, useBuildUrl, useDocumentTitle,
 } from '@hydrooj/ui-next';
-import '../styles.css';
 import {
     CONTEST_DIFFICULTY_CHOICES, CONTEST_DIVS, CONTEST_KIND_META, ContestKind,
     DIFFICULTY_LABELS, TICKET_TYPE_META, TICKET_TYPES, TicketType, USER_PERMISSION_ITEMS,

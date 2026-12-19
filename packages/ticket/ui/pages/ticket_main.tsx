@@ -1,10 +1,11 @@
+import '../styles.css';
+
 import {
     Empty, Link, Pagination, useDocumentTitle, usePageData,
 } from '@hydrooj/ui-next';
-import '../styles.css';
 import {
-    CATEGORY_META, TICKET_TYPE_META, TICKET_TYPES, TicketType, statusMeta,
-} from '../../shared';
+    CATEGORY_META, statusMeta,
+    TICKET_TYPE_META, TICKET_TYPES, TicketType } from '../../shared';
 
 interface TicketItem {
     _id: string;

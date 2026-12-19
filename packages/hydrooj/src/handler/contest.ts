@@ -479,7 +479,7 @@ export class ContestEditHandler extends Handler {
         if (autoHide) this.checkPerm(PERM.PERM_EDIT_PROBLEM);
         allowTeam ||= !!this.tdoc?.allowTeam;
         const currentTicketType = this.tdoc?.ticketType || 'normal';
-        const nextTicketType = ticketType || currentTicketType;
+        const nextTicketType = (ticketType || currentTicketType) as 'normal' | 'rjoi' | 'official';
         if (!['normal', 'rjoi', 'official'].includes(nextTicketType)) throw new ValidationError('ticketType');
         if (nextTicketType !== currentTicketType) this.checkPriv(PRIV.PRIV_EDIT_SYSTEM);
         const pids = _pids.replace(/，/g, ',').split(',').map((i) => +i).filter((i) => i);

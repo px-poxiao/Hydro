@@ -4,7 +4,7 @@ export type TicketCategory = 'general' | 'contest' | 'article' | 'user';
 export type TicketType = 'general' | 'suggestion' | 'bug' | 'site' | 'contest'
     | 'article_recommend' | 'article_unrecommend' | 'user_appeal';
 
-export interface ColorMeta { color: string; bg: string; }
+export interface ColorMeta { color: string, bg: string }
 
 export interface TicketTypeMeta {
     label: string;
@@ -95,7 +95,7 @@ export const DIFFICULTY_LABELS = [
 ];
 export const CONTEST_DIFFICULTY_CHOICES = [1, 2, 3, 4, 5, 6, 7, 8];
 
-export const CONTEST_STEPS: { key: string; label: string; desc: string }[] = [
+export const CONTEST_STEPS: { key: string, label: string, desc: string }[] = [
     { key: 'owner', label: '负责人', desc: '比赛负责人已确定' },
     { key: 'setter', label: '出题人', desc: '出题人已确定' },
     { key: 'verifier', label: '验题人', desc: '验题人已确定' },
@@ -105,7 +105,7 @@ export const CONTEST_STEPS: { key: string; label: string; desc: string }[] = [
 ];
 
 /* User appeal permission items. */
-export const USER_PERMISSION_ITEMS: { key: string; label: string }[] = [
+export const USER_PERMISSION_ITEMS: { key: string, label: string }[] = [
     { key: 'dedicated', label: '使用专用' },
     { key: 'column_recommend', label: '全站推荐专栏' },
     { key: 'column_unrecommend', label: '发布撤销全站推荐专栏' },
@@ -131,7 +131,7 @@ export const TICKET_PERMISSION_KEY: Partial<Record<TicketType, string>> = {
 };
 
 /* Cooldown options for administrator action on user appeal tickets. */
-export const COOLDOWN_OPTIONS: { value: string; label: string }[] = [
+export const COOLDOWN_OPTIONS: { value: string, label: string }[] = [
     { value: '0', label: '0 天' },
     { value: '1h', label: '1 小时' },
     { value: '3h', label: '3 小时' },

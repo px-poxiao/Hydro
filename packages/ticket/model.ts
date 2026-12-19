@@ -2,9 +2,9 @@ import {
     db, DocumentModel, MessageModel, ObjectId, PRIV, UserModel,
 } from 'hydrooj';
 import {
-    CONTEST_STATUSES, GENERAL_STATUSES, TicketCategory, TicketType, TICKET_PERMISSION_KEY, TICKET_TYPE_META,
-    USER_PERMISSION_ITEMS, categoryOf,
-} from './shared';
+    categoryOf,
+    CONTEST_STATUSES, GENERAL_STATUSES, TICKET_PERMISSION_KEY, TICKET_TYPE_META,
+    TicketCategory, TicketType, USER_PERMISSION_ITEMS } from './shared';
 
 export interface TicketReply {
     _id: ObjectId;
@@ -107,9 +107,9 @@ declare module 'hydrooj' {
     }
 }
 
-export const coll = db.collection<TicketDoc>('ticket');
-export const userColl = db.collection<TicketUserState>('ticket.user');
-export const recommendColl = db.collection<TicketRecommendDoc>('ticket.recommend');
+export const coll = db.collection('ticket');
+export const userColl = db.collection('ticket.user');
+export const recommendColl = db.collection('ticket.recommend');
 
 function dayAfter(days: number) {
     return new Date(Date.now() + days * 24 * 60 * 60 * 1000);
@@ -204,8 +204,8 @@ export class TicketModel {
         uid: number, changes: TicketPermissionChange[], ticketId: ObjectId, closeAllTickets = false,
     ) {
         const now = new Date();
-        for (const change of changes) {
-            if (!change.key) continue;
+        await Promise.all(changes.map(async (change) => {
+            if (!change.key) return;
             if (change.mode === 'revoke') {
                 await userColl.updateOne({ _id: uid }, { $pull: { revoked: { key: change.key }, grants: change.key } as any });
                 await userColl.updateOne({ _id: uid }, {
@@ -225,7 +225,7 @@ export class TicketModel {
                     $set: { updatedAt: now },
                 } as any, { upsert: true });
             }
-        }
+        }));
         if (closeAllTickets) {
             await coll.updateMany(
                 { owner: uid, status: { $ne: 'closed' } },
@@ -293,13 +293,12 @@ export class TicketModel {
             title: tdoc.title,
             status: { $nin: ['closed', 'finished'] },
         }).toArray();
-        for (const ticket of tickets) {
-            if (ticket.reminded) continue;
+        await Promise.all(tickets.filter((ticket) => !ticket.reminded).map(async (ticket) => {
             await TicketModel.update(ticket._id, { reminded: true });
             await TicketModel.notifyManagers(
                 `比赛工单 [${ticket._id}](/ticket/${ticket._id}) 关联的比赛《${tdoc.title}》有修改，已自动标记提醒管理。`,
             );
-        }
+        }));
     }
 
     static async getActiveRevokes(uid: number) {
@@ -377,7 +376,7 @@ export class TicketModel {
         return categoryOf(type);
     }
 
-    static eligibleStatuses(type: TicketType) {
+    static eligibleStatuses(type: TicketType): string[] {
         return categoryOf(type) === 'contest' ? [...CONTEST_STATUSES] : [...GENERAL_STATUSES];
     }
 

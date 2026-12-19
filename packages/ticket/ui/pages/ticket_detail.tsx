@@ -1,11 +1,12 @@
+import '../styles.css';
+
 import {
     Empty, Link, Markdown, useBuildUrl, useDocumentTitle, usePageData,
 } from '@hydrooj/ui-next';
-import '../styles.css';
 import {
-    CATEGORY_META, CONTEST_KIND_META, CONTEST_STEPS, COOLDOWN_OPTIONS, DIFFICULTY_LABELS, TICKET_TYPE_META,
-    TicketType, USER_PERMISSION_ITEMS, statusMeta, statusesFor,
-} from '../../shared';
+    CATEGORY_META, CONTEST_KIND_META, CONTEST_STEPS, COOLDOWN_OPTIONS, DIFFICULTY_LABELS, statusesFor,
+    statusMeta, TICKET_TYPE_META,
+    TicketType, USER_PERMISSION_ITEMS } from '../../shared';
 
 interface TicketReply {
     _id: string;
@@ -40,16 +41,16 @@ interface TicketDetailArgs {
     isOwner?: boolean;
     recommend?: { pin?: number } | null;
     targetState?: {
-        revoked?: { key: string; until?: string | null }[];
+        revoked?: { key: string, until?: string | null }[];
         grants?: string[];
         nextAppealAt?: string | null;
     } | null;
     applicantState?: {
-        revoked?: { key: string; until?: string | null }[];
+        revoked?: { key: string, until?: string | null }[];
         grants?: string[];
         nextAppealAt?: string | null;
     } | null;
-    managers?: { uid: number; uname: string }[];
+    managers?: { uid: number, uname: string }[];
     canUpcoming?: boolean;
 }
 
@@ -69,7 +70,7 @@ export default function TicketDetail() {
     const {
         tdoc, udict = {}, isAdmin = false, isOwner = false, recommend, targetState,
         applicantState, managers = [], canUpcoming = false,
-    } = args as TicketDetailArgs;
+    } = args as unknown as TicketDetailArgs;
     const buildUrl = useBuildUrl();
     useDocumentTitle(`${tdoc.title} - 工单`);
     if (!tdoc) return <Empty>工单不存在。</Empty>;

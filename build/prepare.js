@@ -31,6 +31,9 @@ const compilerOptionsBase = {
     // emitDecoratorMetadata: true,
     incremental: true,
     skipLibCheck: true,
+    paths: {
+        '@/*': [path.resolve(process.cwd(), 'packages/ui-next/src/*')],
+    },
 };
 const baseOutDir = path.resolve(__dirname, '../.cache/ts-out');
 const config = {
@@ -58,6 +61,7 @@ const configFlat = (name) => ({
         outDir: path.join(baseOutDir, name),
         rootDir: '.',
         paths: {
+            '@/*': [path.resolve(process.cwd(), 'packages/ui-next/src/*')],
             'vj/*': [
                 '../../packages/ui-default/*',
             ],

@@ -5,6 +5,15 @@ import { TicketModel } from '../model';
 import { CONTEST_STEPS, statusMeta } from '../shared';
 import { applyTicketCompletion } from './completion';
 
+function daysFromShanghaiToday(dateStr: string) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+    if (!match) return null;
+    const target = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    const cst = new Date(Date.now() + 8 * 60 * 60 * 1000);
+    const today = Date.UTC(cst.getUTCFullYear(), cst.getUTCMonth(), cst.getUTCDate());
+    return Math.round((target - today) / (24 * 60 * 60 * 1000));
+}
+
 export class TicketDetailHandler extends Handler {
     tdoc: any;
 
@@ -37,7 +46,7 @@ export class TicketDetailHandler extends Handler {
         const applicantState = tdoc.type === 'user_appeal' && isAdmin
             ? await TicketModel.getUserState(tdoc.owner)
             : null;
-        let managers: { uid: number; uname: string }[] = [];
+        let managers: { uid: number, uname: string }[] = [];
         if (isAdmin && tdoc.type === 'contest') {
             const managerUids = await TicketModel.getManagerUids();
             const managerDict = await UserModel.getList(domainId, managerUids);
@@ -237,13 +246,4 @@ export class TicketDetailHandler extends Handler {
         else if (!isAdmin) await TicketModel.notifyManagers(message, tdoc.owner);
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
     }
-}
-
-function daysFromShanghaiToday(dateStr: string) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
-    if (!match) return null;
-    const target = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-    const cst = new Date(Date.now() + 8 * 60 * 60 * 1000);
-    const today = Date.UTC(cst.getUTCFullYear(), cst.getUTCMonth(), cst.getUTCDate());
-    return Math.round((target - today) / (24 * 60 * 60 * 1000));
 }

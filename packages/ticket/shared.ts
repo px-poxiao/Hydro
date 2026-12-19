@@ -17,7 +17,7 @@ export const TICKET_TYPE_META: Record<TicketType, TicketTypeMeta> = {
     suggestion: { label: '建议工单', category: 'general', description: '提出功能或规则建议。' },
     bug: { label: 'bug 工单', category: 'general', description: '反馈站点或评测上的 bug。' },
     site: { label: '站点建议', category: 'general', description: '提出对站点的建议。' },
-    contest: { label: '比赛工单', category: 'contest', description: '投稿官方比赛、团队公开赛或个人公开赛。' },
+    contest: { label: '比赛工单', category: 'contest', description: '投稿官方比赛、省选模拟赛、团队公开赛或个人公开赛。' },
     article_recommend: { label: '申请文章全站推荐', category: 'article', description: '申请将文章设为全站推荐。' },
     article_unrecommend: { label: '撤销文章全站推荐', category: 'article', description: '申请撤销文章的全站推荐状态。' },
     user_appeal: { label: '用户申诉/举报用户', category: 'user', description: '申请用户权限变更或举报用户。' },
@@ -82,12 +82,14 @@ export function statusesFor(type: TicketType): string[] {
 }
 
 /* Contest tickets */
-export type ContestKind = 'official' | 'team' | 'personal';
+export type ContestKind = 'official' | 'provincial' | 'team' | 'personal';
 export const CONTEST_KIND_META: Record<ContestKind, { label: string }> = {
-    official: { label: '投稿官方比赛' },
-    team: { label: '投稿团队公开赛' },
-    personal: { label: '投稿个人公开赛' },
+    official: { label: '官方比赛' },
+    provincial: { label: '省选模拟赛' },
+    team: { label: '团队公开赛' },
+    personal: { label: '个人公开赛' },
 };
+export const OFFICIAL_CONTEST_KINDS: ContestKind[] = ['official', 'provincial'];
 export const CONTEST_DIVS = ['Div.1', 'Div.2', 'Div.3', 'Div.4'] as const;
 
 export const DIFFICULTY_LABELS = [

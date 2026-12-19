@@ -3,8 +3,8 @@ import {
 } from 'hydrooj';
 import { TicketModel, TicketPermissionChange } from '../model';
 import {
-    CONTEST_DIFFICULTY_CHOICES, CONTEST_DIVS, CONTEST_KIND_META, CONTEST_STEPS, TICKET_TYPE_META,
-    TicketType, USER_PERMISSION_ITEMS,
+    CONTEST_DIFFICULTY_CHOICES, CONTEST_DIVS, CONTEST_KIND_META, CONTEST_STEPS, ContestKind,
+    OFFICIAL_CONTEST_KINDS, TICKET_TYPE_META, TicketType, USER_PERMISSION_ITEMS,
 } from '../shared';
 
 export class TicketCreateHandler extends Handler {
@@ -20,12 +20,10 @@ export class TicketCreateHandler extends Handler {
     @param('div', Types.String, true)
     @param('difficultyMin', Types.Int, true)
     @param('difficultyMax', Types.Int, true)
-    @param('progress', Types.String, true)
     @param('contactWx', Types.String, true)
     @param('contactQq', Types.String, true)
     @param('hasDomain', Types.Boolean, true)
     @param('domainPosition', Types.String, true)
-    @param('contestDate', Types.Date, true)
     @param('articleId', Types.String, true)
     @param('pinAmount', Types.Int, true)
     @param('targetUser', Types.String, true)
@@ -34,8 +32,8 @@ export class TicketCreateHandler extends Handler {
     async postCreate(
         domainId: string, type: string, title: string, content: string,
         contestKind?: string, div?: string, difficultyMin?: number, difficultyMax?: number,
-        progress?: string, contactWx?: string, contactQq?: string,
-        hasDomain?: boolean, domainPosition?: string, contestDate?: string,
+        contactWx?: string, contactQq?: string,
+        hasDomain?: boolean, domainPosition?: string,
         articleId?: string, pinAmount?: number,
         targetUser?: string, permissions?: string, closeAllTickets?: boolean,
     ) {
@@ -58,16 +56,13 @@ export class TicketCreateHandler extends Handler {
             }
             const info: any = {
                 kind: contestKind,
-                progress: String(progress || '').trim(),
                 contactWx: String(contactWx || '').trim(),
                 contactQq: String(contactQq || '').trim(),
                 hasDomain: !!hasDomain,
                 domainPosition: String(domainPosition || '').trim(),
-                contestDate: contestDate || '',
                 steps: Object.fromEntries(CONTEST_STEPS.map((item) => [item.key, false])),
             };
-            if (!info.progress) throw new ValidationError('progress');
-            if (contestKind === 'official') {
+            if (OFFICIAL_CONTEST_KINDS.includes(contestKind as ContestKind)) {
                 if (!CONTEST_DIVS.includes(div as any)) throw new ValidationError('div');
                 info.div = div;
             } else {
@@ -155,11 +150,7 @@ export class TicketCreateHandler extends Handler {
             ...(userInfo ? { user: userInfo } : {}),
         });
         if (userInfo && !isAdmin) await TicketModel.clearNextAppealAt(this.user._id);
-        await TicketModel.notifyManagers(
-            `新的工单 [${tid}](/ticket/${tid})（${meta.label}）已提交。`,
-            this.user._id,
-            tid,
-        );
+        await TicketModel.notifyUser(this.user._id, `工单 [${tid}](/ticket/${tid}) 已提交，请等待管理员处理。`, tid);
         this.response.redirect = this.url('ticket_detail', { tid });
     }
 }

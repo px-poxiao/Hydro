@@ -1,4 +1,4 @@
-import { Context, PRIV } from 'hydrooj';
+import { Context, ForbiddenError, PRIV } from 'hydrooj';
 import { TicketApiArticleHandler, TicketApiUserHandler } from './handlers/api';
 import { TicketCreateHandler } from './handlers/create';
 import { TicketDetailHandler } from './handlers/detail';
@@ -17,6 +17,20 @@ export async function apply(ctx: Context) {
             await TicketModel.remindForContest(tdoc);
         } catch (e) {
             console.error('ticket: failed to handle contest edit', e);
+        }
+    });
+
+    const denyDiscussionPost = async (handler: any) => {
+        if (!handler?.user?._id) return;
+        if (await TicketModel.isRevoked(handler.user._id, 'discuss_post')) {
+            throw new ForbiddenError('你已被禁止在讨论区发言。');
+        }
+    };
+    ctx.on('handler/before/DiscussionCreate#post', denyDiscussionPost);
+    ctx.on('handler/before-operation/DiscussionDetail', async (handler: any) => {
+        const operation = handler?.request?.body?.operation;
+        if (['reply', 'tail_reply', 'edit_reply', 'edit_tail_reply'].includes(operation)) {
+            await denyDiscussionPost(handler);
         }
     });
 }

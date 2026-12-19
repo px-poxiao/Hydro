@@ -16,6 +16,8 @@ interface ContestEditArgs {
   pids?: string;
   beginAt?: string;
   uiHints?: UiHints;
+  ticketType?: string;
+  canSetTicketType?: boolean;
 }
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -42,7 +44,10 @@ function endAtText(date: string, time: string, hours: number): string {
 
 export default function ContestEdit() {
   const args = usePageData().args as unknown as ContestEditArgs;
-  const { tdoc, rules = {}, duration: initialDuration = 2, pids = '', beginAt, uiHints } = args;
+  const {
+    tdoc, rules = {}, duration: initialDuration = 2, pids = '', beginAt, uiHints,
+    ticketType: initialTicketType = 'normal', canSetTicketType = false,
+  } = args;
   const hints = uiHints?.contestEdit;
   const isCreate = !tdoc;
   const buildUrl = useBuildUrl();
@@ -52,6 +57,7 @@ export default function ContestEdit() {
     : '';
 
   const [rule, setRule] = useState(tdoc?.rule || Object.keys(rules)[0] || 'acm');
+  const [ticketType, setTicketType] = useState(initialTicketType || 'normal');
   const [title, setTitle] = useState(tdoc?.title || '');
   const [beginDate, setBeginDate] = useState(initialBegin.date);
   const [beginTime, setBeginTime] = useState(initialBegin.time);
@@ -110,6 +116,20 @@ export default function ContestEdit() {
                 <span>{t('Rule')}</span>
                 <select name="rule" className="hx-select" value={rule} onChange={(event) => setRule(event.target.value)}>
                   {Object.entries(rules).map(([id, label]) => <option key={id} value={id}>{t(label)}</option>)}
+                </select>
+              </label>
+              <label className="hx-field">
+                <span>比赛类型</span>
+                <select
+                  name="ticketType"
+                  className="hx-select"
+                  value={ticketType}
+                  disabled={!canSetTicketType}
+                  onChange={(event) => setTicketType(event.target.value)}
+                >
+                  <option value="normal">普通比赛</option>
+                  <option value="rjoi">RJOI 公开赛</option>
+                  <option value="official">官方比赛</option>
                 </select>
               </label>
               <label className="hx-field hx-edit-span-3">

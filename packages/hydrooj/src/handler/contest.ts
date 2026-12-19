@@ -441,6 +441,8 @@ export class ContestEditHandler extends Handler {
             beginAt,
             page_name: tid ? 'contest_edit' : 'contest_create',
             files: tid ? this.tdoc.files : [],
+            ticketType: this.tdoc?.ticketType || 'normal',
+            canSetTicketType: this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM),
             urlForFile: (filename: string) => this.url('contest_file_download', { tid, filename, type: 'public' }),
         };
     }
@@ -465,16 +467,21 @@ export class ContestEditHandler extends Handler {
     @param('keepScoreboardHidden', Types.Boolean)
     @param('allowTeam', Types.Boolean)
     @param('langs', Types.CommaSeperatedArray, true)
+    @param('ticketType', Types.String, true)
     async postUpdate(
         domainId: string, tid: ObjectId, beginAtDate: string, beginAtTime: string, duration: number,
         title: string, content: string, rule: string, _pids = '', rated = false,
         _code = '', autoHide = false, assign: string[] = [], lock: number = null,
         contestDuration: number = null, maintainer: number[] = [], allowViewCode = false, allowPrint = false,
-        keepScoreboardHidden = false, allowTeam = false, langs: string[] = [],
+        keepScoreboardHidden = false, allowTeam = false, langs: string[] = [], ticketType?: string,
     ) {
         if (!Object.keys(contest.RULES).includes(rule) || contest.RULES[rule].hidden) throw new ValidationError('rule');
         if (autoHide) this.checkPerm(PERM.PERM_EDIT_PROBLEM);
         allowTeam ||= !!this.tdoc?.allowTeam;
+        const currentTicketType = this.tdoc?.ticketType || 'normal';
+        const nextTicketType = ticketType || currentTicketType;
+        if (!['normal', 'rjoi', 'official'].includes(nextTicketType)) throw new ValidationError('ticketType');
+        if (nextTicketType !== currentTicketType) this.checkPriv(PRIV.PRIV_EDIT_SYSTEM);
         const pids = _pids.replace(/，/g, ',').split(',').map((i) => +i).filter((i) => i);
         const beginAtMoment = moment.tz(`${beginAtDate} ${beginAtTime}`, this.user.timeZone);
         if (!beginAtMoment.isValid()) throw new ValidationError('beginAtDate', 'beginAtTime');
@@ -486,7 +493,7 @@ export class ContestEditHandler extends Handler {
         await problem.getList(domainId, pids, this.user.hasPerm(PERM.PERM_VIEW_PROBLEM_HIDDEN) || this.user._id, true);
         if (tid) {
             await contest.edit(domainId, tid, {
-                title, content, rule, beginAt, endAt, pids, rated, duration: contestDuration,
+                title, content, rule, beginAt, endAt, pids, rated, duration: contestDuration, ticketType: nextTicketType,
             });
             if (this.tdoc.beginAt !== beginAt || this.tdoc.endAt !== endAt
                 || diffArray(this.tdoc.pids, pids) || this.tdoc.rule !== rule
@@ -494,7 +501,9 @@ export class ContestEditHandler extends Handler {
                 await contest.recalcStatus(domainId, this.tdoc.docId);
             }
         } else {
-            tid = await contest.add(domainId, title, content, this.user._id, rule, beginAt, endAt, pids, rated, { duration: contestDuration });
+            tid = await contest.add(domainId, title, content, this.user._id, rule, beginAt, endAt, pids, rated, {
+                duration: contestDuration, ticketType: nextTicketType,
+            });
         }
         const task = {
             type: 'schedule', subType: 'contest', domainId, tid,

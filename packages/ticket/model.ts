@@ -284,6 +284,24 @@ export class TicketModel {
         return USER_PERMISSION_ITEMS.find((item) => item.key === key)?.label || key;
     }
 
+    /** When a linked contest of type rjoi/official is edited, automatically remind the managers. */
+    static async remindForContest(tdoc: any) {
+        if (!tdoc || !['rjoi', 'official'].includes(tdoc.ticketType)) return;
+        const tickets = await coll.find({
+            type: 'contest',
+            owner: tdoc.owner,
+            title: tdoc.title,
+            status: { $nin: ['closed', 'finished'] },
+        }).toArray();
+        for (const ticket of tickets) {
+            if (ticket.reminded) continue;
+            await TicketModel.update(ticket._id, { reminded: true });
+            await TicketModel.notifyManagers(
+                `比赛工单 [${ticket._id}](/ticket/${ticket._id}) 关联的比赛《${tdoc.title}》有修改，已自动标记提醒管理。`,
+            );
+        }
+    }
+
     static async getActiveRevokes(uid: number) {
         const state = await TicketModel.getUserState(uid);
         const now = Date.now();

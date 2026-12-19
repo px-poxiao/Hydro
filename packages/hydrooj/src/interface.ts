@@ -285,6 +285,7 @@ export interface Tdoc extends Document {
     score?: Record<number, number>;
     langs?: string[];
     allowTeam?: boolean;
+    ticketType?: 'normal' | 'rjoi' | 'official';
 
     /**
      * In hours

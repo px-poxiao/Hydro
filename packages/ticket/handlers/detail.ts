@@ -91,7 +91,7 @@ export class TicketDetailHandler extends Handler {
         const silentValue = silent === undefined ? (isAdmin && isOwner) : !!silent;
         await TicketModel.addReply(tdoc._id, this.user._id, content, nextStatus, silentValue);
         if (isAdmin && nextStatus) {
-            await applyTicketCompletion(tdoc, nextStatus);
+            await applyTicketCompletion(tdoc, nextStatus, this.user._id);
         }
 
         const link = `/ticket/${tdoc._id}`;

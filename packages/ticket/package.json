@@ -1,0 +1,12 @@
+{
+    "name": "@hydrooj/ticket",
+    "version": "0.1.0",
+    "license": "AGPL-3.0-or-later",
+    "hydro": {
+        "cli": false
+    },
+    "dependencies": {
+        "@hydrooj/ui-next": "workspace:*",
+        "hydrooj": "workspace:*"
+    }
+}

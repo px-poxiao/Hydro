@@ -30,6 +30,7 @@ export const MIGRATED_TEMPLATES = [
     'contest_detail.html',
     'contest_problemlist.html',
     'contest_scoreboard.html',
+    'ticket_main.html',
 ] as const;
 
 export function isMigratedTemplate(name: string | undefined | null): boolean {

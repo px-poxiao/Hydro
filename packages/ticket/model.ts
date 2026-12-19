@@ -1,0 +1,331 @@
+import {
+    db, DocumentModel, MessageModel, ObjectId, PRIV, UserModel,
+} from 'hydrooj';
+import {
+    CONTEST_STATUSES, GENERAL_STATUSES, TicketCategory, TicketType, TICKET_PERMISSION_KEY, TICKET_TYPE_META, categoryOf,
+} from './shared';
+
+export interface TicketReply {
+    _id: ObjectId;
+    uid: number;
+    content: string;
+    status?: string;
+    silent?: boolean;
+    createdAt: Date;
+}
+
+export interface ContestTicketInfo {
+    kind: 'official' | 'team' | 'personal';
+    div?: string;
+    difficultyMin?: number;
+    difficultyMax?: number;
+    contactWx?: string;
+    contactQq?: string;
+    progress?: string;
+    domainPosition?: string;
+    steps: Record<string, boolean>;
+}
+
+export interface ArticleTicketInfo {
+    docId: string;
+    owner?: number;
+    ownerUname?: string;
+    title?: string;
+    pinAmount?: number;
+}
+
+export interface TicketPermissionChange {
+    key: string;
+    mode: 'add' | 'revoke';
+    days?: number;
+}
+
+export interface UserAppealTicketInfo {
+    targetUid: number;
+    targetUname?: string;
+    permissions: TicketPermissionChange[];
+    closeAllTickets?: boolean;
+}
+
+export interface TicketDoc {
+    _id: ObjectId;
+    type: TicketType;
+    title: string;
+    content: string;
+    owner: number;
+    status: string;
+    pinned: boolean;
+    reminded: boolean;
+    assignee?: number | null;
+    replies: TicketReply[];
+    createdAt: Date;
+    updatedAt: Date;
+    applied?: boolean;
+    contest?: ContestTicketInfo;
+    article?: ArticleTicketInfo;
+    user?: UserAppealTicketInfo;
+}
+
+interface RevokedPermission {
+    key: string;
+    until?: Date | null;
+    ticketId?: ObjectId;
+}
+
+export interface TicketUserState {
+    _id: number;
+    revoked: RevokedPermission[];
+    grants: string[];
+    nextAppealAt?: Date;
+    updatedAt?: Date;
+}
+
+export interface TicketRecommendDoc {
+    _id: string;
+    pin: number;
+    owner?: number;
+    ticketId?: ObjectId;
+    updatedAt: Date;
+}
+
+export type NewTicketInput = Omit<TicketDoc, '_id' | 'createdAt' | 'updatedAt' | 'replies' | 'pinned' | 'reminded'> & {
+    pinned?: boolean;
+    reminded?: boolean;
+};
+
+declare module 'hydrooj' {
+    interface Model {
+        ticket: typeof TicketModel;
+    }
+    interface Collections {
+        ticket: TicketDoc;
+        'ticket.user': TicketUserState;
+        'ticket.recommend': TicketRecommendDoc;
+    }
+}
+
+export const coll = db.collection<TicketDoc>('ticket');
+export const userColl = db.collection<TicketUserState>('ticket.user');
+export const recommendColl = db.collection<TicketRecommendDoc>('ticket.recommend');
+
+function dayAfter(days: number) {
+    return new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+}
+
+export class TicketModel {
+    static coll = coll;
+    static userColl = userColl;
+    static recommendColl = recommendColl;
+
+    static async add(input: NewTicketInput): Promise<ObjectId> {
+        const now = new Date();
+        const doc: TicketDoc = {
+            _id: new ObjectId(),
+            pinned: false,
+            reminded: false,
+            replies: [],
+            createdAt: now,
+            updatedAt: now,
+            ...input,
+        };
+        await coll.insertOne(doc);
+        return doc._id;
+    }
+
+    static get(id: ObjectId) {
+        return coll.findOne({ _id: id });
+    }
+
+    static async list(filter: any, page: number, limit: number) {
+        const [docs, count] = await Promise.all([
+            coll.find(filter).sort({ pinned: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).toArray(),
+            coll.countDocuments(filter),
+        ]);
+        return { docs, count };
+    }
+
+    static count(filter: any) {
+        return coll.countDocuments(filter);
+    }
+
+    static async update(id: ObjectId, $set: Record<string, any>) {
+        await coll.updateOne({ _id: id }, { $set: { ...$set, updatedAt: new Date() } });
+    }
+
+    static async addReply(id: ObjectId, uid: number, content: string, status?: string, silent?: boolean) {
+        const reply: TicketReply = {
+            _id: new ObjectId(),
+            uid,
+            content,
+            status,
+            silent,
+            createdAt: new Date(),
+        };
+        const $set: Record<string, any> = { updatedAt: reply.createdAt };
+        if (status) $set.status = status;
+        await coll.updateOne({ _id: id }, { $push: { replies: reply }, $set } as any);
+        return reply;
+    }
+
+    static async markApplied(id: ObjectId) {
+        await coll.updateOne({ _id: id }, { $set: { applied: true, updatedAt: new Date() } });
+    }
+
+    static async getByOwner(uid: number, type?: TicketType) {
+        const filter: any = { owner: uid };
+        if (type) filter.type = type;
+        return coll.find(filter).sort({ _id: -1 }).toArray();
+    }
+
+    /* ------------------------------ user state ------------------------------ */
+
+    static async getUserState(uid: number): Promise<TicketUserState> {
+        const state = await userColl.findOne({ _id: uid });
+        return state || { _id: uid, revoked: [], grants: [] };
+    }
+
+    static async isRevoked(uid: number, key?: string) {
+        if (!key) return false;
+        const state = await TicketModel.getUserState(uid);
+        const now = Date.now();
+        return (state.revoked || []).some((item) => item.key === key
+            && (!item.until || new Date(item.until).getTime() > now));
+    }
+
+    static async hasGrant(uid: number, key: string) {
+        const state = await TicketModel.getUserState(uid);
+        return (state.grants || []).includes(key);
+    }
+
+    static async applyPermissionChanges(
+        uid: number, changes: TicketPermissionChange[], ticketId: ObjectId, closeAllTickets = false,
+    ) {
+        const now = new Date();
+        for (const change of changes) {
+            if (!change.key) continue;
+            if (change.mode === 'revoke') {
+                await userColl.updateOne({ _id: uid }, { $pull: { revoked: { key: change.key }, grants: change.key } as any });
+                await userColl.updateOne({ _id: uid }, {
+                    $push: {
+                        revoked: {
+                            key: change.key,
+                            until: change.days ? dayAfter(change.days) : null,
+                            ticketId,
+                        },
+                    },
+                    $set: { updatedAt: now },
+                } as any, { upsert: true });
+            } else {
+                await userColl.updateOne({ _id: uid }, {
+                    $pull: { revoked: { key: change.key } },
+                    $addToSet: { grants: change.key },
+                    $set: { updatedAt: now },
+                } as any, { upsert: true });
+            }
+        }
+        if (closeAllTickets) {
+            await coll.updateMany(
+                { owner: uid, status: { $ne: 'closed' } },
+                { $set: { status: 'closed', updatedAt: now } },
+            );
+        }
+    }
+
+    static async setNextAppealAt(uid: number, when: Date) {
+        await userColl.updateOne({ _id: uid }, { $set: { nextAppealAt: when, updatedAt: new Date() } }, { upsert: true });
+    }
+
+    static async getActiveRevokes(uid: number) {
+        const state = await TicketModel.getUserState(uid);
+        const now = Date.now();
+        return (state.revoked || []).filter((item) => !item.until || new Date(item.until).getTime() > now);
+    }
+
+    /* ---------------------------- article support ---------------------------- */
+
+    static async resolveArticle(docId: string) {
+        if (!docId || !ObjectId.isValid(docId)) return null;
+        const doc = await DocumentModel.coll.findOne({ _id: new ObjectId(docId) });
+        if (!doc) return null;
+        const udoc = doc.owner ? await UserModel.getById('system', doc.owner) : null;
+        return {
+            docId: doc._id.toHexString(),
+            owner: doc.owner as number | undefined,
+            ownerUname: udoc?.uname || '',
+            title: (doc as any).title || (doc as any).docType === DocumentModel.TYPE_PROBLEM_SOLUTION ? '题解' : '',
+        };
+    }
+
+    static async recommendArticle(docId: string, pin: number, owner: number | undefined, ticketId: ObjectId) {
+        await recommendColl.updateOne({ _id: docId }, {
+            $set: {
+                _id: docId,
+                pin,
+                owner,
+                ticketId,
+                updatedAt: new Date(),
+            },
+        }, { upsert: true });
+    }
+
+    static async unrecommendArticle(docId: string) {
+        await recommendColl.deleteOne({ _id: docId });
+    }
+
+    static async resolveUser(uid: number) {
+        if (!Number.isInteger(uid) || uid <= 0) return null;
+        const udoc = await UserModel.getById('system', uid);
+        if (!udoc) return null;
+        return { uid: udoc._id, uname: udoc.uname };
+    }
+
+    /* ------------------------------ notifications ----------------------------- */
+
+    static async getManagerUids() {
+        const udocs = await UserModel.getMulti({
+            priv: { $bitsAllSet: PRIV.PRIV_EDIT_SYSTEM },
+        }).project({ _id: 1 }).toArray();
+        return udocs.map((udoc) => udoc._id as number).filter((uid) => uid > 1);
+    }
+
+    static async notifyManagers(content: string, excludeUid?: number) {
+        const uids = (await TicketModel.getManagerUids()).filter((uid) => uid !== excludeUid);
+        if (!uids.length) return;
+        await MessageModel.send(1, uids, content, MessageModel.FLAG_UNREAD | MessageModel.FLAG_RICHTEXT);
+    }
+
+    static async notifyUser(uid: number, content: string) {
+        await MessageModel.send(1, uid, content, MessageModel.FLAG_UNREAD | MessageModel.FLAG_RICHTEXT);
+    }
+
+    static ticketLink(id: ObjectId | string) {
+        return `/ticket/${id}`;
+    }
+
+    static typeLabel(type: TicketType) {
+        return TICKET_TYPE_META[type]?.label || type;
+    }
+
+    static category(type: TicketType): TicketCategory {
+        return categoryOf(type);
+    }
+
+    static eligibleStatuses(type: TicketType) {
+        return categoryOf(type) === 'contest' ? [...CONTEST_STATUSES] : [...GENERAL_STATUSES];
+    }
+
+    static permissionKey(type: TicketType) {
+        return TICKET_PERMISSION_KEY[type];
+    }
+}
+
+export async function apply() {
+    await db.ensureIndexes(
+        coll,
+        { key: { owner: 1, _id: -1 }, name: 'owner' },
+        { key: { type: 1, _id: -1 }, name: 'type' },
+        { key: { pinned: -1, _id: -1 }, name: 'pinned' },
+    );
+}
+
+global.Hydro.model.ticket = TicketModel;

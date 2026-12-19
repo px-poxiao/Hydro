@@ -1,0 +1,32 @@
+.hx-ticket-page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.hx-ticket-title-link {
+    font-weight: 600;
+    color: var(--hx-text);
+    text-decoration: none;
+}
+
+.hx-ticket-title-link:hover {
+    color: var(--hx-brand);
+}
+
+.hx-ticket-pin {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    color: #c0392b;
+    background: #fdeaea;
+}
+
+.hx-ticket-table td,
+.hx-ticket-table th {
+    white-space: nowrap;
+}

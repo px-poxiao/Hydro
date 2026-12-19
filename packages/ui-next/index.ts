@@ -334,9 +334,12 @@ function buildUiHints(handler: any, template: string, body: Record<string, any>)
         hints.canDiscuss = isLoggedIn && handler.user.hasPerm(PERM.PERM_CREATE_DISCUSSION)
             && handler.user.hasPerm(PERM.PERM_VIEW_DISCUSSION);
         hints.canReply = isLoggedIn && handler.user.hasPerm(PERM.PERM_REPLY_DISCUSSION);
+        hints.canPinDiscussion = handler.user.hasPerm(PERM.PERM_PIN_DISCUSSION);
+        hints.canHighlightDiscussion = handler.user.hasPerm(PERM.PERM_HIGHLIGHT_DISCUSSION);
         if (body.ddoc) {
             const own = handler.user.own(body.ddoc);
             hints.canEditDiscussion = handler.user.hasPerm(own ? PERM.PERM_EDIT_DISCUSSION_SELF : PERM.PERM_EDIT_DISCUSSION);
+            hints.canDeleteDiscussion = handler.user.hasPerm(own ? PERM.PERM_DELETE_DISCUSSION_SELF : PERM.PERM_DELETE_DISCUSSION);
             hints.canLockDiscussion = own || handler.user.hasPerm(PERM.PERM_LOCK_DISCUSSION);
         }
     }

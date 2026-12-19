@@ -3,6 +3,7 @@ import { registerPage } from '../registry/page';
 registerPage('homepage', () => import('./homepage'));
 registerPage('discussion_main_or_node', () => import('./discussion'));
 registerPage('discussion_create', () => import('./discussion'));
+registerPage('discussion_edit', () => import('./discussion'));
 registerPage('discussion_detail', () => import('./discussion'));
 registerPage('article_main', () => import('./article_main'));
 registerPage('article_detail', () => import('./article_detail'));

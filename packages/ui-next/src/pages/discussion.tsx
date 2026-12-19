@@ -133,6 +133,11 @@ function DiscussionForm({ action, children, redirect }: { action: string, childr
     event.preventDefault();
     if (busy) return;
     const data = new FormData(event.currentTarget);
+    if (data.has('articleId') && !String(data.get('title')).trim()) {
+      data.set('title', `关于专栏 #${data.get('articleId')} 的讨论`);
+    }
+    // eslint-disable-next-line no-alert
+    if (data.get('operation') === 'delete' && !window.confirm('确认删除这篇讨论和所有回复？')) return;
     setError('');
     setBusy(true);
     try {
@@ -170,17 +175,19 @@ function ArticleInfo({ info }: { info: Reference }) {
   );
 }
 
-function Create({ data }: { data: DiscussionData }) {
-  const { type, name, vnode } = data;
+function Editor({ data }: { data: DiscussionData }) {
+  const { type, name, vnode, ddoc } = data;
+  const hints = useUiHints();
+  const title = ddoc ? '编辑讨论' : '发起讨论';
   const build = useBuildUrl();
   const [board, setBoard] = useState(name || boards[0]);
   const [aid, setAid] = useState(() => new URLSearchParams(window.location.search).get('articleId') || '');
   const [info, setInfo] = useState<Reference | null>();
-  const [text, setText] = useState('');
-  const [preview, setPreview] = useState('');
-  const standard = type === 'node' && boards.includes(board);
+  const [text, setText] = useState(ddoc?.content || '');
+  const [preview, setPreview] = useState(text);
+  const standard = !ddoc && type === 'node' && boards.includes(board);
   const reference = standard && board === '文章讨论';
-  useDocumentTitle('发起讨论');
+  useDocumentTitle(title);
   useEffect(() => {
     const timer = window.setTimeout(() => setPreview(text), 300);
     return () => window.clearTimeout(timer);
@@ -204,12 +211,20 @@ function Create({ data }: { data: DiscussionData }) {
   }, [reference, aid, build]);
   return (
     <section className="hx-card hx-articles hx-article-pad">
-      <DiscussionForm action={build('discussion_create', { type, name: board })}>
-        <div className="hx-article-between"><h1>发起讨论</h1><Link to="discussion_main">返回讨论区</Link></div>
-        {standard ? (
+      <DiscussionForm action={ddoc ? build('discussion_edit', { did: ddoc.docId }) : build('discussion_create', { type, name: board })}>
+        <div className="hx-article-between">
+          <h1>{title}</h1>
+          {ddoc ? <Link to="discussion_detail" params={{ did: ddoc.docId }}>返回原帖</Link> : <Link to="discussion_main">返回讨论区</Link>}
+        </div>
+        {ddoc ? <input type="hidden" name="operation" value="update" /> : standard ? (
           <div className="hx-article-categories">
             {boards.map((item) => (
-              <button type="button" aria-pressed={item === board} key={item} className={item === board ? 'active' : ''} onClick={() => setBoard(item)}>
+              <button
+                type="button"
+                aria-pressed={item === board}
+                key={item}
+                className={item === board ? 'active' : ''}
+                onClick={() => setBoard(item)}>
                 <Board name={item} />
               </button>
             ))}
@@ -234,8 +249,14 @@ function Create({ data }: { data: DiscussionData }) {
           </>
         )}
         <label className="hx-field">
-          {board === '主题讨论' ? '主题' : '标题'}
-          <input className="hx-input" name="title" required maxLength={100} placeholder="用一句话概括讨论内容" />
+          {reference ? '标题（选填）' : board === '主题讨论' ? '主题' : '标题'}
+          <input
+            className="hx-input"
+            name="title"
+            defaultValue={ddoc?.title}
+            required={!reference}
+            maxLength={100}
+            placeholder="用一句话概括讨论内容" />
         </label>
         <div className="hx-sl-editor-split">
           <div className="hx-sl-editor-pane">
@@ -255,7 +276,17 @@ function Create({ data }: { data: DiscussionData }) {
             <div className="hx-sl-editor-preview-body"><Markdown placeholder="在这里预览讨论内容">{preview}</Markdown></div>
           </div>
         </div>
-        <button className="hx-btn hx-btn--primary" disabled={reference && info?.id !== Number(aid)}>发布讨论</button>
+        <div className="hx-article-between">
+          <div className="hx-article-actions">
+            {hints?.canPinDiscussion && <label><input type="checkbox" name="pin" value="1" defaultChecked={ddoc?.pin} /> 置顶</label>}
+            {hints?.canHighlightDiscussion && (
+              <label><input type="checkbox" name="highlight" value="1" defaultChecked={ddoc?.highlight} /> 精选</label>
+            )}
+          </div>
+          <button className="hx-btn hx-btn--primary" disabled={reference && info?.id !== Number(aid)}>
+            {ddoc ? '保存修改' : '发布讨论'}
+          </button>
+        </div>
       </DiscussionForm>
     </section>
   );
@@ -292,6 +323,12 @@ function Detail({ data }: { data: DiscussionData }) {
           </div>
           <div className="hx-article-actions">
             {hints?.canEditDiscussion && <Link to="discussion_edit" params={params}>编辑讨论</Link>}
+            {hints?.canDeleteDiscussion && (
+              <DiscussionForm action={build('discussion_edit', params)} redirect={build('discussion_main')}>
+                <input type="hidden" name="operation" value="delete" />
+                <button className="hx-link-btn hx-link-btn--danger">删除讨论</button>
+              </DiscussionForm>
+            )}
             {hints?.canLockDiscussion && (
               <DiscussionForm action={action} redirect={action}>
                 <input type="hidden" name="operation" value="set_lock" />
@@ -344,7 +381,7 @@ function Detail({ data }: { data: DiscussionData }) {
 export default function Discussion() {
   const { template, args, url } = usePageData();
   const data = args as unknown as DiscussionData;
-  if (template === 'discussion_create.html') return <Create data={data} key={url} />;
+  if (template === 'discussion_create.html' || template === 'discussion_edit.html') return <Editor data={data} key={url} />;
   if (template === 'discussion_detail.html') return <Detail data={data} key={data.ddoc.docId} />;
   return <BoardList data={data} />;
 }

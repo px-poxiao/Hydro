@@ -14,6 +14,7 @@ export const MIGRATED_TEMPLATES = [
     'main.html',
     'discussion_main_or_node.html',
     'discussion_create.html',
+    'discussion_edit.html',
     'discussion_detail.html',
     'article_main.html',
     'article_detail.html',

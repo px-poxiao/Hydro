@@ -3,7 +3,7 @@ import {
 } from '@hydrooj/ui-next';
 import '../styles.css';
 import {
-    CATEGORY_META, CONTEST_KIND_META, DIFFICULTY_LABELS, TICKET_TYPE_META, TicketType, statusMeta, statusesFor,
+    CATEGORY_META, CONTEST_KIND_META, CONTEST_STEPS, DIFFICULTY_LABELS, TICKET_TYPE_META, TicketType, statusMeta, statusesFor,
 } from '../../shared';
 
 interface TicketReply {
@@ -89,14 +89,28 @@ export default function TicketDetail() {
                     {tdoc.assignee ? <span>责任人：{udict[String(tdoc.assignee)]?.uname || `#${tdoc.assignee}`}</span> : null}
                     {tdoc.reminded ? <span className="hx-ticket-remind-dot">● 已提醒管理</span> : null}
                 </div>
-                {isAdmin ? (
+                {isAdmin || (isOwner && tdoc.type === 'contest' && !tdoc.reminded) ? (
                     <div className="hx-ticket-admin-actions">
-                        <form method="post" action={action}>
-                            <input type="hidden" name="operation" value="pin" />
-                            <button type="submit" className="hx-btn hx-btn--ghost hx-btn--sm">
-                                {tdoc.pinned ? '取消挂起置顶' : '挂起置顶'}
-                            </button>
-                        </form>
+                        {isAdmin ? (
+                            <form method="post" action={action}>
+                                <input type="hidden" name="operation" value="pin" />
+                                <button type="submit" className="hx-btn hx-btn--ghost hx-btn--sm">
+                                    {tdoc.pinned ? '取消挂起置顶' : '挂起置顶'}
+                                </button>
+                            </form>
+                        ) : null}
+                        {isAdmin && tdoc.reminded ? (
+                            <form method="post" action={action}>
+                                <input type="hidden" name="operation" value="cancel_remind" />
+                                <button type="submit" className="hx-btn hx-btn--ghost hx-btn--sm">取消提醒</button>
+                            </form>
+                        ) : null}
+                        {isOwner && tdoc.type === 'contest' && !tdoc.reminded ? (
+                            <form method="post" action={action}>
+                                <input type="hidden" name="operation" value="remind" />
+                                <button type="submit" className="hx-btn hx-btn--primary hx-btn--sm">提醒管理</button>
+                            </form>
+                        ) : null}
                     </div>
                 ) : null}
             </section>
@@ -151,6 +165,38 @@ export default function TicketDetail() {
                             </>
                         ) : null}
                     </dl>
+                </section>
+            ) : null}
+
+            {tdoc.contest ? (
+                <section className="hx-card hx-ticket-steps">
+                    <h2 className="hx-ticket-section-title">比赛步骤</h2>
+                    <p className="hx-ticket-hint">每个步骤都有铃铛提示：标记完成或取消完成都会通知管理员；全部准备好后点击「提醒管理」。</p>
+                    {CONTEST_STEPS.map((step) => {
+                        const done = !!tdoc.contest?.steps?.[step.key];
+                        return (
+                            <div key={step.key} className="hx-ticket-step">
+                                <div className="hx-ticket-step-main">
+                                    <b>{step.label}</b>
+                                    <span>{step.desc}</span>
+                                </div>
+                                <div className="hx-ticket-step-actions">
+                                    <span className={`hx-ticket-step-state${done ? ' is-done' : ''}`}>
+                                        {done ? '已完成' : '未完成'}
+                                    </span>
+                                    {isOwner || isAdmin ? (
+                                        <form method="post" action={action}>
+                                            <input type="hidden" name="operation" value="step" />
+                                            <input type="hidden" name="step" value={step.key} />
+                                            <button type="submit" className="hx-btn hx-btn--ghost hx-btn--xs">
+                                                {done ? '取消完成' : '标记完成'} 🔔
+                                            </button>
+                                        </form>
+                                    ) : null}
+                                </div>
+                            </div>
+                        );
+                    })}
                 </section>
             ) : null}
 

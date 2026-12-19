@@ -266,3 +266,61 @@
     margin: 0;
     overflow-wrap: anywhere;
 }
+
+.hx-ticket-contest-info,
+.hx-ticket-steps {
+    margin-bottom: 14px;
+}
+
+.hx-ticket-hint {
+    margin: 0 0 10px;
+    color: var(--hx-text-2);
+    font-size: 12px;
+}
+
+.hx-ticket-step {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--hx-line-soft);
+}
+
+.hx-ticket-step:first-of-type {
+    border-top: none;
+}
+
+.hx-ticket-step-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+}
+
+.hx-ticket-step-main b {
+    font-size: 14px;
+}
+
+.hx-ticket-step-main span {
+    color: var(--hx-text-2);
+    font-size: 12px;
+}
+
+.hx-ticket-step-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.hx-ticket-step-state {
+    color: var(--hx-text-2);
+    font-size: 12px;
+}
+
+.hx-ticket-step-state.is-done {
+    color: #1a7f43;
+    font-weight: 600;
+}

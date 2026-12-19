@@ -13,6 +13,7 @@ interface TicketItem {
     owner: number;
     status: string;
     pinned: boolean;
+    reminded?: boolean;
     createdAt?: string;
     updatedAt?: string;
 }
@@ -135,6 +136,9 @@ export default function TicketMain() {
                                                 <span className="hx-tag" style={{ color: stMeta.color, background: stMeta.bg }}>
                                                     {stMeta.label}
                                                 </span>
+                                                {ticket.reminded ? (
+                                                    <span className="hx-ticket-remind-dot" title="已提醒管理">●</span>
+                                                ) : null}
                                             </td>
                                             <td>{owner?.displayName || owner?.uname || `#${ticket.owner}`}</td>
                                             <td>{formatTime(ticket.updatedAt || ticket.createdAt)}</td>

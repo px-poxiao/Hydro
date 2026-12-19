@@ -2,7 +2,7 @@ import {
     ForbiddenError, Handler, NotFoundError, ObjectId, param, PRIV, Types, UserModel, ValidationError,
 } from 'hydrooj';
 import { TicketModel } from '../model';
-import { statusMeta } from '../shared';
+import { CONTEST_STEPS, statusMeta } from '../shared';
 
 export class TicketDetailHandler extends Handler {
     tdoc: any;
@@ -73,5 +73,51 @@ export class TicketDetailHandler extends Handler {
         if (!this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM)) throw new ForbiddenError('Only administrators can pin tickets.');
         await TicketModel.update(this.tdoc._id, { pinned: !this.tdoc.pinned });
         this.response.redirect = this.url('ticket_detail', { tid: this.tdoc._id });
+    }
+
+    @param('step', Types.String)
+    async postStep(domainId: string, step: string) {
+        const tdoc = this.tdoc;
+        const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
+        const isOwner = tdoc.owner === this.user._id;
+        if (!isAdmin && !isOwner) throw new ForbiddenError('You cannot edit this ticket.');
+        const stepMeta = CONTEST_STEPS.find((item) => item.key === step);
+        if (tdoc.type !== 'contest' || !tdoc.contest || !stepMeta) throw new ValidationError('step');
+        const current = !!tdoc.contest.steps?.[step];
+        const steps = { ...(tdoc.contest.steps || {}), [step]: !current };
+        await TicketModel.update(tdoc._id, { contest: { ...tdoc.contest, steps } });
+        const link = `/ticket/${tdoc._id}`;
+        const message = `比赛工单 [${tdoc._id}](${link}) 的步骤「${stepMeta.label}」已${current ? '取消完成' : '完成'}。`;
+        if (isAdmin && !isOwner) await TicketModel.notifyUser(tdoc.owner, message);
+        else if (!isAdmin) await TicketModel.notifyManagers(message, tdoc.owner);
+        this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
+    }
+
+    async postRemind() {
+        const tdoc = this.tdoc;
+        const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
+        const isOwner = tdoc.owner === this.user._id;
+        if (!isAdmin && !isOwner) throw new ForbiddenError('You cannot remind the managers for this ticket.');
+        if (tdoc.type !== 'contest') throw new ValidationError('type');
+        await TicketModel.update(tdoc._id, { reminded: true });
+        await TicketModel.notifyManagers(
+            `比赛工单 [${tdoc._id}](/ticket/${tdoc._id}) 已提醒管理，请尽快查看。`,
+            this.user._id,
+        );
+        this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
+    }
+
+    async postCancelRemind() {
+        const tdoc = this.tdoc;
+        if (!this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM)) throw new ForbiddenError('Only administrators can cancel reminders.');
+        if (!tdoc.reminded) {
+            this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
+            return;
+        }
+        await TicketModel.update(tdoc._id, { reminded: false });
+        if (tdoc.owner !== this.user._id) {
+            await TicketModel.notifyUser(tdoc.owner, `管理员已取消比赛工单 [${tdoc._id}](/ticket/${tdoc._id}) 的提醒。`);
+        }
+        this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
     }
 }

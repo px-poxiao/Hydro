@@ -44,6 +44,8 @@ interface TicketDetailArgs {
         grants?: string[];
         nextAppealAt?: string | null;
     } | null;
+    managers?: { uid: number; uname: string }[];
+    canUpcoming?: boolean;
 }
 
 function permissionLabel(key: string) {
@@ -61,6 +63,7 @@ export default function TicketDetail() {
     const { args } = usePageData();
     const {
         tdoc, udict = {}, isAdmin = false, isOwner = false, recommend, targetState,
+        managers = [], canUpcoming = false,
     } = args as TicketDetailArgs;
     const buildUrl = useBuildUrl();
     useDocumentTitle(`${tdoc.title} - 工单`);
@@ -100,7 +103,7 @@ export default function TicketDetail() {
                     {tdoc.assignee ? <span>责任人：{udict[String(tdoc.assignee)]?.uname || `#${tdoc.assignee}`}</span> : null}
                     {tdoc.reminded ? <span className="hx-ticket-remind-dot">● 已提醒管理</span> : null}
                 </div>
-                {isAdmin || (isOwner && tdoc.type === 'contest' && !tdoc.reminded) ? (
+                {isAdmin || (isOwner && tdoc.type === 'contest' && (!tdoc.reminded || canUpcoming)) ? (
                     <div className="hx-ticket-admin-actions">
                         {isAdmin ? (
                             <form method="post" action={action}>
@@ -116,10 +119,32 @@ export default function TicketDetail() {
                                 <button type="submit" className="hx-btn hx-btn--ghost hx-btn--sm">取消提醒</button>
                             </form>
                         ) : null}
+                        {isAdmin && tdoc.type === 'contest' && managers.length ? (
+                            <form method="post" action={action} className="hx-ticket-assign-form">
+                                <input type="hidden" name="operation" value="assign" />
+                                <select
+                                    name="assignee"
+                                    className="hx-select hx-select--sm"
+                                    defaultValue={tdoc.assignee ? String(tdoc.assignee) : '0'}
+                                >
+                                    <option value="0">未分配责任人</option>
+                                    {managers.map((manager) => (
+                                        <option key={manager.uid} value={manager.uid}>{manager.uname}</option>
+                                    ))}
+                                </select>
+                                <button type="submit" className="hx-btn hx-btn--ghost hx-btn--sm">分配责任人</button>
+                            </form>
+                        ) : null}
                         {isOwner && tdoc.type === 'contest' && !tdoc.reminded ? (
                             <form method="post" action={action}>
                                 <input type="hidden" name="operation" value="remind" />
                                 <button type="submit" className="hx-btn hx-btn--primary hx-btn--sm">提醒管理</button>
+                            </form>
+                        ) : null}
+                        {isOwner && canUpcoming ? (
+                            <form method="post" action={action}>
+                                <input type="hidden" name="operation" value="upcoming" />
+                                <button type="submit" className="hx-btn hx-btn--primary hx-btn--sm">标记为即将举办</button>
                             </form>
                         ) : null}
                     </div>

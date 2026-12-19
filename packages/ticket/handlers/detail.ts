@@ -34,6 +34,20 @@ export class TicketDetailHandler extends Handler {
         const targetState = tdoc.type === 'user_appeal' && tdoc.user?.targetUid && isAdmin
             ? await TicketModel.getUserState(tdoc.user.targetUid)
             : null;
+        let managers: { uid: number; uname: string }[] = [];
+        if (isAdmin && tdoc.type === 'contest') {
+            const managerUids = await TicketModel.getManagerUids();
+            const managerDict = await UserModel.getList(domainId, managerUids);
+            managers = managerUids.map((uid) => ({
+                uid,
+                uname: managerDict[uid]?.uname || `#${uid}`,
+            }));
+        }
+        const daysToContest = tdoc.contest?.contestDate
+            ? daysFromShanghaiToday(tdoc.contest.contestDate)
+            : null;
+        const canUpcoming = isOwner && tdoc.type === 'contest' && tdoc.status === 'reviewed'
+            && daysToContest !== null && daysToContest >= 0 && daysToContest <= 3;
         this.response.template = 'ticket_detail.html';
         this.response.body = {
             tdoc,
@@ -42,6 +56,8 @@ export class TicketDetailHandler extends Handler {
             isOwner,
             recommend,
             targetState,
+            managers,
+            canUpcoming,
         };
     }
 
@@ -74,6 +90,11 @@ export class TicketDetailHandler extends Handler {
                     `你的工单 [${tdoc._id}](${link}) 有新的管理员回复${statusPart}。`,
                 );
             }
+        } else if (isAdmin && isOwner && !silentValue) {
+            await TicketModel.notifyUser(
+                tdoc.owner,
+                `你的工单 [${tdoc._id}](${link}) 有新的管理员回复${statusPart}。`,
+            );
         } else if (isOwner && !isAdmin) {
             await TicketModel.notifyManagers(
                 `工单 [${tdoc._id}](${link})（${TicketModel.typeLabel(tdoc.type)}）有新的用户回复${statusPart}。`,
@@ -164,4 +185,62 @@ export class TicketDetailHandler extends Handler {
         }
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
     }
+
+    @param('assignee', Types.Int)
+    async postAssign(domainId: string, assignee: number) {
+        const tdoc = this.tdoc;
+        if (!this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM)) throw new ForbiddenError('Only administrators can assign tickets.');
+        if (tdoc.type !== 'contest') throw new ValidationError('type');
+        let target: any = null;
+        if (assignee) {
+            target = await UserModel.getById(domainId, assignee);
+            if (!target || !target.hasPriv(PRIV.PRIV_EDIT_SYSTEM)) throw new ValidationError('assignee');
+        }
+        await TicketModel.update(tdoc._id, { assignee: target ? target._id : null });
+        if (target && target._id !== this.user._id) {
+            await TicketModel.notifyUser(
+                target._id,
+                `你被分配为比赛工单 [${tdoc._id}](/ticket/${tdoc._id}) 的责任人。`,
+            );
+        }
+        if (tdoc.owner !== this.user._id) {
+            await TicketModel.notifyUser(
+                tdoc.owner,
+                target
+                    ? `你的工单 [${tdoc._id}](/ticket/${tdoc._id}) 已分配责任人：${target.uname}。`
+                    : `你的工单 [${tdoc._id}](/ticket/${tdoc._id}) 已取消责任人。`,
+            );
+        }
+        this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
+    }
+
+    async postUpcoming() {
+        const tdoc = this.tdoc;
+        const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
+        const isOwner = tdoc.owner === this.user._id;
+        if (!isAdmin && !isOwner) throw new ForbiddenError('You cannot change this ticket.');
+        if (tdoc.type !== 'contest' || tdoc.status !== 'reviewed') {
+            throw new ForbiddenError('Only reviewed contest tickets can be marked as upcoming.');
+        }
+        const daysToContest = tdoc.contest?.contestDate
+            ? daysFromShanghaiToday(tdoc.contest.contestDate)
+            : null;
+        if (daysToContest === null || daysToContest < 0 || daysToContest > 3) {
+            throw new ForbiddenError('The contest date is not within the next 3 days.');
+        }
+        await TicketModel.update(tdoc._id, { status: 'upcoming' });
+        const message = `比赛工单 [${tdoc._id}](/ticket/${tdoc._id}) 已标记为即将举办。`;
+        if (isAdmin && !isOwner) await TicketModel.notifyUser(tdoc.owner, message);
+        else if (!isAdmin) await TicketModel.notifyManagers(message, tdoc.owner);
+        this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
+    }
+}
+
+function daysFromShanghaiToday(dateStr: string) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+    if (!match) return null;
+    const target = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    const cst = new Date(Date.now() + 8 * 60 * 60 * 1000);
+    const today = Date.UTC(cst.getUTCFullYear(), cst.getUTCMonth(), cst.getUTCDate());
+    return Math.round((target - today) / (24 * 60 * 60 * 1000));
 }

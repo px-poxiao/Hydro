@@ -13,7 +13,7 @@ export interface Article {
   pid: string;
   updated: string;
   recommended: boolean;
-  score: number;
+  score?: number;
   likes: number;
   comments: number;
   state: 'draft' | 'pending' | 'returned' | 'published';

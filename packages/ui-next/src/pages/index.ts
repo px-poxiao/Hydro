@@ -1,6 +1,9 @@
 import { registerPage } from '../registry/page';
 
 registerPage('homepage', () => import('./homepage'));
+registerPage('article_main', () => import('./article_main'));
+registerPage('article_detail', () => import('./article_detail'));
+registerPage('article_edit', () => import('./article_edit'));
 // `main.html` is the template used by the homepage handler.
 registerPage('main', () => import('./homepage'));
 registerPage('problem_main', () => import('./problem_main'));

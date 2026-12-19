@@ -21,6 +21,7 @@ interface HomeColumn {
 }
 
 interface HomeArgs {
+  articles?: { id: number, title: string, category: string, recommended: boolean }[];
   contents?: HomeColumn[];
   udict?: Record<string, UserDoc>;
   domain?: {
@@ -310,7 +311,19 @@ export default function Homepage() {
         <div className="hx-home-hero-deco" aria-hidden="true" />
       </section>
 
-      {!contents.length ? (
+      {args.articles?.length ? (
+        <section className="hx-card hx-home-section">
+          <SectionHeader title="专栏文章" to="article_main" />
+          {args.articles.map((article) => (
+            <Link key={article.id} className="hx-article-home" to="article_detail" params={{ aid: article.id }}>
+              <Tag color={article.recommended ? 'orange' : 'blue'}>{article.recommended ? '全站推荐' : article.category}</Tag>
+              <span>{article.title}</span>
+              <ChevronRightIcon className="hx-icon-sm" />
+            </Link>
+          ))}
+        </section>
+      ) : null}
+      {!contents.length && !args.articles?.length ? (
         <div className="hx-card"><Empty>{t('No data')}</Empty></div>
       ) : (
         <div className="hx-home-columns">

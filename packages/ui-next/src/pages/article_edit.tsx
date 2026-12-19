@@ -1,0 +1,79 @@
+import { useEffect, useState } from 'react';
+import { type ArticleContent, ArticleForm } from '../components/article';
+import { Link } from '../components/link';
+import { Markdown } from '../components/markdown';
+import { usePageData } from '../context/page-data';
+import { useDocumentTitle } from '../hooks/use-document-title';
+
+interface EditorArgs {
+  article: ArticleContent | null;
+  categories: string[];
+}
+
+function Editor({ article, categories }: EditorArgs) {
+  const [text, setText] = useState(article?.body || '');
+  const [preview, setPreview] = useState(text);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPreview(text), 300);
+    return () => window.clearTimeout(timer);
+  }, [text]);
+  const title = article ? '编辑文章' : '写文章';
+  useDocumentTitle(title);
+  return (
+    <section className="hx-card hx-articles hx-article-pad">
+      <ArticleForm article={article || undefined} editor className="hx-article-editor">
+        <div className="hx-article-between">
+          <h1>{title}</h1>
+          <Link to="article_main" query={{ view: 'mine' }}>我的文章</Link>
+        </div>
+        {article?.note && <blockquote className="hx-blockquote">退回意见：{article.note}</blockquote>}
+        {article?.state === 'published' && <blockquote className="hx-blockquote">保存后文章会暂时下架，重新通过审核后公开。</blockquote>}
+        <div className="hx-article-editor-head">
+          <label className="hx-field">
+            标题<input className="hx-input" name="title" defaultValue={article?.title} placeholder="文章标题" required maxLength={100} />
+          </label>
+          <label className="hx-field">
+            分类
+            <select className="hx-select" name="category" defaultValue={article?.category}>
+              {categories.map((category) => <option key={category}>{category}</option>)}
+            </select>
+          </label>
+          <label className="hx-field">
+            关联题目（选填）<input className="hx-input" name="pid" defaultValue={article?.pid} placeholder="主题库编号，如 P1001" maxLength={64} />
+          </label>
+        </div>
+        <div className="hx-sl-editor-split">
+          <div className="hx-sl-editor-pane">
+            <label className="hx-sl-editor-bar" htmlFor="article-body">Markdown</label>
+            <textarea
+              id="article-body"
+              className="hx-sl-editor-textarea"
+              name="content"
+              required
+              maxLength={65535}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="开始写作，支持 Markdown 和 LaTeX…"
+            />
+          </div>
+          <div className="hx-sl-editor-pane">
+            <div className="hx-sl-editor-bar">预览</div>
+            <div className="hx-sl-editor-preview-body"><Markdown placeholder="在这里预览文章">{preview}</Markdown></div>
+          </div>
+        </div>
+        <div className="hx-article-between">
+          <span className="hx-muted">{text.length} / 65535</span>
+          <div className="hx-article-actions">
+            <button name="intent" value="draft" className="hx-btn hx-btn--ghost">保存草稿</button>
+            <button name="intent" value="submit" className="hx-btn">提交审核</button>
+          </div>
+        </div>
+      </ArticleForm>
+    </section>
+  );
+}
+
+export default function ArticleEdit() {
+  const args = usePageData().args as unknown as EditorArgs;
+  return <Editor key={args.article?.id || 'create'} {...args} />;
+}

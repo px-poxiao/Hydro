@@ -192,6 +192,7 @@ class ArticleDetailHandler extends ArticleBaseHandler {
         this.response.body = {
             article: {
                 ...summary(a), body: a.body, revision: a.revision, note: privateView ? a.note : '',
+                base: this.admin ? Math.round(a.ranking.base * 100) / 100 : undefined,
                 liked: a.likes.some((l) => l.uid === this.user._id), starred: a.stars.includes(this.user._id),
             },
             replies, page, pages: Math.ceil(a.comments / pageSize),

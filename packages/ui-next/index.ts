@@ -3,6 +3,7 @@ import path from 'path';
 import esbuild from 'esbuild';
 import c2k from 'koa2-connect/ts';
 import { createServer, type Plugin } from 'vite';
+import { registerArticles } from '@hydrooj/blog/articles';
 import { HandlerCommon, serializer } from '@hydrooj/framework';
 import { renderStatement } from '@hydrooj/ui-default/backendlib/contentRenderer';
 import { ensureTag, xss } from '@hydrooj/ui-default/backendlib/markdown-it-xss';
@@ -527,6 +528,7 @@ const injectedScripts = (resolve: (name: string) => string, viewLang: string) =>
 export async function apply(ctx: Context) {
     if (process.env.HYDRO_CLI) return;
 
+    await registerArticles(ctx);
     ctx.Route('ui_next_constants', '/plugins/:version/:name', UiNextConstantHandler);
     // JSON navigations bypass the HTML renderer, so the same server-side
     // permission/status hints must be attached to JSON responses as well.
@@ -584,7 +586,7 @@ export async function apply(ctx: Context) {
             async render(name, args, context) {
                 const legacy = ctx.server.renderers['ui-default'];
                 const forceLegacy = context.handler.request?.query?.ui === 'legacy';
-                if (legacy && (forceLegacy || !shouldUseNext(name))) return legacy.render(name, args, context);
+                if (legacy && !name.startsWith('article_') && (forceLegacy || !shouldUseNext(name))) return legacy.render(name, args, context);
                 const templateName = context.handler.response.template || name;
                 const statementHtml = await buildStatementHtml(context.handler, templateName, args);
                 trimProblemPayload(templateName, args);
@@ -637,7 +639,7 @@ export async function apply(ctx: Context) {
             async render(name, args, context) {
                 const legacy = ctx.server.renderers['ui-default'];
                 const forceLegacy = context.handler.request?.query?.ui === 'legacy';
-                if (legacy && (forceLegacy || !shouldUseNext(name))) return legacy.render(name, args, context);
+                if (legacy && !name.startsWith('article_') && (forceLegacy || !shouldUseNext(name))) return legacy.render(name, args, context);
                 const indexHtml = path.join(__dirname, 'public', 'index.html');
                 if (!fs.existsSync(indexHtml)) return PENDING_HTML;
                 const html = fs.readFileSync(indexHtml, 'utf-8');

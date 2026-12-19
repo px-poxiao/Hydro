@@ -55,6 +55,13 @@ const NAV: NavItem[] = [
     icon: FileIcon,
     match: (name, template) => name.startsWith('ticket_') || template.startsWith('ticket_'),
   },
+  {
+    key: 'articles',
+    route: 'article_main',
+    label: '专栏文章',
+    icon: FileIcon,
+    match: (name, template) => name.startsWith('article_') || template.startsWith('article_'),
+  },
 ];
 
 const COLLAPSE_KEY = 'ui-next/sidebar-collapsed';
@@ -199,7 +206,7 @@ export default function DefaultLayout({ children }: React.PropsWithChildren) {
             <span className="hx-footer-copy">
               Powered by <a href="https://hydro.js.org" target="_blank" rel="noreferrer">Hydro</a>, Modified by {brandName}
             </span>
-            <a href={legacyHref}>{t('Open classic UI')}</a>
+            {!template?.startsWith('article_') && <a href={legacyHref}>{t('Open classic UI')}</a>}
           </footer>
         </main>
       </div>

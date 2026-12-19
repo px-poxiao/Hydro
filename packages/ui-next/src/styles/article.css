@@ -1,0 +1,56 @@
+.hx-articles { color: var(--hx-text-2); font-size: 14px; }
+.hx-articles h1 { font-size: 21px; line-height: 1.45; color: #16233a; overflow-wrap: anywhere; }
+.hx-articles h1 small { margin-left: 12px; font-size: 13px; font-weight: 400; color: var(--hx-text-3); }
+.hx-article-pad, .hx-article-filter { padding: 20px 24px; min-width: 0; }
+.hx-article-filter { padding-bottom: 15px; }
+.hx-article-fields { margin: 0; border: 0; padding: 0; min-width: 0; }
+.hx-article-stack, .hx-article-editor { display: flex; flex-direction: column; gap: 14px; }
+.hx-article-stack > .hx-btn { align-self: flex-end; }
+.hx-article-stack .hx-block-title { margin-bottom: 0; }
+.hx-article-stack > form + form { border-top: 1px solid var(--hx-line); padding-top: 16px; }
+.hx-article-stack > a, .hx-article-meta a:hover, .hx-article-titleline a:hover, .hx-article-home:hover { color: var(--hx-brand-dark); }
+.hx-article-actions, .hx-article-between, .hx-article-meta, .hx-article-stats,
+.hx-article-titleline, .hx-article-tabs, .hx-article-categories, .hx-article-home {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.hx-article-actions .hx-select { width: auto; flex: 1; }
+.hx-article-between { justify-content: space-between; }
+.hx-article-tabs { gap: 4px 25px; border-bottom: 1px solid var(--hx-line); margin: 12px 0; }
+.hx-article-tabs > * { padding: 10px 0; border-bottom: 2px solid transparent; }
+.hx-article-tabs .active { border-color: var(--hx-brand); font-weight: 600; }
+.hx-article-tabs a:hover, .hx-article-tabs .active { color: var(--hx-brand-dark); }
+.hx-article-categories > * { padding: 5px 12px; border-radius: 7px; font-size: 13px; }
+.hx-article-categories .active, .hx-article-categories a:hover { color: #0787a5; background: var(--hx-brand-soft); }
+.hx-article-row { padding: 18px 24px; display: flex; align-items: center; gap: 14px; }
+.hx-article-row + .hx-article-row, .hx-article-home + .hx-article-home { border-top: 1px solid var(--hx-line-soft); }
+.hx-article-row-main { flex: 1; min-width: 0; }
+.hx-article-titleline { color: #16233a; font-weight: 600; font-size: 16px; margin-bottom: 10px; overflow-wrap: anywhere; }
+.hx-article-meta, .hx-article-stats { color: var(--hx-text-3); font-size: 13px; gap: 6px 14px; }
+.hx-article-author, .hx-article-stats > span { display: inline-flex; align-items: center; gap: 6px; color: var(--hx-text-2); }
+.hx-article-stats > span { min-width: 48px; }
+.hx-article-stats .hx-article-score, .hx-article-score { color: #1089a5; min-width: 96px; justify-content: flex-end; text-align: right; }
+.hx-article-label { font-size: 12px; background: var(--hx-line-soft); color: var(--hx-text-2); padding: 3px 8px; border-radius: 5px; }
+.hx-article-label.recommended { background: #fff3dc; color: #b6730b; }
+.hx-article-label.pending { background: var(--hx-brand-soft); color: #098aa6; }
+.hx-article-label.returned { background: var(--hx-danger-soft); color: var(--hx-danger); }
+.hx-article-layout, .hx-article-editor-head { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) 310px; }
+.hx-article-layout > *, .hx-article-editor-head > * { min-width: 0; }
+.hx-article-editor-head { grid-template-columns: minmax(0, 1fr) 148px 216px; }
+.hx-article-title { margin: 16px 0; }
+.hx-article-body, .hx-article-reply { margin: 20px 0; border-top: 1px solid var(--hx-line); padding-top: 18px; }
+.hx-article-reply .hx-article-meta { margin-bottom: 12px; }
+.hx-article-error { color: var(--hx-danger); margin-top: 12px; }
+.hx-article-home { padding: 10px 0; flex-wrap: nowrap; }
+.hx-article-home > span:nth-child(2) { flex: 1; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+@media (max-width: 850px) {
+  .hx-article-layout, .hx-article-editor-head { grid-template-columns: minmax(0, 1fr); }
+  .hx-article-row { align-items: flex-start; flex-direction: column; }
+  .hx-article-row-main { width: 100%; }
+  .hx-article-stats { width: 100%; }
+  .hx-article-score { margin-left: auto; }
+  .hx-article-tabs { gap: 4px 16px; }
+  .hx-article-row, .hx-article-filter, .hx-article-pad { padding: 16px; }
+}

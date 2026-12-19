@@ -12,6 +12,9 @@
  */
 export const MIGRATED_TEMPLATES = [
     'main.html',
+    'article_main.html',
+    'article_detail.html',
+    'article_edit.html',
     'problem_main.html',
     'problem_detail.html',
     'problem_submit.html',

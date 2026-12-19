@@ -27,6 +27,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@hydrooj/blog": "workspace:^",
     "@hydrooj/ui-default": "workspace:^",
     "@zip.js/zip.js": "^2.24.0",
     "esbuild": "0.25.2",

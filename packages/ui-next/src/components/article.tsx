@@ -1,0 +1,93 @@
+import { type FormEvent, type ReactNode, useState } from 'react';
+import { useBuildUrl } from '../hooks/use-build-url';
+import { t } from '../i18n';
+import type { UserDoc } from '../types/hydro';
+import { Link } from './link';
+import { Avatar } from './ui';
+
+export interface Article {
+  id: number;
+  title: string;
+  category: string;
+  owner: number;
+  pid: string;
+  updated: string;
+  recommended: boolean;
+  score: number;
+  likes: number;
+  comments: number;
+  state: 'draft' | 'pending' | 'returned' | 'published';
+}
+
+export interface ArticleContent extends Article {
+  body: string;
+  revision: number;
+  base?: number;
+  note: string;
+  liked: boolean;
+  starred: boolean;
+}
+
+export function ArticleStatus({ article }: { article: Article }) {
+  const labels = { draft: '草稿', pending: '待审核', returned: '退回修改', published: '已发布' };
+  if (article.recommended) return <span className="hx-article-label recommended">全站推荐</span>;
+  if (article.state === 'published') return null;
+  return <span className={`hx-article-label ${article.state}`}>{labels[article.state]}</span>;
+}
+
+export function Author({ user }: { user: UserDoc }) {
+  return (
+    <Link className="hx-article-author" to="article_main" query={{ owner: user._id }}>
+      <Avatar user={user} size={22} />{user.uname}
+    </Link>
+  );
+}
+
+export function ArticleForm({ article, children, editor, className = '' }: {
+  article?: ArticleContent;
+  children: ReactNode;
+  editor?: boolean;
+  className?: string;
+}) {
+  const build = useBuildUrl();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const route = editor ? (article ? 'article_edit' : 'article_create') : 'article_detail';
+  const action = build(route, article ? { aid: article.id } : {});
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const data = new FormData(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter);
+    // eslint-disable-next-line no-alert
+    if (data.get('action') === 'delete' && !window.confirm('确认删除这篇文章？')) return;
+    setError('');
+    setBusy(true);
+    try {
+      const response = await fetch(action, { method: 'POST', headers: { Accept: 'application/json' }, body: data, redirect: 'error' });
+      const result = await response.json();
+      if (result.error || !response.ok) {
+        const field = result.error?.params?.[0];
+        if (field === 'pid') setError('请输入主题库中存在且公开的题目编号。');
+        else if (field === 'revision') setError('文章已更新，请保留你的修改并刷新后重试。');
+        else if (field === 'content') setError('请填写正文、评论或退回意见，内容不能全为空格。');
+        else setError(result.error?.message ? t(result.error.message, ...(result.error.params || [])) : '操作失败，请重试。');
+        return;
+      }
+      const destination = data.get('action') === 'delete' ? build('article_main')
+        : result.id && build('article_detail', { aid: result.id });
+      if (!destination || destination === '#') setError('请检查登录状态和权限后再试。');
+      else window.location.assign(destination);
+    } catch {
+      setError('操作结果未确认，请检查网络后重试。');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form action={action} method="post" onSubmit={submit}>
+      {article && <input type="hidden" name="revision" value={article.revision} />}
+      <fieldset disabled={busy} className={`hx-article-fields ${className}`}>{children}</fieldset>
+      {error && <p role="alert" className="hx-article-error">{error}</p>}
+    </form>
+  );
+}

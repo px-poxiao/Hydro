@@ -1,5 +1,5 @@
 import {
-  DiscussionIcon, EditIcon, FlagIcon, TrophyIcon, UserIcon,
+  DiscussionIcon, EditIcon, FileIcon, FlagIcon, TrophyIcon, UserIcon,
 } from '../components/icons';
 import { Link } from '../components/link';
 import { Markdown } from '../components/markdown';
@@ -91,6 +91,9 @@ export default function UserDetail() {
               ) : null}
               <Link to="record_main" query={{ uidOrName: udoc._id }} className="hx-btn hx-btn--ghost hx-btn--sm">
                 <FlagIcon className="hx-icon-sm" />{t('Submissions')}
+              </Link>
+              <Link to="article_main" query={{ owner: udoc._id }} className="hx-btn hx-btn--ghost hx-btn--sm">
+                <FileIcon className="hx-icon-sm" />个人专栏
               </Link>
               <Link to="home_messages" query={{ target: udoc._id }} className="hx-btn hx-btn--ghost hx-btn--sm">
                 <DiscussionIcon className="hx-icon-sm" />{t('Send Message')}

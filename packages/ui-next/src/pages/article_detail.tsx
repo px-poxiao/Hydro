@@ -1,0 +1,139 @@
+import { type ArticleContent, ArticleForm, ArticleStatus, Author } from '../components/article';
+import { EditIcon, StarIcon, ThumbUpIcon } from '../components/icons';
+import { Link } from '../components/link';
+import { Markdown } from '../components/markdown';
+import { Pagination } from '../components/ui';
+import { usePageData } from '../context/page-data';
+import { useDocumentTitle } from '../hooks/use-document-title';
+import type { UserDoc } from '../types/hydro';
+import { formatDateTime } from '../utils/contest';
+
+interface DetailArgs {
+  article: ArticleContent;
+  admin: boolean;
+  editable: boolean;
+  loggedIn: boolean;
+  authors: Record<number, UserDoc>;
+  page: number;
+  pages: number;
+  replies: { _id: string, owner: number, content: string, created: string }[];
+}
+
+function Management({ article }: { article: ArticleContent }) {
+  if (article.state === 'pending') {
+    return (
+      <section className="hx-card hx-article-pad">
+        <h2 className="hx-block-title">文章审核</h2>
+        <ArticleForm article={article} className="hx-article-stack">
+          <textarea className="hx-textarea" name="content" rows={4} maxLength={1000} placeholder="退回时请填写修改意见" required />
+          <div className="hx-article-actions">
+            <button name="action" value="return" className="hx-btn hx-btn--ghost hx-btn--sm">退回修改</button>
+            <button name="action" value="approve" formNoValidate className="hx-btn hx-btn--sm">审核通过</button>
+          </div>
+        </ArticleForm>
+      </section>
+    );
+  }
+  if (article.state !== 'published') return null;
+  return (
+    <section className="hx-card hx-article-pad hx-article-stack">
+      <h2 className="hx-block-title">推荐管理</h2>
+      <ArticleForm article={article} className="hx-article-stack">
+        <label className="hx-field">
+          推荐等级
+          <select name="value" className="hx-select" defaultValue="2">
+            {[1, 2, 3].map((n) => <option key={n} value={n}>{n} 级 · 基础置顶量 {10 * n}</option>)}
+          </select>
+        </label>
+        <div className="hx-article-actions">
+          <button className="hx-btn hx-btn--sm" name="action" value="recommend">全站推荐</button>
+          {article.recommended && <button className="hx-btn hx-btn--sm hx-btn--ghost" name="action" value="withdraw">撤销推荐</button>}
+        </div>
+      </ArticleForm>
+      <ArticleForm article={article} className="hx-article-stack">
+        <label className="hx-field">
+          基础置顶量
+          <input type="number" min="0" max="999999" step="0.01" name="value" required className="hx-input" defaultValue={article.base} />
+        </label>
+        <div className="hx-article-actions">
+          <button className="hx-btn hx-btn--sm hx-btn--ghost" name="action" value="weight">保存</button>
+          <button className="hx-btn hx-btn--sm hx-btn--ghost" name="action" value="increment" formNoValidate>置顶量 +1</button>
+        </div>
+      </ArticleForm>
+      <ArticleForm article={article} className="hx-article-actions">
+        <select name="value" className="hx-select" aria-label="宏流增量">
+          {[100, 300, 500, 1000].map((n) => <option value={n} key={n}>+{n}</option>)}
+        </select>
+        <button name="action" value="boost" className="hx-btn hx-btn--sm hx-btn--ghost">给予宏流</button>
+      </ArticleForm>
+    </section>
+  );
+}
+
+export default function ArticleDetail() {
+  const { article, authors, editable, loggedIn, admin, replies, page, pages } = usePageData().args as unknown as DetailArgs;
+  useDocumentTitle(article.title);
+  const published = article.state === 'published';
+  return (
+    <div key={article.id} className="hx-articles hx-article-layout">
+      <div className="hx-page">
+        <article className="hx-card hx-article-pad">
+          <div className="hx-article-meta">
+            <Link to="article_main">专栏文章</Link> / <Link to="article_main" query={{ category: article.category }}>{article.category}</Link>
+            <span>#{article.id}</span><ArticleStatus article={article} />
+          </div>
+          <h1 className="hx-article-title">{article.title}</h1>
+          <div className="hx-article-meta">
+            <Author user={authors[article.owner]} /><time>{formatDateTime(article.updated)}</time>
+            {article.pid && <Link to="problem_detail" params={{ pid: article.pid, domainId: 'system' }}>关联题目 {article.pid}</Link>}
+          </div>
+          {article.note && <blockquote className="hx-blockquote">退回意见：{article.note}</blockquote>}
+          <Markdown className="hx-article-body">{article.body}</Markdown>
+          {loggedIn && published && (
+            <ArticleForm article={article} className="hx-article-actions">
+              <button className={`hx-btn hx-btn--sm ${article.liked ? '' : 'hx-btn--ghost'}`} name="action" value={article.liked ? 'unlike' : 'like'}>
+                <ThumbUpIcon className="hx-icon-sm" />{article.liked ? '已点赞' : '点赞'} {article.likes}
+              </button>
+              <button className="hx-btn hx-btn--sm hx-btn--ghost" name="action" value={article.starred ? 'unstar' : 'star'}>
+                <StarIcon className="hx-icon-sm" filled={article.starred} />{article.starred ? '已收藏' : '收藏'}
+              </button>
+            </ArticleForm>
+          )}
+        </article>
+        {published && (
+          <section className="hx-card hx-article-pad">
+            <h2 className="hx-block-title">评论 · {article.comments}</h2>
+            {loggedIn ? (
+              <ArticleForm article={article} className="hx-article-stack">
+                <textarea name="content" className="hx-textarea" required rows={3} maxLength={4000} placeholder="写下你的评论，支持 Markdown" />
+                <button name="action" value="comment" className="hx-btn hx-btn--sm">发表评论</button>
+              </ArticleForm>
+            ) : <Link to="user_login">登录后发表评论</Link>}
+            {replies.map((reply) => (
+              <div className="hx-article-reply" key={reply._id}>
+                <div className="hx-article-meta"><Author user={authors[reply.owner]} />{formatDateTime(reply.created)}</div>
+                <Markdown>{reply.content}</Markdown>
+              </div>
+            ))}
+            <Pagination current={page} total={pages} to="article_detail" params={{ aid: article.id }} />
+          </section>
+        )}
+      </div>
+      <aside className="hx-page">
+        <section className="hx-card hx-article-pad hx-article-stack">
+          <div className="hx-article-between"><b>置顶量</b><strong className="hx-article-score">{article.score}</strong></div>
+          <Link to="article_main" query={{ owner: article.owner }}>查看作者专栏</Link>
+          {editable && (
+            <ArticleForm article={article} className="hx-article-actions">
+              <Link className="hx-btn hx-btn--sm hx-btn--ghost" to="article_edit" params={{ aid: article.id }}>
+                <EditIcon className="hx-icon-sm" />编辑
+              </Link>
+              <button name="action" value="delete" className="hx-link-btn hx-link-btn--danger">删除文章</button>
+            </ArticleForm>
+          )}
+        </section>
+        {admin && <Management article={article} />}
+      </aside>
+    </div>
+  );
+}

@@ -22,7 +22,7 @@ export type Field = keyof DiscussionDoc;
 export const PROJECTION_LIST: Field[] = [
     '_id', 'domainId', 'docType', 'docId', 'highlight',
     'nReply', 'views', 'pin', 'updateAt', 'owner',
-    'parentId', 'parentType', 'title', 'hidden',
+    'parentId', 'parentType', 'title', 'hidden', 'serial', 'articleId',
 ];
 export const PROJECTION_PUBLIC: Field[] = [
     ...PROJECTION_LIST, 'content', 'edited', 'react', 'maintainer',
@@ -44,7 +44,7 @@ export const coll = db.collection('discussion.history');
 export async function add(
     domainId: string, parentType: number, parentId: ObjectId | number | string,
     owner: number, title: string, content: string,
-    ip: string | null = null, highlight: boolean, pin: boolean, hidden = false,
+    ip: string | null = null, highlight: boolean, pin: boolean, hidden = false, articleId?: number,
 ): Promise<ObjectId> {
     const time = new Date();
     const payload: Partial<DiscussionDoc> = {
@@ -64,7 +64,13 @@ export async function add(
         sort: 100,
         hidden,
     };
+    if (articleId && parentType === document.TYPE_DISCUSSION_NODE && parentId === '文章讨论') payload.articleId = articleId;
     await bus.parallel('discussion/before-add', payload);
+    // Keep ObjectIds for existing links and replies. All boards in a domain share the public counter.
+    const counter = await db.collection('discussion.sequence').findOneAndUpdate(
+        { _id: domainId }, { $inc: { value: 1 } }, { upsert: true, returnDocument: 'after' },
+    );
+    payload.serial = counter.value;
     const res = await document.add(
         payload.domainId!, payload.content!, payload.owner!, document.TYPE_DISCUSSION,
         null, payload.parentType, payload.parentId, omit(payload, ['domainId', 'content', 'owner', 'parentType', 'parentId']),

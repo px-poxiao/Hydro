@@ -341,6 +341,8 @@ export interface BlacklistDoc {
 export type { DiscussionDoc } from './model/discussion';
 declare module './model/discussion' {
     interface DiscussionDoc {
+        serial?: number;
+        articleId?: number;
         docType: document['TYPE_DISCUSSION'];
         docId: ObjectId;
         parentType: number;
@@ -618,6 +620,7 @@ export interface LockDoc {
 
 declare module './service/db' {
     interface Collections {
+        'discussion.sequence': { _id: string, value: number };
         blacklist: BlacklistDoc;
         domain: DomainDoc;
         'domain.user': any;

@@ -120,7 +120,7 @@ class DiscussionNodeHandler extends DiscussionHandler {
             page,
             vndict,
             vnode: this.vnode,
-            page_name: 'discussion_node',
+            page_name: 'discussion_node', type, name: _name,
             vnodes,
         };
     }
@@ -135,7 +135,7 @@ class DiscussionCreateHandler extends DiscussionHandler {
             ['discussion_create', null],
         ];
         this.response.template = 'discussion_create.html';
-        this.response.body = { path, vnode: this.vnode };
+        this.response.body = { path, vnode: this.vnode, type, name };
     }
 
     @param('type', Types.Range(Object.keys(typeMapper)))
@@ -143,9 +143,10 @@ class DiscussionCreateHandler extends DiscussionHandler {
     @param('content', Types.Content)
     @param('highlight', Types.Boolean)
     @param('pin', Types.Boolean)
+    @param('articleId', Types.PositiveInt, true)
     async post(
         domainId: string, type: string, title: string,
-        content: string, highlight = false, pin = false,
+        content: string, highlight = false, pin = false, articleId?: number,
     ) {
         await this.limitRate('add_discussion', 3600, 60);
         if (highlight) this.checkPerm(PERM.PERM_HIGHLIGHT_DISCUSSION);
@@ -153,7 +154,7 @@ class DiscussionCreateHandler extends DiscussionHandler {
         const hidden = this.vnode.hidden ?? false;
         const did = await discussion.add(
             domainId, typeMapper[type], this.vnode.id, this.user._id,
-            title, content, this.request.ip, highlight, pin, hidden,
+            title, content, this.request.ip, highlight, pin, hidden, articleId,
         );
         this.response.body = { did };
         this.response.redirect = this.url('discussion_detail', { did });
@@ -168,7 +169,7 @@ class DiscussionDetailHandler extends DiscussionHandler {
             ? await discussion.getStatus(domainId, did, this.user._id)
             : null;
         const [drdocs, pcount, drcount] = await this.paginate(
-            discussion.getMultiReply(domainId, did),
+            discussion.getMultiReply(domainId, did).project<DiscussionReplyDoc>({ ip: 0, 'reply.ip': 0 }),
             page,
             'reply',
         );

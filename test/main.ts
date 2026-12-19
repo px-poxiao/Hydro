@@ -62,7 +62,25 @@ describe('App', () => {
         await agent.get('/api/user?args={"id":2}&projection=uname').expect({ uname: 'root' });
     });
 
-    // TODO add more tests
+    it('shares discussion numbers across boards and keeps ObjectId reply links', async () => {
+        const create = async (board: string) => {
+            const url = `/discuss/node/${encodeURIComponent(board)}`;
+            const { body } = await agent.post(`${url}/create`).set('Accept', 'application/json')
+                .send({ title: board, content: 'Hello' }).expect(200);
+            const { body: list } = await agent.get(url).set('Accept', 'application/json').expect(200);
+            assert.equal(list.ddocs[0].docId, body.did);
+            return list.ddocs[0];
+        };
+        const first = await create('讨论版');
+        const second = await create('主题讨论');
+        assert.equal(first.serial, 1);
+        assert.equal(second.serial, 2);
+        const url = `/discuss/${first.docId}`;
+        await agent.post(url).set('Accept', 'application/json').send({ operation: 'reply', content: 'Hi' }).expect(200);
+        const { body } = await agent.get(url).set('Accept', 'application/json').expect(200);
+        assert.equal(body.drdocs[0].content, 'Hi');
+        assert(!('ip' in body.drdocs[0]));
+    });
 
     const results: Record<string, autocannon.Result> = {};
     if (process.env.BENCHMARK) {

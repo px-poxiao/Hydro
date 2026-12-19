@@ -310,6 +310,23 @@ class ArticleDetailHandler extends ArticleBaseHandler {
     }
 }
 
+async function articleReference(ctx: Context, id: number) {
+    const post = await ctx.db.collection('article.posts').findOne(
+        { _id: id, state: 'published' }, { projection: { title: 1, owner: 1 } },
+    );
+    if (!post) return null;
+    const users = await authors([post.owner]);
+    return { id, title: post.title, author: users[post.owner] };
+}
+
+class ArticleReferenceHandler extends Handler {
+    async get() {
+        const ref = await articleReference(this.ctx, number(this.request.params.aid, 'aid'));
+        if (!ref) throw new NotFoundError();
+        this.response.body = ref;
+    }
+}
+
 export async function registerArticles(ctx: Context) {
     const posts = ctx.db.collection('article.posts');
     await Promise.all([
@@ -318,6 +335,17 @@ export async function registerArticles(ctx: Context) {
         posts.createIndex({ owner: 1, updated: -1 }), posts.createIndex({ 'ranking.nextDecay': 1 }),
         ctx.db.collection('article.comments').createIndex({ aid: 1, _id: -1 }),
     ]);
+    ctx.Route('article_reference', '/article/:aid/reference', ArticleReferenceHandler, PERM.PERM_VIEW_DISCUSSION);
+    ctx.on('discussion/before-add', async (post) => {
+        if (post.parentId !== '文章讨论') return;
+        if (!post.articleId || !await posts.findOne({ _id: post.articleId, state: 'published' }, { projection: { _id: 1 } })) {
+            throw new ValidationError('articleId');
+        }
+    });
+    ctx.on('handler/after/DiscussionDetail#get', async (h) => {
+        const id = h.response.body.ddoc?.articleId;
+        if (id) h.response.body.articleRef = await articleReference(ctx, id);
+    });
     ctx.Route('article_main', '/article', ArticleListHandler);
     ctx.Route('article_create', '/article/create', ArticleEditHandler, PRIV.PRIV_USER_PROFILE);
     ctx.Route('article_edit', '/article/:aid/edit', ArticleEditHandler, PRIV.PRIV_USER_PROFILE);

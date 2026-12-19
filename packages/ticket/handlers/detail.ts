@@ -31,6 +31,9 @@ export class TicketDetailHandler extends Handler {
         const recommend = tdoc.article?.docId
             ? await TicketModel.recommendColl.findOne({ _id: tdoc.article.docId })
             : null;
+        const targetState = tdoc.type === 'user_appeal' && tdoc.user?.targetUid && isAdmin
+            ? await TicketModel.getUserState(tdoc.user.targetUid)
+            : null;
         this.response.template = 'ticket_detail.html';
         this.response.body = {
             tdoc,
@@ -38,6 +41,7 @@ export class TicketDetailHandler extends Handler {
             isAdmin,
             isOwner,
             recommend,
+            targetState,
         };
     }
 
@@ -127,6 +131,36 @@ export class TicketDetailHandler extends Handler {
         await TicketModel.update(tdoc._id, { reminded: false });
         if (tdoc.owner !== this.user._id) {
             await TicketModel.notifyUser(tdoc.owner, `管理员已取消比赛工单 [${tdoc._id}](/ticket/${tdoc._id}) 的提醒。`);
+        }
+        this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
+    }
+
+    @param('cooldown', Types.String)
+    @param('days', Types.Int, true)
+    async postSetCooldown(domainId: string, cooldown: string, days?: number) {
+        const tdoc = this.tdoc;
+        if (!this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM)) throw new ForbiddenError('Only administrators can set the cooldown.');
+        if (tdoc.type !== 'user_appeal' || !tdoc.user?.targetUid) throw new ValidationError('type');
+        let ms = 0;
+        if (cooldown === '1h') ms = 60 * 60 * 1000;
+        else if (cooldown === '3h') ms = 3 * 60 * 60 * 1000;
+        else if (cooldown === '1d') ms = 24 * 60 * 60 * 1000;
+        else if (cooldown === 'custom') {
+            if (!Number.isInteger(days) || (days as number) < 1 || (days as number) > 365) {
+                throw new ValidationError('days');
+            }
+            ms = (days as number) * 24 * 60 * 60 * 1000;
+        } else if (cooldown !== '0') {
+            throw new ValidationError('cooldown');
+        }
+        const when = new Date(Date.now() + ms);
+        await TicketModel.setNextAppealAt(tdoc.user.targetUid, when);
+        const targetUid = tdoc.user.targetUid;
+        if (targetUid !== this.user._id) {
+            await TicketModel.notifyUser(
+                targetUid,
+                `管理员已将你下次可提交用户申诉工单的时间设置为 ${when.toISOString()}。`,
+            );
         }
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
     }

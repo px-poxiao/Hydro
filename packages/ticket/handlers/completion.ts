@@ -10,5 +10,13 @@ export async function applyTicketCompletion(tdoc: any, status?: string) {
     } else if (tdoc.type === 'article_unrecommend' && tdoc.article?.docId) {
         await TicketModel.unrecommendArticle(tdoc.article.docId);
         await TicketModel.markApplied(tdoc._id);
+    } else if (tdoc.type === 'user_appeal' && tdoc.user?.targetUid) {
+        await TicketModel.applyPermissionChanges(
+            tdoc.user.targetUid,
+            tdoc.user.permissions || [],
+            tdoc._id,
+            !!tdoc.user.closeAllTickets,
+        );
+        await TicketModel.markApplied(tdoc._id);
     }
 }

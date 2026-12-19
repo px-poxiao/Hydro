@@ -19,3 +19,10 @@ export class TicketApiArticleHandler extends Handler {
         };
     }
 }
+
+export class TicketApiUserHandler extends Handler {
+    async get({ name }: { name: string }) {
+        const user = await TicketModel.resolveUserByIdOrName(String(name || ''));
+        this.response.body = user ? { ok: true, user } : { ok: false };
+    }
+}

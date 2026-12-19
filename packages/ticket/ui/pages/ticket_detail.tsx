@@ -3,7 +3,8 @@ import {
 } from '@hydrooj/ui-next';
 import '../styles.css';
 import {
-    CATEGORY_META, CONTEST_KIND_META, CONTEST_STEPS, DIFFICULTY_LABELS, TICKET_TYPE_META, TicketType, statusMeta, statusesFor,
+    CATEGORY_META, CONTEST_KIND_META, CONTEST_STEPS, COOLDOWN_OPTIONS, DIFFICULTY_LABELS, TICKET_TYPE_META,
+    TicketType, USER_PERMISSION_ITEMS, statusMeta, statusesFor,
 } from '../../shared';
 
 interface TicketReply {
@@ -38,6 +39,15 @@ interface TicketDetailArgs {
     isAdmin?: boolean;
     isOwner?: boolean;
     recommend?: { pin?: number } | null;
+    targetState?: {
+        revoked?: { key: string; until?: string | null }[];
+        grants?: string[];
+        nextAppealAt?: string | null;
+    } | null;
+}
+
+function permissionLabel(key: string) {
+    return USER_PERMISSION_ITEMS.find((item) => item.key === key)?.label || key;
 }
 
 function formatTime(value?: string) {
@@ -50,7 +60,7 @@ function formatTime(value?: string) {
 export default function TicketDetail() {
     const { args } = usePageData();
     const {
-        tdoc, udict = {}, isAdmin = false, isOwner = false, recommend,
+        tdoc, udict = {}, isAdmin = false, isOwner = false, recommend, targetState,
     } = args as TicketDetailArgs;
     const buildUrl = useBuildUrl();
     useDocumentTitle(`${tdoc.title} - 工单`);
@@ -230,6 +240,79 @@ export default function TicketDetail() {
                             </div>
                         );
                     })}
+                </section>
+            ) : null}
+
+            {tdoc.user ? (
+                <section className="hx-card hx-ticket-user-info">
+                    <h2 className="hx-ticket-section-title">用户申诉信息</h2>
+                    <dl className="hx-ticket-info-grid">
+                        <dt>关联用户</dt>
+                        <dd>
+                            {udict[String(tdoc.user.targetUid)]?.displayName
+                                || tdoc.user.targetUname
+                                || udict[String(tdoc.user.targetUid)]?.uname
+                                || `#${tdoc.user.targetUid}`}
+                            （ID: {tdoc.user.targetUid}）
+                        </dd>
+                        <dt>申请用户状态</dt>
+                        <dd>
+                            {(tdoc.user.permissions || []).length ? (
+                                <ul className="hx-ticket-user-changes">
+                                    {(tdoc.user.permissions || []).map((change: any) => (
+                                        <li key={change.key}>
+                                            {change.mode === 'add' ? '添加' : '撤销'}：{permissionLabel(change.key)}
+                                            {change.mode === 'revoke' ? `（${change.days ? `${change.days} 天` : '永久'}）` : ''}
+                                        </li>
+                                    ))}
+                                    {tdoc.user.closeAllTickets ? <li>将该用户所有已发布工单设置为已关闭</li> : null}
+                                </ul>
+                            ) : '无权限变更申请'}
+                        </dd>
+                        {targetState ? (
+                            <>
+                                <dt>下次可发申诉</dt>
+                                <dd>{targetState.nextAppealAt ? formatTime(targetState.nextAppealAt) : '未设置'}</dd>
+                                <dt>当前撤销项</dt>
+                                <dd>
+                                    {(targetState.revoked || []).length
+                                        ? targetState.revoked!.map((item) => (
+                                            `${permissionLabel(item.key)}${item.until ? `（至 ${formatTime(item.until)}）` : '（永久）'}`
+                                        )).join('；')
+                                        : '无'}
+                                </dd>
+                                <dt>当前已添加项</dt>
+                                <dd>
+                                    {(targetState.grants || []).length
+                                        ? targetState.grants!.map((key) => permissionLabel(key)).join('；')
+                                        : '无'}
+                                </dd>
+                            </>
+                        ) : null}
+                    </dl>
+                </section>
+            ) : null}
+
+            {isAdmin && tdoc.type === 'user_appeal' ? (
+                <section className="hx-card hx-ticket-cooldown">
+                    <h2 className="hx-ticket-section-title">管理操作：下次可发申诉时间</h2>
+                    <form method="post" action={action} className="hx-ticket-cooldown-form">
+                        <input type="hidden" name="operation" value="set_cooldown" />
+                        <label>
+                            等待时间：
+                            <select name="cooldown" className="hx-select" defaultValue="0">
+                                {COOLDOWN_OPTIONS.map((option) => (
+                                    <option key={option.value} value={option.value}>{option.label}</option>
+                                ))}
+                            </select>
+                        </label>
+                        <label>
+                            自定义天数（1~365）：
+                            <input type="number" name="days" min={1} max={365} className="hx-input" placeholder="仅选择自定义时填写" />
+                        </label>
+                        <button type="submit" className="hx-btn hx-btn--primary hx-btn--sm">保存</button>
+                    </form>
+                    <p className="hx-ticket-hint">选择「0 天」表示允许用户立即再次提交；自定义天数上限 365 天。管理员提交设置后会通过铃铛通知目标用户。</p>
                 </section>
             ) : null}
 

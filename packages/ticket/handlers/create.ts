@@ -1,9 +1,10 @@
 import {
     ForbiddenError, Handler, param, PRIV, Types, ValidationError,
 } from 'hydrooj';
-import { TicketModel } from '../model';
+import { TicketModel, TicketPermissionChange } from '../model';
 import {
-    CONTEST_DIFFICULTY_CHOICES, CONTEST_DIVS, CONTEST_KIND_META, CONTEST_STEPS, TICKET_TYPE_META, TicketType,
+    CONTEST_DIFFICULTY_CHOICES, CONTEST_DIVS, CONTEST_KIND_META, CONTEST_STEPS, TICKET_TYPE_META,
+    TicketType, USER_PERMISSION_ITEMS,
 } from '../shared';
 
 export class TicketCreateHandler extends Handler {
@@ -27,16 +28,20 @@ export class TicketCreateHandler extends Handler {
     @param('contestDate', Types.Date, true)
     @param('articleId', Types.String, true)
     @param('pinAmount', Types.Int, true)
+    @param('targetUser', Types.String, true)
+    @param('permissions', Types.String, true)
+    @param('closeAllTickets', Types.Boolean, true)
     async postCreate(
         domainId: string, type: string, title: string, content: string,
         contestKind?: string, div?: string, difficultyMin?: number, difficultyMax?: number,
         progress?: string, contactWx?: string, contactQq?: string,
         hasDomain?: boolean, domainPosition?: string, contestDate?: string,
         articleId?: string, pinAmount?: number,
+        targetUser?: string, permissions?: string, closeAllTickets?: boolean,
     ) {
         const meta = TICKET_TYPE_META[type as TicketType];
         if (!meta) throw new ValidationError('type');
-        if (!['general', 'contest', 'article'].includes(meta.category)) throw new ValidationError('type');
+        if (!['general', 'contest', 'article', 'user'].includes(meta.category)) throw new ValidationError('type');
         const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
         const permissionKey = TicketModel.permissionKey(type as TicketType);
         if (!isAdmin && await TicketModel.isRevoked(this.user._id, permissionKey)) {
@@ -97,6 +102,48 @@ export class TicketCreateHandler extends Handler {
             };
         }
 
+        let userInfo: any;
+        if (meta.category === 'user') {
+            const target = await TicketModel.resolveUserByIdOrName(String(targetUser || ''));
+            if (!target) throw new ValidationError('targetUser');
+            const changes: TicketPermissionChange[] = [];
+            if (permissions) {
+                let parsed: any;
+                try {
+                    parsed = JSON.parse(permissions);
+                } catch (e) {
+                    throw new ValidationError('permissions');
+                }
+                if (!Array.isArray(parsed)) throw new ValidationError('permissions');
+                const seen = new Set<string>();
+                for (const item of parsed) {
+                    const key = String(item?.key || '');
+                    const mode = item?.mode;
+                    if (!USER_PERMISSION_ITEMS.some((entry) => entry.key === key)) throw new ValidationError('permissions');
+                    if (mode !== 'add' && mode !== 'revoke') throw new ValidationError('permissions');
+                    if (seen.has(key)) continue;
+                    seen.add(key);
+                    if (mode === 'revoke') {
+                        const days = Number(item.days || 0);
+                        if (!Number.isFinite(days) || days < 0 || days > 3650) throw new ValidationError('permissions');
+                        changes.push({ key, mode, days });
+                    } else {
+                        changes.push({ key, mode });
+                    }
+                }
+            }
+            userInfo = {
+                targetUid: target.uid,
+                targetUname: target.uname,
+                permissions: changes,
+                closeAllTickets: !!closeAllTickets,
+            };
+            if (!isAdmin) {
+                const check = await TicketModel.checkUserAppeal(this.user._id);
+                if (check.blocked) throw new ForbiddenError(check.reason);
+            }
+        }
+
         const tid = await TicketModel.add({
             type: type as TicketType,
             title: ticketTitle,
@@ -105,7 +152,9 @@ export class TicketCreateHandler extends Handler {
             status,
             ...(contest ? { contest } : {}),
             ...(article ? { article } : {}),
+            ...(userInfo ? { user: userInfo } : {}),
         });
+        if (userInfo && !isAdmin) await TicketModel.clearNextAppealAt(this.user._id);
         await TicketModel.notifyManagers(
             `新的工单 [${tid}](/ticket/${tid})（${meta.label}）已提交。`,
             this.user._id,

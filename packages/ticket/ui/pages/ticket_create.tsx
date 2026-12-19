@@ -4,10 +4,20 @@ import {
 import '../styles.css';
 import {
     CONTEST_DIFFICULTY_CHOICES, CONTEST_DIVS, CONTEST_KIND_META, ContestKind,
-    DIFFICULTY_LABELS, TICKET_TYPE_META, TICKET_TYPES, TicketType,
+    DIFFICULTY_LABELS, TICKET_TYPE_META, TICKET_TYPES, TicketType, USER_PERMISSION_ITEMS,
 } from '../../shared';
 
-const CREATE_TYPES = TICKET_TYPES.filter((type) => ['general', 'contest', 'article'].includes(TICKET_TYPE_META[type].category));
+const CREATE_TYPES = TICKET_TYPES.filter((type) => ['general', 'contest', 'article', 'user'].includes(TICKET_TYPE_META[type].category));
+
+interface TargetUserInfo {
+    uid: number;
+    uname: string;
+}
+
+interface PermissionDraft {
+    mode: 'none' | 'add' | 'revoke';
+    days: string;
+}
 
 interface ArticleInfo {
     owner: number;
@@ -24,12 +34,53 @@ export default function TicketCreate() {
     const [articleId, setArticleId] = useState('');
     const [articleInfo, setArticleInfo] = useState<ArticleInfo | null>(null);
     const [articleError, setArticleError] = useState('');
+    const [targetUser, setTargetUser] = useState('');
+    const [targetInfo, setTargetInfo] = useState<TargetUserInfo | null>(null);
+    const [targetError, setTargetError] = useState('');
+    const [permissionState, setPermissionState] = useState<Record<string, PermissionDraft>>(() => Object.fromEntries(
+        USER_PERMISSION_ITEMS.map((item) => [item.key, { mode: 'none', days: '0' }]),
+    ));
+    const [closeAllTickets, setCloseAllTickets] = useState(false);
     const buildUrl = useBuildUrl();
     useDocumentTitle('创建工单');
     const action = buildUrl('ticket_create');
     const meta = TICKET_TYPE_META[type];
     const isContest = type === 'contest';
     const isArticle = meta.category === 'article';
+    const isUser = meta.category === 'user';
+    const permissionChanges = USER_PERMISSION_ITEMS
+        .filter((item) => permissionState[item.key]?.mode !== 'none')
+        .map((item) => {
+            const draft = permissionState[item.key];
+            return draft.mode === 'revoke'
+                ? { key: item.key, mode: draft.mode, days: Math.max(0, Number(draft.days) || 0) }
+                : { key: item.key, mode: draft.mode };
+        });
+    const hasRevoke = permissionChanges.some((item) => item.mode === 'revoke');
+
+    const lookupTarget = async () => {
+        const name = targetUser.trim();
+        if (!name) {
+            setTargetInfo(null);
+            setTargetError('');
+            return;
+        }
+        try {
+            const url = buildUrl('ticket_api_user', { name: encodeURIComponent(name) });
+            const res = await fetch(url, { headers: { Accept: 'application/json' } });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data?.ok && data.user) {
+                setTargetInfo(data.user);
+                setTargetError('');
+            } else {
+                setTargetInfo(null);
+                setTargetError('没有找到这个用户。');
+            }
+        } catch (e) {
+            setTargetInfo(null);
+            setTargetError('用户查询失败，请稍后再试。');
+        }
+    };
 
     const lookupArticle = async () => {
         const id = articleId.trim();
@@ -213,6 +264,95 @@ export default function TicketCreate() {
                                     </select>
                                 </div>
                             ) : null}
+                        </>
+                    ) : null}
+
+                    {isUser ? (
+                        <>
+                            <div className="hx-ticket-field">
+                                <label htmlFor="target-user">关联用户</label>
+                                <input
+                                    id="target-user"
+                                    name="targetUser"
+                                    className="hx-input"
+                                    required
+                                    value={targetUser}
+                                    placeholder="输入用户名或用户 ID"
+                                    onChange={(event) => {
+                                        setTargetUser(event.target.value);
+                                        setTargetInfo(null);
+                                        setTargetError('');
+                                    }}
+                                    onBlur={() => { void lookupTarget(); }}
+                                />
+                                {targetInfo ? (
+                                    <p className="hx-ticket-hint">用户：{targetInfo.uname}（ID: {targetInfo.uid}）</p>
+                                ) : null}
+                                {targetError ? <p className="hx-ticket-error">{targetError}</p> : null}
+                            </div>
+                            <div className="hx-ticket-field">
+                                <label>申请用户状态</label>
+                                <p className="hx-ticket-hint">每个权限互相独立，可以分别选择添加或撤销；撤销时填写时长（天，0 为永久）。如需封禁用户，请在工单描述中说明，这里不能直接选择封禁。</p>
+                                <div className="hx-ticket-permission-list">
+                                    {USER_PERMISSION_ITEMS.map((item) => {
+                                        const draft = permissionState[item.key];
+                                        return (
+                                            <div key={item.key} className="hx-ticket-permission-row">
+                                                <span className="hx-ticket-permission-name">{item.label}</span>
+                                                <select
+                                                    className="hx-select hx-select--sm"
+                                                    value={draft.mode}
+                                                    onChange={(event) => setPermissionState({
+                                                        ...permissionState,
+                                                        [item.key]: {
+                                                            ...draft,
+                                                            mode: event.target.value as PermissionDraft['mode'],
+                                                        },
+                                                    })}
+                                                >
+                                                    <option value="none">不申请</option>
+                                                    <option value="add">添加</option>
+                                                    <option value="revoke">撤销</option>
+                                                </select>
+                                                {draft.mode === 'revoke' ? (
+                                                    <input
+                                                        type="number"
+                                                        min={0}
+                                                        max={3650}
+                                                        className="hx-input hx-ticket-days-input"
+                                                        value={draft.days}
+                                                        placeholder="天数（0 为永久）"
+                                                        onChange={(event) => setPermissionState({
+                                                            ...permissionState,
+                                                            [item.key]: { ...draft, days: event.target.value },
+                                                        })}
+                                                    />
+                                                ) : null}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                                {hasRevoke ? (
+                                    <label className="hx-ticket-checkbox">
+                                        <input
+                                            type="checkbox"
+                                            checked={closeAllTickets}
+                                            onChange={(event) => setCloseAllTickets(event.target.checked)}
+                                        />
+                                        撤销时，将此用户所有已发布的工单全部设置成已关闭
+                                    </label>
+                                ) : null}
+                                <input
+                                    type="hidden"
+                                    name="permissions"
+                                    value={JSON.stringify(permissionChanges)}
+                                />
+                                <input
+                                    type="hidden"
+                                    name="closeAllTickets"
+                                    value={closeAllTickets ? '1' : ''}
+                                />
+                            </div>
                         </>
                     ) : null}
 

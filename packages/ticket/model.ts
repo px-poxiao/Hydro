@@ -2,7 +2,8 @@ import {
     db, DocumentModel, MessageModel, ObjectId, PRIV, UserModel,
 } from 'hydrooj';
 import {
-    CONTEST_STATUSES, GENERAL_STATUSES, TicketCategory, TicketType, TICKET_PERMISSION_KEY, TICKET_TYPE_META, categoryOf,
+    CONTEST_STATUSES, GENERAL_STATUSES, TicketCategory, TicketType, TICKET_PERMISSION_KEY, TICKET_TYPE_META,
+    USER_PERMISSION_ITEMS, categoryOf,
 } from './shared';
 
 export interface TicketReply {
@@ -235,6 +236,52 @@ export class TicketModel {
 
     static async setNextAppealAt(uid: number, when: Date) {
         await userColl.updateOne({ _id: uid }, { $set: { nextAppealAt: when, updatedAt: new Date() } }, { upsert: true });
+    }
+
+    static async clearNextAppealAt(uid: number) {
+        await userColl.updateOne({ _id: uid }, { $set: { nextAppealAt: null, updatedAt: new Date() } }, { upsert: true });
+    }
+
+    static async resolveUserByIdOrName(input: string) {
+        const text = String(input || '').trim();
+        if (!text) return null;
+        let udoc = null;
+        if (/^\d+$/.test(text)) udoc = await UserModel.getById('system', Number(text));
+        else udoc = await UserModel.getByUname('system', text);
+        return udoc ? { uid: udoc._id, uname: udoc.uname } : null;
+    }
+
+    /** Return whether this user may submit another user-appeal ticket. */
+    static async checkUserAppeal(uid: number) {
+        const state = await TicketModel.getUserState(uid);
+        const now = Date.now();
+        if (state.nextAppealAt && new Date(state.nextAppealAt).getTime() > now) {
+            return { blocked: true, reason: '管理员设置了下次可提交时间，请等待后再提交。' };
+        }
+        const granted = (state.grants || []).includes('ticket_user_report');
+        if (!granted) {
+            if (!state.nextAppealAt) {
+                const last = await coll.find({ owner: uid, type: 'user_appeal' }).sort({ _id: -1 }).limit(1).toArray();
+                if (last[0] && now - new Date(last[0].createdAt).getTime() < 2 * 24 * 60 * 60 * 1000) {
+                    return { blocked: true, reason: '没有用户申诉权限时，每两天只能提交一次该工单。' };
+                }
+            }
+            const weekAgo = new Date(now - 7 * 24 * 60 * 60 * 1000);
+            const pending = await coll.countDocuments({
+                owner: uid,
+                type: 'user_appeal',
+                createdAt: { $gte: weekAgo },
+                status: { $nin: ['closed', 'completed', 'resolved'] },
+            });
+            if (pending >= 5) {
+                return { blocked: true, reason: '一周内待审核的用户申诉工单已达到 5 篇，暂时不能继续提交。' };
+            }
+        }
+        return { blocked: false };
+    }
+
+    static permissionLabel(key: string) {
+        return USER_PERMISSION_ITEMS.find((item) => item.key === key)?.label || key;
     }
 
     static async getActiveRevokes(uid: number) {

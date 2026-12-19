@@ -68,4 +68,10 @@ export class TicketDetailHandler extends Handler {
         }
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
     }
+
+    async postPin() {
+        if (!this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM)) throw new ForbiddenError('Only administrators can pin tickets.');
+        await TicketModel.update(this.tdoc._id, { pinned: !this.tdoc.pinned });
+        this.response.redirect = this.url('ticket_detail', { tid: this.tdoc._id });
+    }
 }

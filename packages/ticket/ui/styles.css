@@ -134,6 +134,13 @@
     font-weight: 600;
 }
 
+.hx-ticket-admin-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
 .hx-ticket-content,
 .hx-ticket-replies,
 .hx-ticket-reply-form {

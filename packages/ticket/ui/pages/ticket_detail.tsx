@@ -89,6 +89,16 @@ export default function TicketDetail() {
                     {tdoc.assignee ? <span>责任人：{udict[String(tdoc.assignee)]?.uname || `#${tdoc.assignee}`}</span> : null}
                     {tdoc.reminded ? <span className="hx-ticket-remind-dot">● 已提醒管理</span> : null}
                 </div>
+                {isAdmin ? (
+                    <div className="hx-ticket-admin-actions">
+                        <form method="post" action={action}>
+                            <input type="hidden" name="operation" value="pin" />
+                            <button type="submit" className="hx-btn hx-btn--ghost hx-btn--sm">
+                                {tdoc.pinned ? '取消挂起置顶' : '挂起置顶'}
+                            </button>
+                        </form>
+                    </div>
+                ) : null}
             </section>
 
             <section className="hx-card hx-ticket-content">

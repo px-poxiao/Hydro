@@ -278,6 +278,12 @@
     font-size: 12px;
 }
 
+.hx-ticket-error {
+    margin: 0;
+    color: var(--hx-danger);
+    font-size: 12px;
+}
+
 .hx-ticket-step {
     display: flex;
     align-items: center;

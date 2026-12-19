@@ -37,6 +37,7 @@ interface TicketDetailArgs {
     udict?: Record<string, { uname?: string, displayName?: string }>;
     isAdmin?: boolean;
     isOwner?: boolean;
+    recommend?: { pin?: number } | null;
 }
 
 function formatTime(value?: string) {
@@ -49,7 +50,7 @@ function formatTime(value?: string) {
 export default function TicketDetail() {
     const { args } = usePageData();
     const {
-        tdoc, udict = {}, isAdmin = false, isOwner = false,
+        tdoc, udict = {}, isAdmin = false, isOwner = false, recommend,
     } = args as TicketDetailArgs;
     const buildUrl = useBuildUrl();
     useDocumentTitle(`${tdoc.title} - 工单`);
@@ -164,6 +165,38 @@ export default function TicketDetail() {
                                 <dd>{tdoc.contest.contestDate}</dd>
                             </>
                         ) : null}
+                    </dl>
+                </section>
+            ) : null}
+
+            {tdoc.article ? (
+                <section className="hx-card hx-ticket-article-info">
+                    <h2 className="hx-ticket-section-title">文章信息</h2>
+                    <dl className="hx-ticket-info-grid">
+                        <dt>文章编号</dt>
+                        <dd>{tdoc.article.docId}</dd>
+                        <dt>作者</dt>
+                        <dd>
+                            {udict[String(tdoc.article.owner)]?.displayName
+                                || tdoc.article.ownerUname
+                                || udict[String(tdoc.article.owner)]?.uname
+                                || `#${tdoc.article.owner}`}
+                            （ID: {tdoc.article.owner}）
+                        </dd>
+                        {tdoc.article.title ? (
+                            <>
+                                <dt>文章标题</dt>
+                                <dd>{tdoc.article.title}</dd>
+                            </>
+                        ) : null}
+                        {tdoc.article.pinAmount ? (
+                            <>
+                                <dt>申请置顶状态</dt>
+                                <dd>{tdoc.article.pinAmount}（通过后置顶量 {tdoc.article.pinAmount * 10}）</dd>
+                            </>
+                        ) : null}
+                        <dt>当前全站推荐</dt>
+                        <dd>{recommend ? `已推荐（置顶量 ${recommend.pin}）` : '未推荐'}</dd>
                     </dl>
                 </section>
             ) : null}

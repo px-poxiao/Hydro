@@ -1,4 +1,5 @@
 import { Context, PRIV } from 'hydrooj';
+import { TicketApiArticleHandler } from './handlers/api';
 import { TicketCreateHandler } from './handlers/create';
 import { TicketDetailHandler } from './handlers/detail';
 import { TicketMainHandler } from './handlers/list';
@@ -6,5 +7,6 @@ import { TicketMainHandler } from './handlers/list';
 export async function apply(ctx: Context) {
     ctx.Route('ticket_main', '/ticket', TicketMainHandler, PRIV.PRIV_USER_PROFILE);
     ctx.Route('ticket_create', '/ticket/create', TicketCreateHandler, PRIV.PRIV_USER_PROFILE);
+    ctx.Route('ticket_api_article', '/ticket/api/article/:id', TicketApiArticleHandler, PRIV.PRIV_USER_PROFILE);
     ctx.Route('ticket_detail', '/ticket/:tid', TicketDetailHandler, PRIV.PRIV_USER_PROFILE);
 }

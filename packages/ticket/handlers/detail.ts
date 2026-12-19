@@ -3,6 +3,7 @@ import {
 } from 'hydrooj';
 import { TicketModel } from '../model';
 import { CONTEST_STEPS, statusMeta } from '../shared';
+import { applyTicketCompletion } from './completion';
 
 export class TicketDetailHandler extends Handler {
     tdoc: any;
@@ -22,15 +23,21 @@ export class TicketDetailHandler extends Handler {
         const tdoc = this.tdoc;
         const uids = [tdoc.owner, ...(tdoc.replies || []).map((item: any) => item.uid)];
         if (tdoc.assignee) uids.push(tdoc.assignee);
+        if (tdoc.article?.owner) uids.push(tdoc.article.owner);
+        if (tdoc.user?.targetUid) uids.push(tdoc.user.targetUid);
         const udict = await UserModel.getList(domainId, uids);
         const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
         const isOwner = tdoc.owner === this.user._id;
+        const recommend = tdoc.article?.docId
+            ? await TicketModel.recommendColl.findOne({ _id: tdoc.article.docId })
+            : null;
         this.response.template = 'ticket_detail.html';
         this.response.body = {
             tdoc,
             udict,
             isAdmin,
             isOwner,
+            recommend,
         };
     }
 
@@ -50,6 +57,9 @@ export class TicketDetailHandler extends Handler {
         if (!isAdmin && isOwner && tdoc.status === 'replied') nextStatus = 'pending';
         const silentValue = silent === undefined ? (isAdmin && isOwner) : !!silent;
         await TicketModel.addReply(tdoc._id, this.user._id, content, nextStatus, silentValue);
+        if (isAdmin && nextStatus) {
+            await applyTicketCompletion(tdoc, nextStatus);
+        }
 
         const link = `/ticket/${tdoc._id}`;
         const statusPart = nextStatus ? `，状态：${statusMeta(tdoc.type, nextStatus).label}` : '';

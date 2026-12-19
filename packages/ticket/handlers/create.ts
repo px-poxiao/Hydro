@@ -25,15 +25,18 @@ export class TicketCreateHandler extends Handler {
     @param('hasDomain', Types.Boolean, true)
     @param('domainPosition', Types.String, true)
     @param('contestDate', Types.Date, true)
+    @param('articleId', Types.String, true)
+    @param('pinAmount', Types.Int, true)
     async postCreate(
         domainId: string, type: string, title: string, content: string,
         contestKind?: string, div?: string, difficultyMin?: number, difficultyMax?: number,
         progress?: string, contactWx?: string, contactQq?: string,
         hasDomain?: boolean, domainPosition?: string, contestDate?: string,
+        articleId?: string, pinAmount?: number,
     ) {
         const meta = TICKET_TYPE_META[type as TicketType];
         if (!meta) throw new ValidationError('type');
-        if (!['general', 'contest'].includes(meta.category)) throw new ValidationError('type');
+        if (!['general', 'contest', 'article'].includes(meta.category)) throw new ValidationError('type');
         const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
         const permissionKey = TicketModel.permissionKey(type as TicketType);
         if (!isAdmin && await TicketModel.isRevoked(this.user._id, permissionKey)) {
@@ -76,6 +79,24 @@ export class TicketCreateHandler extends Handler {
             status = 'applying';
         }
 
+        let article: any;
+        if (meta.category === 'article') {
+            const id = String(articleId || '').trim();
+            if (!id) throw new ValidationError('articleId');
+            const resolved = await TicketModel.resolveArticle(id);
+            if (!resolved || !resolved.owner) throw new ValidationError('articleId');
+            if (type === 'article_recommend' && ![1, 2, 3].includes(pinAmount as number)) {
+                throw new ValidationError('pinAmount');
+            }
+            article = {
+                docId: resolved.docId,
+                owner: resolved.owner,
+                ownerUname: resolved.ownerUname,
+                title: resolved.title,
+                ...(type === 'article_recommend' ? { pinAmount } : {}),
+            };
+        }
+
         const tid = await TicketModel.add({
             type: type as TicketType,
             title: ticketTitle,
@@ -83,6 +104,7 @@ export class TicketCreateHandler extends Handler {
             owner: this.user._id,
             status,
             ...(contest ? { contest } : {}),
+            ...(article ? { article } : {}),
         });
         await TicketModel.notifyManagers(
             `新的工单 [${tid}](/ticket/${tid})（${meta.label}）已提交。`,

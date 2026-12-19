@@ -7,18 +7,53 @@ import {
     DIFFICULTY_LABELS, TICKET_TYPE_META, TICKET_TYPES, TicketType,
 } from '../../shared';
 
-const CREATE_TYPES = TICKET_TYPES.filter((type) => ['general', 'contest'].includes(TICKET_TYPE_META[type].category));
+const CREATE_TYPES = TICKET_TYPES.filter((type) => ['general', 'contest', 'article'].includes(TICKET_TYPE_META[type].category));
+
+interface ArticleInfo {
+    owner: number;
+    uname: string;
+    docId: string;
+    title?: string;
+}
 
 export default function TicketCreate() {
     const { useState } = React;
     const [type, setType] = useState<TicketType>('general');
     const [contestKind, setContestKind] = useState<ContestKind>('official');
     const [hasDomain, setHasDomain] = useState(false);
+    const [articleId, setArticleId] = useState('');
+    const [articleInfo, setArticleInfo] = useState<ArticleInfo | null>(null);
+    const [articleError, setArticleError] = useState('');
     const buildUrl = useBuildUrl();
     useDocumentTitle('创建工单');
     const action = buildUrl('ticket_create');
     const meta = TICKET_TYPE_META[type];
     const isContest = type === 'contest';
+    const isArticle = meta.category === 'article';
+
+    const lookupArticle = async () => {
+        const id = articleId.trim();
+        if (!id) {
+            setArticleInfo(null);
+            setArticleError('');
+            return;
+        }
+        try {
+            const url = buildUrl('ticket_api_article', { id: encodeURIComponent(id) });
+            const res = await fetch(url, { headers: { Accept: 'application/json' } });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data?.ok && data.article) {
+                setArticleInfo(data.article);
+                setArticleError('');
+            } else {
+                setArticleInfo(null);
+                setArticleError('没有找到这篇文章，或文章没有作者。');
+            }
+        } catch (e) {
+            setArticleInfo(null);
+            setArticleError('文章查询失败，请稍后再试。');
+        }
+    };
 
     return (
         <div className="hx-page">
@@ -142,6 +177,45 @@ export default function TicketCreate() {
                         </>
                     ) : null}
 
+                    {isArticle ? (
+                        <>
+                            <div className="hx-ticket-field">
+                                <label htmlFor="article-id">关联文章编号</label>
+                                <input
+                                    id="article-id"
+                                    name="articleId"
+                                    className="hx-input"
+                                    required
+                                    value={articleId}
+                                    placeholder="输入文章编号后自动显示作者"
+                                    onChange={(event) => {
+                                        setArticleId(event.target.value);
+                                        setArticleInfo(null);
+                                        setArticleError('');
+                                    }}
+                                    onBlur={() => { void lookupArticle(); }}
+                                />
+                                {articleInfo ? (
+                                    <p className="hx-ticket-hint">
+                                        作者：{articleInfo.uname}（ID: {articleInfo.owner}）
+                                        {articleInfo.title ? ` · ${articleInfo.title}` : ''}
+                                    </p>
+                                ) : null}
+                                {articleError ? <p className="hx-ticket-error">{articleError}</p> : null}
+                            </div>
+                            {type === 'article_recommend' ? (
+                                <div className="hx-ticket-field">
+                                    <label htmlFor="pin-amount">置顶状态</label>
+                                    <select id="pin-amount" name="pinAmount" className="hx-select" defaultValue="1">
+                                        <option value="1">1（通过后自动置顶量 10）</option>
+                                        <option value="2">2（通过后自动置顶量 20）</option>
+                                        <option value="3">3（通过后自动置顶量 30）</option>
+                                    </select>
+                                </div>
+                            ) : null}
+                        </>
+                    ) : null}
+
                     <div className="hx-ticket-field">
                         <label htmlFor="ticket-title">{isContest ? '比赛名称' : '工单标题'}</label>
                         <input
@@ -154,14 +228,14 @@ export default function TicketCreate() {
                         />
                     </div>
                     <div className="hx-ticket-field">
-                        <label htmlFor="ticket-content">{isContest ? '申请比赛的想法' : '工单描述'}</label>
+                        <label htmlFor="ticket-content">{isContest ? '申请比赛的想法' : isArticle ? '工单描述（理由）' : '工单描述'}</label>
                         <textarea
                             id="ticket-content"
                             name="content"
                             className="hx-textarea"
                             rows={8}
                             required
-                            placeholder={isContest ? '说明比赛的主题、题量、面向人群等' : '详细描述你的问题或建议（支持 Markdown）'}
+                            placeholder={isContest ? '说明比赛的主题、题量、面向人群等' : isArticle ? '说明申请或撤销推荐的理由（支持 Markdown）' : '详细描述你的问题或建议（支持 Markdown）'}
                         />
                     </div>
                     <div className="hx-ticket-form-actions">

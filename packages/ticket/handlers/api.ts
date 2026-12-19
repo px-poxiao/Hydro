@@ -1,0 +1,21 @@
+import { Handler } from 'hydrooj';
+import { TicketModel } from '../model';
+
+export class TicketApiArticleHandler extends Handler {
+    async get({ id }: { id: string }) {
+        const article = await TicketModel.resolveArticle(String(id || ''));
+        if (!article || !article.owner) {
+            this.response.body = { ok: false };
+            return;
+        }
+        this.response.body = {
+            ok: true,
+            article: {
+                docId: article.docId,
+                owner: article.owner,
+                uname: article.ownerUname,
+                title: article.title,
+            },
+        };
+    }
+}

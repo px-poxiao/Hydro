@@ -1,0 +1,165 @@
+import {
+    Empty, Link, Markdown, useBuildUrl, useDocumentTitle, usePageData,
+} from '@hydrooj/ui-next';
+import '../styles.css';
+import {
+    CATEGORY_META, TICKET_TYPE_META, TicketType, statusMeta, statusesFor,
+} from '../../shared';
+
+interface TicketReply {
+    _id: string;
+    uid: number;
+    content: string;
+    status?: string;
+    createdAt?: string;
+}
+
+interface TicketDetailData {
+    _id: string;
+    type: TicketType;
+    title: string;
+    content: string;
+    owner: number;
+    status: string;
+    pinned: boolean;
+    reminded?: boolean;
+    assignee?: number | null;
+    replies?: TicketReply[];
+    createdAt?: string;
+    updatedAt?: string;
+    contest?: any;
+    article?: any;
+    user?: any;
+}
+
+interface TicketDetailArgs {
+    tdoc: TicketDetailData;
+    udict?: Record<string, { uname?: string, displayName?: string }>;
+    isAdmin?: boolean;
+    isOwner?: boolean;
+}
+
+function formatTime(value?: string) {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleString('zh-CN', { hour12: false });
+}
+
+export default function TicketDetail() {
+    const { args } = usePageData();
+    const {
+        tdoc, udict = {}, isAdmin = false, isOwner = false,
+    } = args as TicketDetailArgs;
+    const buildUrl = useBuildUrl();
+    useDocumentTitle(`${tdoc.title} - 工单`);
+    if (!tdoc) return <Empty>工单不存在。</Empty>;
+
+    const typeMeta = TICKET_TYPE_META[tdoc.type];
+    const categoryMeta = CATEGORY_META[typeMeta.category];
+    const stMeta = statusMeta(tdoc.type, tdoc.status);
+    const owner = udict[String(tdoc.owner)];
+    const action = buildUrl('ticket_detail', { tid: String(tdoc._id) });
+    const allowedStatuses = statusesFor(tdoc.type);
+
+    return (
+        <div className="hx-page hx-ticket-detail-page">
+            <div className="hx-ticket-back">
+                <Link to="ticket_main">← 返回工单列表</Link>
+            </div>
+
+            <section className="hx-card hx-ticket-detail-head">
+                <div className="hx-ticket-detail-title-row">
+                    <h1 className="hx-page-title">{tdoc.title}</h1>
+                    <div className="hx-ticket-badges">
+                        <span className="hx-tag" style={{ color: categoryMeta.color, background: categoryMeta.bg }}>
+                            {categoryMeta.label}
+                        </span>
+                        <span className="hx-tag" style={{ color: stMeta.color, background: stMeta.bg }}>
+                            {stMeta.label}
+                        </span>
+                        {tdoc.pinned ? <span className="hx-ticket-pin">挂起置顶</span> : null}
+                    </div>
+                </div>
+                <div className="hx-ticket-meta">
+                    <span>类型：{typeMeta.label}</span>
+                    <span>发起人：{owner?.displayName || owner?.uname || `#${tdoc.owner}`}</span>
+                    <span>提交时间：{formatTime(tdoc.createdAt)}</span>
+                    <span>更新时间：{formatTime(tdoc.updatedAt)}</span>
+                    {tdoc.assignee ? <span>责任人：{udict[String(tdoc.assignee)]?.uname || `#${tdoc.assignee}`}</span> : null}
+                    {tdoc.reminded ? <span className="hx-ticket-remind-dot">● 已提醒管理</span> : null}
+                </div>
+            </section>
+
+            <section className="hx-card hx-ticket-content">
+                <Markdown>{tdoc.content}</Markdown>
+            </section>
+
+            {(tdoc.replies || []).length > 0 ? (
+                <section className="hx-card hx-ticket-replies">
+                    <h2 className="hx-ticket-section-title">回复（{tdoc.replies!.length}）</h2>
+                    {tdoc.replies!.map((reply) => {
+                        const author = udict[String(reply.uid)];
+                        return (
+                            <div key={String(reply._id)} className="hx-ticket-reply">
+                                <div className="hx-ticket-reply-head">
+                                    <b>{author?.displayName || author?.uname || `#${reply.uid}`}</b>
+                                    <span>{formatTime(reply.createdAt)}</span>
+                                    {reply.status ? (() => {
+                                        const rsm = statusMeta(tdoc.type, reply.status);
+                                        return (
+                                            <span className="hx-tag" style={{ color: rsm.color, background: rsm.bg }}>
+                                                状态：{rsm.label}
+                                            </span>
+                                        );
+                                    })() : null}
+                                </div>
+                                <div className="hx-ticket-reply-body">
+                                    <Markdown>{reply.content}</Markdown>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </section>
+            ) : null}
+
+            {isAdmin || isOwner ? (
+                <section className="hx-card hx-ticket-reply-form">
+                    <h2 className="hx-ticket-section-title">回复</h2>
+                    <form method="post" action={action}>
+                        <input type="hidden" name="operation" value="reply" />
+                        <textarea
+                            name="content"
+                            className="hx-textarea"
+                            rows={5}
+                            required
+                            placeholder="写下回复内容（支持 Markdown）"
+                        />
+                        {isAdmin ? (
+                            <div className="hx-ticket-reply-options">
+                                <label>
+                                    状态：
+                                    <select name="status" className="hx-select" defaultValue="">
+                                        <option value="">不改变状态</option>
+                                        {allowedStatuses.map((status) => (
+                                            <option key={status} value={status}>
+                                                {statusMeta(tdoc.type, status).label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <label className="hx-ticket-checkbox">
+                                    <input type="checkbox" name="silent" value="1" defaultChecked={isOwner} />
+                                    不提醒用户
+                                </label>
+                            </div>
+                        ) : null}
+                        <div className="hx-ticket-reply-submit">
+                            <button type="submit" className="hx-btn hx-btn--primary">提交回复</button>
+                        </div>
+                    </form>
+                </section>
+            ) : null}
+        </div>
+    );
+}

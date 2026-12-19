@@ -115,9 +115,13 @@ export default function TicketMain() {
                                     return (
                                         <tr key={String(ticket._id)}>
                                             <td>
-                                                <a href={`/ticket/${ticket._id}`} className="hx-ticket-title-link">
+                                                <Link
+                                                    to="ticket_detail"
+                                                    params={{ tid: String(ticket._id) }}
+                                                    className="hx-ticket-title-link"
+                                                >
                                                     {ticket.title}
-                                                </a>
+                                                </Link>
                                                 {ticket.pinned ? <span className="hx-ticket-pin">置顶</span> : null}
                                             </td>
                                             <td>{typeMeta.label}</td>

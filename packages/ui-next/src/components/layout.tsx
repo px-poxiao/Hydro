@@ -5,7 +5,7 @@ import { useBuildUrl } from '../hooks/use-build-url';
 import { t } from '../i18n';
 import { rootUserClass } from '../utils/user';
 import {
-  BellIcon, BookIcon, ChevronLeftIcon, FileIcon, FlagIcon, HomeIcon,
+  BellIcon, BookIcon, ChevronLeftIcon, DiscussionIcon, FileIcon, FlagIcon, HomeIcon,
   LoginIcon, MenuIcon, MessageIcon, SettingsIcon, TrophyIcon, UserIcon,
 } from './icons';
 import { Link } from './link';
@@ -54,6 +54,13 @@ const NAV: NavItem[] = [
     label: '工单列表',
     icon: FileIcon,
     match: (name, template) => name.startsWith('ticket_') || template.startsWith('ticket_'),
+  },
+  {
+    key: 'discussions',
+    route: 'discussion_main',
+    label: '讨论区',
+    icon: DiscussionIcon,
+    match: (name, template) => name.startsWith('discussion_') || template.startsWith('discussion_'),
   },
   {
     key: 'articles',

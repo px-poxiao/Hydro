@@ -330,6 +330,16 @@ function buildUiHints(handler: any, template: string, body: Record<string, any>)
     const isLoggedIn = handler.user?.hasPriv(PRIV.PRIV_USER_PROFILE) ?? false;
     hints.isLoggedIn = isLoggedIn;
     hints.canManageUsers = handler.user?.hasPriv(PRIV.PRIV_EDIT_SYSTEM) ?? false;
+    if (template.startsWith('discussion_') || template === 'article_detail.html') {
+        hints.canDiscuss = isLoggedIn && handler.user.hasPerm(PERM.PERM_CREATE_DISCUSSION)
+            && handler.user.hasPerm(PERM.PERM_VIEW_DISCUSSION);
+        hints.canReply = isLoggedIn && handler.user.hasPerm(PERM.PERM_REPLY_DISCUSSION);
+        if (body.ddoc) {
+            const own = handler.user.own(body.ddoc);
+            hints.canEditDiscussion = handler.user.hasPerm(own ? PERM.PERM_EDIT_DISCUSSION_SELF : PERM.PERM_EDIT_DISCUSSION);
+            hints.canLockDiscussion = own || handler.user.hasPerm(PERM.PERM_LOCK_DISCUSSION);
+        }
+    }
     const isContest = template.startsWith('contest_');
     if (template === 'contest_main.html') {
         hints.canCreateContest = handler.user?.hasPerm(PERM.PERM_CREATE_CONTEST) ?? false;

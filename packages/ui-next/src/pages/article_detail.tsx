@@ -3,7 +3,7 @@ import { EditIcon, StarIcon, ThumbUpIcon } from '../components/icons';
 import { Link } from '../components/link';
 import { Markdown } from '../components/markdown';
 import { Pagination } from '../components/ui';
-import { usePageData } from '../context/page-data';
+import { usePageData, useUiHints } from '../context/page-data';
 import { useDocumentTitle } from '../hooks/use-document-title';
 import type { UserDoc } from '../types/hydro';
 import { formatDateTime } from '../utils/contest';
@@ -81,6 +81,7 @@ function Management({ article }: { article: ArticleContent }) {
 export default function ArticleDetail() {
   const { article, authors, editable, loggedIn, admin, replies, page, pages } = usePageData().args as unknown as DetailArgs;
   useDocumentTitle(article.title);
+  const hints = useUiHints();
   const published = article.state === 'published';
   const editActions = (
     <ArticleForm article={article} className="hx-article-actions">
@@ -113,6 +114,15 @@ export default function ArticleDetail() {
               <button className="hx-btn hx-btn--sm hx-btn--ghost" name="action" value={article.starred ? 'unstar' : 'star'}>
                 <StarIcon className="hx-icon-sm" filled={article.starred} />{article.starred ? '已收藏' : '收藏'}
               </button>
+              {hints?.canDiscuss && (
+                <Link
+                  className="hx-btn hx-btn--sm hx-btn--ghost"
+                  to="discussion_create"
+                  params={{ type: 'node', name: '文章讨论' }}
+                  query={{ articleId: article.id }}>
+                  发起讨论
+                </Link>
+              )}
             </ArticleForm>
           )}
         </article>

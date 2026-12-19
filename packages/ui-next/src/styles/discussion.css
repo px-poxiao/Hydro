@@ -1,0 +1,24 @@
+.hx-discussion-grid { display: grid; grid-template-columns: 196px minmax(0, 1fr); align-items: start; gap: 20px; }
+.hx-discussion-grid header { border-bottom: 1px solid var(--hx-line); }
+.hx-discussion-grid section { min-width: 0; }
+.hx-boards { display: flex; flex-direction: column; gap: 4px; padding: 10px; }
+.hx-boards a { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 8px; white-space: nowrap; }
+.hx-boards a:hover, .hx-boards a.active, .hx-article-categories button:hover { background: var(--hx-brand-soft); color: var(--hx-brand-dark); }
+.hx-boards a.active { font-weight: 600; }
+.hx-board { display: inline-flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.hx-board::before { content: ""; flex: 0 0 9px; height: 9px; border-radius: 50%; background: #8190a4; }
+.hx-board[data-board="讨论版"]::before { background: #27b680; }
+.hx-board[data-board="主题讨论"]::before { background: #f2bb2b; }
+.hx-board[data-board="文章讨论"]::before { background: #7983ef; }
+.hx-boards .hx-board { gap: 14px; padding-left: 3px; }
+.hx-discussion-ref { margin-top: 14px; padding: 12px 16px; background: var(--hx-line-soft); border-radius: 8px; overflow-wrap: anywhere; }
+.hx-discussion-ref > a:first-child, .hx-discussion-answer summary { color: var(--hx-brand-dark); }
+.hx-discussion-answer summary { cursor: pointer; margin: 12px 0; }
+@media (max-width: 850px) {
+  .hx-discussion-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .hx-boards { flex-direction: row; flex-wrap: wrap; padding: 7px; }
+  .hx-boards a { flex: 1; justify-content: center; gap: 4px; padding: 9px 5px; font-size: 13px; }
+  .hx-boards .hx-board { gap: 5px; padding-left: 0; }
+}
+.hx-article-categories button { border: 0; cursor: pointer; }
+.hx-article-categories button:not(.active):not(:hover) { background: transparent; color: inherit; }

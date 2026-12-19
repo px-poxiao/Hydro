@@ -37,6 +37,8 @@ export class TicketDetailHandler extends Handler {
         const udict = await UserModel.getList(domainId, uids);
         const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
         const isOwner = tdoc.owner === this.user._id;
+        await TicketModel.markTicketNotificationsRead(this.user._id, tdoc._id);
+        this.UiContext.ticketUnread = await TicketModel.unreadNotificationCount(this.user._id);
         const recommend = tdoc.article?.docId
             ? await TicketModel.recommendColl.findOne({ _id: tdoc.article.docId })
             : null;
@@ -101,17 +103,20 @@ export class TicketDetailHandler extends Handler {
                 await TicketModel.notifyUser(
                     tdoc.owner,
                     `你的工单 [${tdoc._id}](${link}) 有新的管理员回复${statusPart}。`,
+                    tdoc._id,
                 );
             }
         } else if (isAdmin && isOwner && !silentValue) {
             await TicketModel.notifyUser(
                 tdoc.owner,
                 `你的工单 [${tdoc._id}](${link}) 有新的管理员回复${statusPart}。`,
+                tdoc._id,
             );
         } else if (isOwner && !isAdmin) {
             await TicketModel.notifyManagers(
                 `工单 [${tdoc._id}](${link})（${TicketModel.typeLabel(tdoc.type)}）有新的用户回复${statusPart}。`,
                 tdoc.owner,
+                tdoc._id,
             );
         }
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
@@ -136,8 +141,8 @@ export class TicketDetailHandler extends Handler {
         await TicketModel.update(tdoc._id, { contest: { ...tdoc.contest, steps } });
         const link = `/ticket/${tdoc._id}`;
         const message = `比赛工单 [${tdoc._id}](${link}) 的步骤「${stepMeta.label}」已${current ? '取消完成' : '完成'}。`;
-        if (isAdmin && !isOwner) await TicketModel.notifyUser(tdoc.owner, message);
-        else if (!isAdmin) await TicketModel.notifyManagers(message, tdoc.owner);
+        if (isAdmin && !isOwner) await TicketModel.notifyUser(tdoc.owner, message, tdoc._id);
+        else if (!isAdmin) await TicketModel.notifyManagers(message, tdoc.owner, tdoc._id);
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
     }
 
@@ -151,6 +156,7 @@ export class TicketDetailHandler extends Handler {
         await TicketModel.notifyManagers(
             `比赛工单 [${tdoc._id}](/ticket/${tdoc._id}) 已提醒管理，请尽快查看。`,
             this.user._id,
+            tdoc._id,
         );
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
     }
@@ -164,7 +170,7 @@ export class TicketDetailHandler extends Handler {
         }
         await TicketModel.update(tdoc._id, { reminded: false });
         if (tdoc.owner !== this.user._id) {
-            await TicketModel.notifyUser(tdoc.owner, `管理员已取消比赛工单 [${tdoc._id}](/ticket/${tdoc._id}) 的提醒。`);
+            await TicketModel.notifyUser(tdoc.owner, `管理员已取消比赛工单 [${tdoc._id}](/ticket/${tdoc._id}) 的提醒。`, tdoc._id);
         }
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
     }
@@ -193,6 +199,7 @@ export class TicketDetailHandler extends Handler {
             await TicketModel.notifyUser(
                 tdoc.owner,
                 `管理员已将你下次可提交用户申诉工单的时间设置为 ${when.toISOString()}。`,
+                tdoc._id,
             );
         }
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
@@ -213,6 +220,7 @@ export class TicketDetailHandler extends Handler {
             await TicketModel.notifyUser(
                 target._id,
                 `你被分配为比赛工单 [${tdoc._id}](/ticket/${tdoc._id}) 的责任人。`,
+                tdoc._id,
             );
         }
         if (tdoc.owner !== this.user._id) {
@@ -221,6 +229,7 @@ export class TicketDetailHandler extends Handler {
                 target
                     ? `你的工单 [${tdoc._id}](/ticket/${tdoc._id}) 已分配责任人：${target.uname}。`
                     : `你的工单 [${tdoc._id}](/ticket/${tdoc._id}) 已取消责任人。`,
+                tdoc._id,
             );
         }
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
@@ -242,8 +251,8 @@ export class TicketDetailHandler extends Handler {
         }
         await TicketModel.update(tdoc._id, { status: 'upcoming' });
         const message = `比赛工单 [${tdoc._id}](/ticket/${tdoc._id}) 已标记为即将举办。`;
-        if (isAdmin && !isOwner) await TicketModel.notifyUser(tdoc.owner, message);
-        else if (!isAdmin) await TicketModel.notifyManagers(message, tdoc.owner);
+        if (isAdmin && !isOwner) await TicketModel.notifyUser(tdoc.owner, message, tdoc._id);
+        else if (!isAdmin) await TicketModel.notifyManagers(message, tdoc.owner, tdoc._id);
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
     }
 }

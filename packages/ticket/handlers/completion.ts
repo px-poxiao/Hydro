@@ -5,7 +5,7 @@ export async function applyTicketCompletion(tdoc: any, status?: string, actorUid
     if (status !== 'completed' || tdoc.applied) return;
     const notifyRelated = async (uid: number | undefined, message: string) => {
         if (!uid || uid === tdoc.owner || uid === actorUid) return;
-        await TicketModel.notifyUser(uid, message);
+        await TicketModel.notifyUser(uid, message, tdoc._id);
     };
     if (tdoc.type === 'article_recommend' && tdoc.article?.docId) {
         const pin = Math.max(1, Number(tdoc.article.pinAmount) || 1) * 10;

@@ -154,6 +154,20 @@
     margin-bottom: 14px;
 }
 
+.hx-ticket-content-body > :first-child {
+    margin-top: 0;
+}
+
+.hx-ticket-content-body > :last-child {
+    margin-bottom: 0;
+}
+
+.hx-ticket-content-subsection {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid var(--hx-line-soft);
+}
+
 .hx-ticket-section-title {
     margin: 0 0 12px;
     font-size: 16px;
@@ -422,4 +436,86 @@
 .hx-ticket-cooldown-form .hx-input,
 .hx-ticket-cooldown-form .hx-select {
     width: 220px;
+}
+
+.hx-ticket-notification-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.hx-ticket-notification-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.hx-ticket-notification {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--hx-line);
+    border-left: 3px solid transparent;
+    border-radius: 12px;
+    background: var(--hx-card, #fff);
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.hx-ticket-notification:hover {
+    border-color: var(--hx-brand);
+    box-shadow: var(--hx-shadow, 0 2px 8px rgba(16, 24, 40, 0.06));
+}
+
+.hx-ticket-notification.is-unread {
+    border-left-color: var(--hx-danger);
+    background: linear-gradient(90deg, rgba(253, 234, 234, 0.45), var(--hx-card, #fff) 42%);
+}
+
+.hx-ticket-notification-dot {
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    margin-top: 7px;
+    border-radius: 50%;
+    background: var(--hx-danger);
+    box-shadow: 0 0 0 3px var(--hx-danger-soft);
+}
+
+.hx-ticket-notification-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.hx-ticket-notification-content {
+    color: var(--hx-text);
+    font-size: 14px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.hx-ticket-notification-content p {
+    margin: 0;
+}
+
+.hx-ticket-notification-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 8px;
+    color: var(--hx-text-3);
+    font-size: 12px;
+}
+
+.hx-ticket-notification-link {
+    color: var(--hx-brand-dark);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.hx-ticket-notification-link:hover {
+    text-decoration: underline;
 }

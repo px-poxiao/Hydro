@@ -1,5 +1,5 @@
 import {
-    db, DocumentModel, MessageModel, ObjectId, PRIV, UserModel,
+    db, DocumentModel, ObjectId, PRIV, UserModel,
 } from 'hydrooj';
 import {
     categoryOf,
@@ -91,6 +91,15 @@ export interface TicketRecommendDoc {
     updatedAt: Date;
 }
 
+export interface TicketNotification {
+    _id: ObjectId;
+    uid: number;
+    content: string;
+    ticketId?: ObjectId;
+    read: boolean;
+    createdAt: Date;
+}
+
 export type NewTicketInput = Omit<TicketDoc, '_id' | 'createdAt' | 'updatedAt' | 'replies' | 'pinned' | 'reminded'> & {
     pinned?: boolean;
     reminded?: boolean;
@@ -104,12 +113,14 @@ declare module 'hydrooj' {
         ticket: TicketDoc;
         'ticket.user': TicketUserState;
         'ticket.recommend': TicketRecommendDoc;
+        'ticket.notification': TicketNotification;
     }
 }
 
 export const coll = db.collection('ticket');
 export const userColl = db.collection('ticket.user');
 export const recommendColl = db.collection('ticket.recommend');
+export const notificationColl = db.collection('ticket.notification');
 
 function dayAfter(days: number) {
     return new Date(Date.now() + days * 24 * 60 * 60 * 1000);
@@ -119,6 +130,7 @@ export class TicketModel {
     static coll = coll;
     static userColl = userColl;
     static recommendColl = recommendColl;
+    static notificationColl = notificationColl;
 
     static async add(input: NewTicketInput): Promise<ObjectId> {
         const now = new Date();
@@ -297,6 +309,8 @@ export class TicketModel {
             await TicketModel.update(ticket._id, { reminded: true });
             await TicketModel.notifyManagers(
                 `比赛工单 [${ticket._id}](/ticket/${ticket._id}) 关联的比赛《${tdoc.title}》有修改，已自动标记提醒管理。`,
+                undefined,
+                ticket._id,
             );
         }));
     }
@@ -354,14 +368,38 @@ export class TicketModel {
         return udocs.map((udoc) => udoc._id as number).filter((uid) => uid > 1);
     }
 
-    static async notifyManagers(content: string, excludeUid?: number) {
+    static async notifyManagers(content: string, excludeUid?: number, ticketId?: ObjectId) {
         const uids = (await TicketModel.getManagerUids()).filter((uid) => uid !== excludeUid);
         if (!uids.length) return;
-        await MessageModel.send(1, uids, content, MessageModel.FLAG_UNREAD | MessageModel.FLAG_RICHTEXT);
+        await Promise.all(uids.map((uid) => TicketModel.notifyUser(uid, content, ticketId)));
     }
 
-    static async notifyUser(uid: number, content: string) {
-        await MessageModel.send(1, uid, content, MessageModel.FLAG_UNREAD | MessageModel.FLAG_RICHTEXT);
+    static async notifyUser(uid: number, content: string, ticketId?: ObjectId) {
+        if (!uid) return;
+        await notificationColl.insertOne({
+            _id: new ObjectId(),
+            uid,
+            content,
+            ticketId,
+            read: false,
+            createdAt: new Date(),
+        });
+    }
+
+    static listNotifications(uid: number, limit = 200) {
+        return notificationColl.find({ uid }).sort({ createdAt: -1 }).limit(limit).toArray();
+    }
+
+    static unreadNotificationCount(uid: number) {
+        return notificationColl.countDocuments({ uid, read: false });
+    }
+
+    static async markAllNotificationsRead(uid: number) {
+        await notificationColl.updateMany({ uid, read: false }, { $set: { read: true } });
+    }
+
+    static async markTicketNotificationsRead(uid: number, ticketId: ObjectId) {
+        await notificationColl.updateMany({ uid, ticketId, read: false }, { $set: { read: true } });
     }
 
     static ticketLink(id: ObjectId | string) {
@@ -391,6 +429,12 @@ export async function apply() {
         { key: { owner: 1, _id: -1 }, name: 'owner' },
         { key: { type: 1, _id: -1 }, name: 'type' },
         { key: { pinned: -1, _id: -1 }, name: 'pinned' },
+    );
+    await db.ensureIndexes(
+        notificationColl,
+        { key: { uid: 1, createdAt: -1 }, name: 'notification_uid_created' },
+        { key: { uid: 1, read: 1 }, name: 'notification_unread' },
+        { key: { uid: 1, ticketId: 1 }, name: 'notification_ticket' },
     );
 }
 

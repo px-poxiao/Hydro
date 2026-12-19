@@ -6,7 +6,7 @@ import { t } from '../i18n';
 import { rootUserClass } from '../utils/user';
 import {
   BellIcon, BookIcon, ChevronLeftIcon, FileIcon, HomeIcon,
-  LoginIcon, MenuIcon, SettingsIcon, TrophyIcon, UserIcon,
+  LoginIcon, MenuIcon, MessageIcon, SettingsIcon, TrophyIcon, UserIcon,
 } from './icons';
 import { Link } from './link';
 import { Avatar } from './ui';
@@ -85,6 +85,7 @@ export default function DefaultLayout({ children }: React.PropsWithChildren) {
   }, [url]);
   const loggedIn = !!user?._id;
   const displayName = user?.displayName || user?.uname || '';
+  const ticketUnread = (args as any)?.UiContext?.ticketUnread;
 
   return (
     <div className="hx-app">
@@ -104,8 +105,21 @@ export default function DefaultLayout({ children }: React.PropsWithChildren) {
         <div className="hx-topbar-right">
           {loggedIn ? (
             <>
+              {typeof ticketUnread === 'number' ? (
+                <Link
+                  to="ticket_notifications"
+                  className="hx-top-link hx-top-bell"
+                  title="工单通知"
+                  aria-label={`工单通知${ticketUnread > 0 ? `，${ticketUnread} 条未读` : ''}`}
+                >
+                  <BellIcon className="hx-top-link-icon" />
+                  {ticketUnread > 0 ? (
+                    <span className="hx-top-badge">{ticketUnread > 99 ? '99+' : ticketUnread}</span>
+                  ) : null}
+                </Link>
+              ) : null}
               <Link to="home_messages" className="hx-top-link" title={t('Messages')}>
-                <BellIcon className="hx-top-link-icon" />消息
+                <MessageIcon className="hx-top-link-icon" />消息
               </Link>
               <Link to="user_detail" params={{ uid: user._id }} className={`hx-top-user${rootUserClass(user)}`}>{displayName}</Link>
               <Link to="user_detail" params={{ uid: user._id }} className="hx-top-avatar" title={t('My Profile')}>

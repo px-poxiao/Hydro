@@ -209,3 +209,10 @@ export const BellIcon = (props: IconProps) => (
     <path d="M10 21a2 2 0 0 0 4 0" />
   </Icon>
 );
+
+export const MessageIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <rect x="3" y="5.5" width="18" height="13" rx="2" />
+    <path d="M3.5 7l8.5 6 8.5-6" />
+  </Icon>
+);

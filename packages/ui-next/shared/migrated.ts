@@ -32,6 +32,7 @@ export const MIGRATED_TEMPLATES = [
     'contest_scoreboard.html',
     'ticket_main.html',
     'ticket_create.html',
+    'ticket_notifications.html',
     'ticket_detail.html',
 ] as const;
 

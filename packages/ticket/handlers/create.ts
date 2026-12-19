@@ -158,6 +158,7 @@ export class TicketCreateHandler extends Handler {
         await TicketModel.notifyManagers(
             `新的工单 [${tid}](/ticket/${tid})（${meta.label}）已提交。`,
             this.user._id,
+            tid,
         );
         this.response.redirect = this.url('ticket_detail', { tid });
     }

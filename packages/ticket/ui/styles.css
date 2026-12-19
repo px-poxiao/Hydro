@@ -197,3 +197,37 @@
 .hx-ticket-reply-submit {
     margin-top: 12px;
 }
+
+.hx-ticket-create-card {
+    max-width: 760px;
+}
+
+.hx-ticket-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.hx-ticket-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.hx-ticket-field > label {
+    color: var(--hx-text-2);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.hx-ticket-field .hx-input,
+.hx-ticket-field .hx-select,
+.hx-ticket-field .hx-textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.hx-ticket-form-actions {
+    display: flex;
+    justify-content: flex-end;
+}

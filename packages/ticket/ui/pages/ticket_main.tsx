@@ -58,6 +58,7 @@ export default function TicketMain() {
                         <h1 className="hx-page-title">工单列表</h1>
                         <p className="hx-page-subtitle">共 {count} 张工单</p>
                     </div>
+                    <Link to="ticket_create" className="hx-btn hx-btn--primary">创建工单</Link>
                 </div>
 
                 <div className="hx-ticket-filters">

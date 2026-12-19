@@ -151,12 +151,28 @@ export class TicketModel {
         return coll.findOne({ _id: id });
     }
 
-    static async list(filter: any, page: number, limit: number) {
-        const [docs, count] = await Promise.all([
-            coll.find(filter).sort({ pinned: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).toArray(),
-            coll.countDocuments(filter),
-        ]);
-        return { docs, count };
+    static async list(filter: any, page: number, limit: number, order: 'asc' | 'desc' = 'desc') {
+        const direction = order === 'asc' ? 1 : -1;
+        let docs = await coll.find(filter).sort({ pinned: -1, updatedAt: direction, _id: direction }).toArray();
+        const count = docs.length;
+        const staleBefore = Date.now() - 3 * 24 * 60 * 60 * 1000;
+        const isStaleUnhandled = (doc: TicketDoc) => {
+            if (doc.pinned) return false;
+            const unhandledStatuses = categoryOf(doc.type) === 'contest' ? ['applying', 'waiting'] : ['pending'];
+            if (!unhandledStatuses.includes(doc.status)) return false;
+            const lastUpdated = new Date(doc.updatedAt || doc.createdAt).getTime();
+            return Number.isFinite(lastUpdated) && lastUpdated < staleBefore;
+        };
+        const normalCount = docs.filter((doc) => !isStaleUnhandled(doc)).length;
+        if (normalCount >= 9) {
+            const top = docs.filter((doc) => !isStaleUnhandled(doc)).slice(0, 9);
+            const topIds = new Set(top.map((doc) => String(doc._id)));
+            docs = [...top, ...docs.filter((doc) => !topIds.has(String(doc._id)))];
+        }
+        return {
+            docs: docs.slice((page - 1) * limit, page * limit),
+            count,
+        };
     }
 
     static count(filter: any) {
@@ -428,7 +444,7 @@ export async function apply() {
         coll,
         { key: { owner: 1, _id: -1 }, name: 'owner' },
         { key: { type: 1, _id: -1 }, name: 'type' },
-        { key: { pinned: -1, _id: -1 }, name: 'pinned' },
+        { key: { pinned: -1, updatedAt: -1, _id: -1 }, name: 'pinned_updated' },
     );
     await db.ensureIndexes(
         notificationColl,

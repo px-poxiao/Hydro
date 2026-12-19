@@ -76,7 +76,7 @@ export default function ArticleMain() {
             <div className="hx-article-stats">
               <span><ThumbUpIcon className="hx-icon-sm" />{article.likes}</span>
               <span><DiscussionIcon className="hx-icon-sm" />{article.comments}</span>
-              <span className="hx-article-score">置顶量 {article.score}</span>
+              {admin && <span className="hx-article-score">置顶量 {article.score}</span>}
             </div>
           </article>
         ))}

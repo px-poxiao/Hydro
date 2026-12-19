@@ -55,7 +55,7 @@ function summary(a: Article) {
     return {
         id: a._id, title: a.title, category: a.category, owner: a.owner, pid: a.pid,
         state: a.state, updated: a.updated, recommended: a.recommended,
-        score: a.ranking.score, likes: a.likes.length, comments: a.comments,
+        likes: a.likes.length, comments: a.comments,
     };
 }
 
@@ -128,7 +128,8 @@ class ArticleListHandler extends ArticleBaseHandler {
         this.response.template = 'article_main.html';
         this.response.body = {
             categories, view, category, author, current, total, pages: Math.ceil(total / pageSize),
-            articles: rows.map(summary), authors: await authors(rows.map((a) => a.owner).concat(author ? [author] : [])),
+            articles: rows.map((a) => ({ ...summary(a), score: this.admin ? a.ranking.score : undefined })),
+            authors: await authors(rows.map((a) => a.owner).concat(author ? [author] : [])),
             admin: this.admin, loggedIn: this.loggedIn,
         };
     }

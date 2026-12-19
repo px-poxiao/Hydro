@@ -63,6 +63,11 @@ function getAddonEntries(): Record<string, string> {
     return entries;
 }
 
+/** Windows paths contain backslashes, which are invalid in a JS module specifier. */
+function toImportSpecifier(filename: string) {
+    return JSON.stringify(filename.replace(/\\/g, '/'));
+}
+
 function hydroPlugins(): Plugin {
     const virtualModuleId = 'virtual:hydro-plugins';
     const resolvedVirtualModuleId = `\0${virtualModuleId}`;
@@ -79,7 +84,7 @@ function hydroPlugins(): Plugin {
             if (id === resolvedVirtualModuleId) {
                 const entries = getAddonEntries();
                 if (!Object.keys(entries).length) return 'export default [];';
-                const imports = Object.entries(entries).map(([_, e], i) => `import * as plugin${i} from '${e}';`).join('\n');
+                const imports = Object.entries(entries).map(([_, e], i) => `import * as plugin${i} from ${toImportSpecifier(e)};`).join('\n');
                 const exports = `export default [${Object.entries(entries).map(([addon, _], i) => {
                     return `{ name: '${addon}', ...plugin${i} }`;
                 }).join(', ')}];`;
@@ -222,7 +227,7 @@ export async function buildPlugins() {
         const result = await esbuild.build({
             stdin: {
                 contents: [
-                    ...Object.entries(entries).map(([_, e], i) => `import * as plugin${i} from '${e}';`),
+                    ...Object.entries(entries).map(([_, e], i) => `import * as plugin${i} from ${toImportSpecifier(e)};`),
                     `window.__hydroPlugins = [${Object.entries(entries).map(([n], i) => `{ name: '${n}', ...plugin${i} }`).join(', ')}];`,
                 ].join('\n'),
                 sourcefile: 'plugins.ts',

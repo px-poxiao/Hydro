@@ -1,18 +1,9 @@
 import {
-    ForbiddenError, Handler, NotFoundError, ObjectId, param, PRIV, Types, UserModel, ValidationError,
+    avatar, ForbiddenError, Handler, NotFoundError, ObjectId, param, PRIV, Types, UserModel, ValidationError,
 } from 'hydrooj';
 import { TicketModel } from '../model';
 import { CONTEST_STEPS, statusMeta } from '../shared';
 import { applyTicketCompletion } from './completion';
-
-function daysFromShanghaiToday(dateStr: string) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
-    if (!match) return null;
-    const target = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-    const cst = new Date(Date.now() + 8 * 60 * 60 * 1000);
-    const today = Date.UTC(cst.getUTCFullYear(), cst.getUTCMonth(), cst.getUTCDate());
-    return Math.round((target - today) / (24 * 60 * 60 * 1000));
-}
 
 export class TicketDetailHandler extends Handler {
     tdoc: any;
@@ -35,6 +26,11 @@ export class TicketDetailHandler extends Handler {
         if (tdoc.article?.owner) uids.push(tdoc.article.owner);
         if (tdoc.user?.targetUid) uids.push(tdoc.user.targetUid);
         const udict = await UserModel.getList(domainId, uids);
+        const avatarUrls: Record<number, string> = {};
+        for (const [uid, udoc] of Object.entries(udict)) {
+            const hash = (udoc as any)?.avatar;
+            if (hash) avatarUrls[Number(uid)] = avatar(hash, 96);
+        }
         const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
         const isOwner = tdoc.owner === this.user._id;
         await TicketModel.markTicketNotificationsRead(this.user._id, tdoc._id);
@@ -48,38 +44,25 @@ export class TicketDetailHandler extends Handler {
         const applicantState = tdoc.type === 'user_appeal' && isAdmin
             ? await TicketModel.getUserState(tdoc.owner)
             : null;
-        let managers: { uid: number, uname: string }[] = [];
-        if (isAdmin && tdoc.type === 'contest') {
-            const managerUids = await TicketModel.getManagerUids();
-            const managerDict = await UserModel.getList(domainId, managerUids);
-            managers = managerUids.map((uid) => ({
-                uid,
-                uname: managerDict[uid]?.uname || `#${uid}`,
-            }));
-        }
-        const daysToContest = tdoc.contest?.contestDate
-            ? daysFromShanghaiToday(tdoc.contest.contestDate)
-            : null;
-        const canUpcoming = isOwner && tdoc.type === 'contest' && tdoc.status === 'reviewed'
-            && daysToContest !== null && daysToContest >= 0 && daysToContest <= 3;
+        const canUpcoming = isOwner && tdoc.type === 'contest' && tdoc.status === 'reviewed';
         this.response.template = 'ticket_detail.html';
         this.response.body = {
             tdoc,
             udict,
+            avatarUrls,
             isAdmin,
             isOwner,
             recommend,
             targetState,
             applicantState,
-            managers,
             canUpcoming,
         };
     }
 
-    @param('content', Types.Content)
+    @param('content', Types.Content, true)
     @param('status', Types.String, true)
     @param('silent', Types.Boolean, true)
-    async postReply(domainId: string, content: string, status?: string, silent?: boolean) {
+    async postReply(domainId: string, content?: string, status?: string, silent?: boolean) {
         const tdoc = this.tdoc;
         const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
         const isOwner = tdoc.owner === this.user._id;
@@ -88,30 +71,37 @@ export class TicketDetailHandler extends Handler {
         if (status && !TicketModel.eligibleStatuses(tdoc.type).includes(status)) {
             throw new ValidationError('status');
         }
+        const text = String(content || '').trim();
+        if (!text && (!isAdmin || !status || status === tdoc.status)) {
+            throw new ValidationError('content');
+        }
         let nextStatus = status;
         if (!isAdmin && isOwner && tdoc.status === 'replied') nextStatus = 'pending';
         const silentValue = silent === undefined ? (isAdmin && isOwner) : !!silent;
-        await TicketModel.addReply(tdoc._id, this.user._id, content, nextStatus, silentValue);
+        if (text) {
+            await TicketModel.addReply(tdoc._id, this.user._id, text, nextStatus, silentValue);
+            if (isAdmin && tdoc.reminded) {
+                await TicketModel.update(tdoc._id, { reminded: false });
+            }
+        } else {
+            await TicketModel.addReply(tdoc._id, this.user._id, '', nextStatus, silentValue);
+            if (isAdmin && tdoc.reminded) {
+                await TicketModel.update(tdoc._id, { reminded: false });
+            }
+        }
         if (isAdmin && nextStatus) {
             await applyTicketCompletion(tdoc, nextStatus, this.user._id);
         }
 
         const link = `/ticket/${tdoc._id}`;
         const statusPart = nextStatus ? `，状态：${statusMeta(tdoc.type, nextStatus).label}` : '';
+        const replyMessage = text
+            ? `你的工单 [${tdoc._id}](${link}) 有新的管理员回复${statusPart}。`
+            : `管理员已将你的工单 [${tdoc._id}](${link}) 的状态更改为「${statusMeta(tdoc.type, nextStatus).label}」。`;
         if (isAdmin && !isOwner) {
-            if (!silentValue) {
-                await TicketModel.notifyUser(
-                    tdoc.owner,
-                    `你的工单 [${tdoc._id}](${link}) 有新的管理员回复${statusPart}。`,
-                    tdoc._id,
-                );
-            }
+            if (!silentValue) await TicketModel.notifyUser(tdoc.owner, replyMessage, tdoc._id);
         } else if (isAdmin && isOwner && !silentValue) {
-            await TicketModel.notifyUser(
-                tdoc.owner,
-                `你的工单 [${tdoc._id}](${link}) 有新的管理员回复${statusPart}。`,
-                tdoc._id,
-            );
+            await TicketModel.notifyUser(tdoc.owner, replyMessage, tdoc._id);
         } else if (isOwner && !isAdmin) {
             await TicketModel.notifyManagers(
                 `工单 [${tdoc._id}](${link})（${TicketModel.typeLabel(tdoc.type)}）有新的用户回复${statusPart}。`,
@@ -126,6 +116,28 @@ export class TicketDetailHandler extends Handler {
         if (!this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM)) throw new ForbiddenError('Only administrators can pin tickets.');
         await TicketModel.update(this.tdoc._id, { pinned: !this.tdoc.pinned });
         this.response.redirect = this.url('ticket_detail', { tid: this.tdoc._id });
+    }
+
+    @param('title', Types.String, true)
+    @param('content', Types.Content, true)
+    async postEdit(domainId: string, title?: string, content?: string) {
+        if (!this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM)) throw new ForbiddenError('Only administrators can edit tickets.');
+        const tdoc = this.tdoc;
+        const nextTitle = String(title === undefined ? tdoc.title : title).trim();
+        const nextContent = String(content === undefined ? tdoc.content : content);
+        if (!nextTitle || nextTitle.length > 120) throw new ValidationError('title');
+        if (!nextContent.trim()) throw new ValidationError('content');
+        if (nextTitle !== tdoc.title || nextContent !== tdoc.content) {
+            await TicketModel.update(tdoc._id, { title: nextTitle, content: nextContent });
+            if (tdoc.owner !== this.user._id) {
+                await TicketModel.notifyUser(
+                    tdoc.owner,
+                    `管理员修改了工单 [${tdoc._id}](/ticket/${tdoc._id}) 的内容。`,
+                    tdoc._id,
+                );
+            }
+        }
+        this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
     }
 
     @param('step', Types.String)
@@ -205,21 +217,26 @@ export class TicketDetailHandler extends Handler {
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
     }
 
-    @param('assignee', Types.Int)
-    async postAssign(domainId: string, assignee: number) {
+    @param('assignee', Types.String, true)
+    async postAssign(domainId: string, assignee?: string) {
         const tdoc = this.tdoc;
         if (!this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM)) throw new ForbiddenError('Only administrators can assign tickets.');
-        if (tdoc.type !== 'contest') throw new ValidationError('type');
-        let target: any = null;
-        if (assignee) {
-            target = await UserModel.getById(domainId, assignee);
-            if (!target || !target.hasPriv(PRIV.PRIV_EDIT_SYSTEM)) throw new ValidationError('assignee');
+        const input = String(assignee || '').trim();
+        let target: { uid: number, uname: string } | null = null;
+        if (input && input !== '0') {
+            target = await TicketModel.resolveUserByIdOrName(input);
+            if (!target) throw new ValidationError('assignee');
         }
-        await TicketModel.update(tdoc._id, { assignee: target ? target._id : null });
-        if (target && target._id !== this.user._id) {
+        const nextAssignee = target ? target.uid : null;
+        if ((tdoc.assignee || null) === nextAssignee) {
+            this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
+            return;
+        }
+        await TicketModel.update(tdoc._id, { assignee: nextAssignee });
+        if (target && target.uid !== this.user._id && target.uid !== tdoc.owner) {
             await TicketModel.notifyUser(
-                target._id,
-                `你被分配为比赛工单 [${tdoc._id}](/ticket/${tdoc._id}) 的责任人。`,
+                target.uid,
+                `你被分配为工单 [${tdoc._id}](/ticket/${tdoc._id}) 的责任人。`,
                 tdoc._id,
             );
         }
@@ -242,12 +259,6 @@ export class TicketDetailHandler extends Handler {
         if (!isAdmin && !isOwner) throw new ForbiddenError('You cannot change this ticket.');
         if (tdoc.type !== 'contest' || tdoc.status !== 'reviewed') {
             throw new ForbiddenError('Only reviewed contest tickets can be marked as upcoming.');
-        }
-        const daysToContest = tdoc.contest?.contestDate
-            ? daysFromShanghaiToday(tdoc.contest.contestDate)
-            : null;
-        if (daysToContest === null || daysToContest < 0 || daysToContest > 3) {
-            throw new ForbiddenError('The contest date is not within the next 3 days.');
         }
         await TicketModel.update(tdoc._id, { status: 'upcoming' });
         const message = `比赛工单 [${tdoc._id}](/ticket/${tdoc._id}) 已标记为即将举办。`;

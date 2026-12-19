@@ -1,9 +1,9 @@
 import {
-    Empty, Pagination, useDocumentTitle, usePageData,
+    Empty, Link, Pagination, useDocumentTitle, usePageData,
 } from '@hydrooj/ui-next';
 import '../styles.css';
 import {
-    CATEGORY_META, TICKET_TYPE_META, TicketType, statusMeta,
+    CATEGORY_META, TICKET_TYPE_META, TICKET_TYPES, TicketType, statusMeta,
 } from '../../shared';
 
 interface TicketItem {
@@ -24,6 +24,8 @@ interface TicketListArgs {
     pageCount?: number;
     udict?: Record<string, { uname?: string, displayName?: string }>;
     isAdmin?: boolean;
+    mine?: boolean;
+    types?: string[];
 }
 
 function formatTime(value?: string) {
@@ -33,10 +35,18 @@ function formatTime(value?: string) {
     return date.toLocaleString('zh-CN', { hour12: false });
 }
 
+function filterQuery(types: string[], mine: boolean) {
+    return {
+        mine: mine ? '1' : undefined,
+        types: types.length ? types.join(',') : undefined,
+    };
+}
+
 export default function TicketMain() {
     const { args } = usePageData();
     const {
         docs = [], count = 0, page = 1, pageCount = 1, udict = {},
+        mine = false, types = [],
     } = args as TicketListArgs;
     useDocumentTitle('工单列表');
 
@@ -48,6 +58,37 @@ export default function TicketMain() {
                         <h1 className="hx-page-title">工单列表</h1>
                         <p className="hx-page-subtitle">共 {count} 张工单</p>
                     </div>
+                </div>
+
+                <div className="hx-ticket-filters">
+                    <div className="hx-ticket-filter-row">
+                        <span className="hx-ticket-filter-label">筛选工单</span>
+                        <Link
+                            to="ticket_main"
+                            query={filterQuery(types, !mine)}
+                            className={`hx-ticket-chip${mine ? ' is-active' : ''}`}
+                        >
+                            我的工单
+                        </Link>
+                        {TICKET_TYPES.map((type) => {
+                            const active = types.includes(type);
+                            const nextTypes = active ? types.filter((item) => item !== type) : [...types, type];
+                            return (
+                                <Link
+                                    key={type}
+                                    to="ticket_main"
+                                    query={filterQuery(nextTypes, mine)}
+                                    className={`hx-ticket-chip${active ? ' is-active' : ''}`}
+                                >
+                                    {TICKET_TYPE_META[type].label}
+                                </Link>
+                            );
+                        })}
+                        {mine || types.length ? (
+                            <Link to="ticket_main" className="hx-ticket-clear">清除筛选</Link>
+                        ) : null}
+                    </div>
+                    <p className="hx-ticket-filter-hint">可同时多选类型；不选「我的工单」时显示所有人的工单。</p>
                 </div>
 
                 {docs.length === 0 ? (
@@ -101,7 +142,12 @@ export default function TicketMain() {
                 )}
 
                 {pageCount > 1 ? (
-                    <Pagination current={page} total={pageCount} to="ticket_main" />
+                    <Pagination
+                        current={page}
+                        total={pageCount}
+                        to="ticket_main"
+                        query={filterQuery(types, mine)}
+                    />
                 ) : null}
             </section>
         </div>

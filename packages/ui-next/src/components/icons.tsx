@@ -202,3 +202,10 @@ export const FileIcon = (props: IconProps) => (
     <path d="M9 15.5h6" />
   </Icon>
 );
+
+export const BellIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+    <path d="M10 21a2 2 0 0 0 4 0" />
+  </Icon>
+);

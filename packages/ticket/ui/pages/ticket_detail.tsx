@@ -44,6 +44,11 @@ interface TicketDetailArgs {
         grants?: string[];
         nextAppealAt?: string | null;
     } | null;
+    applicantState?: {
+        revoked?: { key: string; until?: string | null }[];
+        grants?: string[];
+        nextAppealAt?: string | null;
+    } | null;
     managers?: { uid: number; uname: string }[];
     canUpcoming?: boolean;
 }
@@ -63,7 +68,7 @@ export default function TicketDetail() {
     const { args } = usePageData();
     const {
         tdoc, udict = {}, isAdmin = false, isOwner = false, recommend, targetState,
-        managers = [], canUpcoming = false,
+        applicantState, managers = [], canUpcoming = false,
     } = args as TicketDetailArgs;
     const buildUrl = useBuildUrl();
     useDocumentTitle(`${tdoc.title} - 工单`);
@@ -296,8 +301,6 @@ export default function TicketDetail() {
                         </dd>
                         {targetState ? (
                             <>
-                                <dt>下次可发申诉</dt>
-                                <dd>{targetState.nextAppealAt ? formatTime(targetState.nextAppealAt) : '未设置'}</dd>
                                 <dt>当前撤销项</dt>
                                 <dd>
                                     {(targetState.revoked || []).length
@@ -320,7 +323,10 @@ export default function TicketDetail() {
 
             {isAdmin && tdoc.type === 'user_appeal' ? (
                 <section className="hx-card hx-ticket-cooldown">
-                    <h2 className="hx-ticket-section-title">管理操作：下次可发申诉时间</h2>
+                    <h2 className="hx-ticket-section-title">管理操作：提交者下次可发申诉时间</h2>
+                    <p className="hx-ticket-hint">
+                        当前设置：{applicantState?.nextAppealAt ? formatTime(applicantState.nextAppealAt) : '未设置'}
+                    </p>
                     <form method="post" action={action} className="hx-ticket-cooldown-form">
                         <input type="hidden" name="operation" value="set_cooldown" />
                         <label>
@@ -337,7 +343,7 @@ export default function TicketDetail() {
                         </label>
                         <button type="submit" className="hx-btn hx-btn--primary hx-btn--sm">保存</button>
                     </form>
-                    <p className="hx-ticket-hint">选择「0 天」表示允许用户立即再次提交；自定义天数上限 365 天。管理员提交设置后会通过铃铛通知目标用户。</p>
+                    <p className="hx-ticket-hint">选择「0 天」表示允许提交者立即再次提交；自定义天数上限 365 天。设置后会通过铃铛通知提交者。</p>
                 </section>
             ) : null}
 

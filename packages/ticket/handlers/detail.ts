@@ -34,6 +34,9 @@ export class TicketDetailHandler extends Handler {
         const targetState = tdoc.type === 'user_appeal' && tdoc.user?.targetUid && isAdmin
             ? await TicketModel.getUserState(tdoc.user.targetUid)
             : null;
+        const applicantState = tdoc.type === 'user_appeal' && isAdmin
+            ? await TicketModel.getUserState(tdoc.owner)
+            : null;
         let managers: { uid: number; uname: string }[] = [];
         if (isAdmin && tdoc.type === 'contest') {
             const managerUids = await TicketModel.getManagerUids();
@@ -56,6 +59,7 @@ export class TicketDetailHandler extends Handler {
             isOwner,
             recommend,
             targetState,
+            applicantState,
             managers,
             canUpcoming,
         };
@@ -175,11 +179,10 @@ export class TicketDetailHandler extends Handler {
             throw new ValidationError('cooldown');
         }
         const when = new Date(Date.now() + ms);
-        await TicketModel.setNextAppealAt(tdoc.user.targetUid, when);
-        const targetUid = tdoc.user.targetUid;
-        if (targetUid !== this.user._id) {
+        await TicketModel.setNextAppealAt(tdoc.owner, when);
+        if (tdoc.owner !== this.user._id) {
             await TicketModel.notifyUser(
-                targetUid,
+                tdoc.owner,
                 `管理员已将你下次可提交用户申诉工单的时间设置为 ${when.toISOString()}。`,
             );
         }

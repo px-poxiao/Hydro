@@ -25,6 +25,7 @@ interface Conversation {
 
 interface HomeMessagesArgs {
   messages?: Record<string, Conversation>;
+  recipient?: UserDoc;
 }
 
 const FLAG_RICHTEXT = 4;
@@ -48,20 +49,16 @@ function latestTime(conversation: Conversation): number {
   return objectIdDate(latest?._id)?.getTime() || 0;
 }
 
-export default function HomeMessages() {
-  const data = usePageData();
-  const args = data.args as unknown as HomeMessagesArgs;
-  const messages = useMemo(() => args.messages || {}, [args.messages]);
+function Inbox({ args, target }: { args: HomeMessagesArgs, target: string | null }) {
   const buildUrl = useBuildUrl();
-  const [activeUid, setActiveUid] = useState<number | null>(() => {
-    try {
-      const target = Number(new URL(data.url, window.location.origin).searchParams.get('target'));
-      if (target && messages[target]) return target;
-    } catch {
-      // ignore
-    }
-    return null;
-  });
+  const [selected, setSelected] = useState<number | null>(null);
+  const [drafts, setDrafts] = useState<Record<number, string>>({});
+  const messages = useMemo(() => {
+    const history = args.messages || {};
+    const user = args.recipient;
+    if (!user || String(user._id) !== target || history[user._id]) return history;
+    return { ...history, [user._id]: { _id: user._id, udoc: user, messages: [] } };
+  }, [args, target]);
 
   const conversations = useMemo(() => Object.values(messages)
     .map((conversation) => ({
@@ -70,15 +67,16 @@ export default function HomeMessages() {
     }))
     .sort((a, b) => latestTime(b) - latestTime(a)), [messages]);
 
-  const current = conversations.find((conversation) => conversation._id === activeUid) || conversations[0];
+  const active = selected === null ? target : String(selected);
+  const current = active === null ? conversations[0] : conversations.find((item) => String(item._id) === active);
   const action = buildUrl('home_messages');
 
   useDocumentTitle(t('Messages'));
 
-  if (!conversations.length) {
+  if (!current) {
     return (
       <div className="hx-page">
-        <section className="hx-card"><Empty>{t('No messages yet.')}</Empty></section>
+        <section className="hx-card"><Empty>{target === null ? t('No messages yet.') : t('Recipient not found')}</Empty></section>
       </div>
     );
   }
@@ -99,7 +97,11 @@ export default function HomeMessages() {
                 key={conversation._id}
                 type="button"
                 className={`hx-message-conversation${conversation._id === current._id ? ' is-active' : ''}`}
-                onClick={() => setActiveUid(conversation._id)}
+                onClick={() => {
+                  setSelected(conversation._id);
+                  const url = buildUrl('home_messages', {}, { target: String(conversation._id) });
+                  window.history.replaceState({ ...window.history.state, url }, '', url);
+                }}
               >
                 <Avatar user={conversation.udoc} size={40} />
                 <div className="hx-message-conversation-main">
@@ -107,10 +109,10 @@ export default function HomeMessages() {
                     {conversation.udoc?.displayName || conversation.udoc?.uname || `#${conversation._id}`}
                   </div>
                   <div className="hx-message-conversation-preview">
-                    {messageText(last).replace(/<[^>]+>/g, '').slice(0, 44) || t('No messages')}
+                    {last ? messageText(last).replace(/<[^>]+>/g, '').slice(0, 44) : t('No messages')}
                   </div>
                 </div>
-                <span className="hx-message-conversation-time">{formatDateTime(objectIdDate(last?._id))}</span>
+                {last && <span className="hx-message-conversation-time">{formatDateTime(objectIdDate(last._id))}</span>}
               </button>
             );
           })}
@@ -152,7 +154,15 @@ export default function HomeMessages() {
           <form method="post" action={action} className="hx-message-send">
             <input type="hidden" name="operation" value="send" />
             <input type="hidden" name="uid" value={current._id} />
-            <textarea name="content" className="hx-textarea" rows={3} required placeholder={t('Write a message...')} />
+            <textarea
+              name="content"
+              className="hx-textarea"
+              rows={3}
+              required
+              placeholder={t('Write a message...')}
+              value={drafts[current._id] || ''}
+              onChange={(event) => setDrafts({ ...drafts, [current._id]: event.target.value })}
+            />
             <button type="submit" className="hx-btn hx-btn--primary hx-btn--sm">
               <SendIcon className="hx-icon-sm" />{t('Send')}
             </button>
@@ -161,4 +171,11 @@ export default function HomeMessages() {
       </div>
     </div>
   );
+}
+
+export default function HomeMessages() {
+  const data = usePageData();
+  const targets = new URL(data.url, window.location.origin).searchParams.getAll('target');
+  const target = targets.length > 1 ? '' : targets[0] ?? null;
+  return <Inbox key={data.url} args={data.args as HomeMessagesArgs} target={target} />;
 }

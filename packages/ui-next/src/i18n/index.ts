@@ -407,6 +407,7 @@ const FALLBACK: Record<string, string> = {
   'Preview will appear here.': '预览会显示在这里。',
   'No solutions so far...': '还没有题解。',
   '{0} conversations': '{0} 个会话',
+  'Recipient not found': '找不到收件人，请检查用户 ID。',
   'No messages yet.': '暂无消息。',
   'No messages': '暂无消息',
   'Private conversation': '私信',

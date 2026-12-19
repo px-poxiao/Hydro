@@ -595,7 +595,17 @@ class HomeMessagesHandler extends Handler {
             }
         }
         await user.setById(this.user._id, { unreadMsg: 0 });
-        this.response.body = { messages: parsed };
+        const target = this.request.query.target;
+        const uid = typeof target === 'string' && /^[1-9]\d*$/.test(target) ? Number(target) : 0;
+        const recipient = uid && Number.isSafeInteger(uid) && !parsed[uid]
+            ? await user.getById('system', uid) : null;
+        this.response.body = {
+            messages: parsed,
+            // Keep a first-time recipient separate from persisted conversations.
+            recipient: recipient ? {
+                _id: recipient._id, uname: recipient.uname, avatarUrl: avatar(recipient.avatar),
+            } : undefined,
+        };
         this.response.template = 'home_messages.html';
     }
 

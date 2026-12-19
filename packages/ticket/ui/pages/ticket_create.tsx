@@ -3,18 +3,22 @@ import {
 } from '@hydrooj/ui-next';
 import '../styles.css';
 import {
-    TICKET_TYPE_META, TICKET_TYPES, TicketType,
+    CONTEST_DIFFICULTY_CHOICES, CONTEST_DIVS, CONTEST_KIND_META, ContestKind,
+    DIFFICULTY_LABELS, TICKET_TYPE_META, TICKET_TYPES, TicketType,
 } from '../../shared';
 
-const GENERAL_TYPES = TICKET_TYPES.filter((type) => TICKET_TYPE_META[type].category === 'general');
+const CREATE_TYPES = TICKET_TYPES.filter((type) => ['general', 'contest'].includes(TICKET_TYPE_META[type].category));
 
 export default function TicketCreate() {
     const { useState } = React;
     const [type, setType] = useState<TicketType>('general');
+    const [contestKind, setContestKind] = useState<ContestKind>('official');
+    const [hasDomain, setHasDomain] = useState(false);
     const buildUrl = useBuildUrl();
     useDocumentTitle('创建工单');
     const action = buildUrl('ticket_create');
     const meta = TICKET_TYPE_META[type];
+    const isContest = type === 'contest';
 
     return (
         <div className="hx-page">
@@ -39,31 +43,125 @@ export default function TicketCreate() {
                             value={type}
                             onChange={(event) => setType(event.target.value as TicketType)}
                         >
-                            {GENERAL_TYPES.map((item) => (
+                            {CREATE_TYPES.map((item) => (
                                 <option key={item} value={item}>{TICKET_TYPE_META[item].label}</option>
                             ))}
                         </select>
                     </div>
+
+                    {isContest ? (
+                        <>
+                            <div className="hx-ticket-field">
+                                <label htmlFor="contest-kind">投稿比赛类型</label>
+                                <select
+                                    id="contest-kind"
+                                    name="contestKind"
+                                    className="hx-select"
+                                    value={contestKind}
+                                    onChange={(event) => setContestKind(event.target.value as ContestKind)}
+                                >
+                                    {(Object.keys(CONTEST_KIND_META) as ContestKind[]).map((kind) => (
+                                        <option key={kind} value={kind}>{CONTEST_KIND_META[kind].label}</option>
+                                    ))}
+                                </select>
+                            </div>
+                            {contestKind === 'official' ? (
+                                <div className="hx-ticket-field">
+                                    <label htmlFor="contest-div">难度组别</label>
+                                    <select id="contest-div" name="div" className="hx-select" defaultValue="Div.4">
+                                        {CONTEST_DIVS.map((div) => (
+                                            <option key={div} value={div}>{div}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            ) : (
+                                <div className="hx-ticket-inline-fields">
+                                    <div className="hx-ticket-field">
+                                        <label htmlFor="contest-min">难度下限</label>
+                                        <select id="contest-min" name="difficultyMin" className="hx-select" defaultValue="1">
+                                            {CONTEST_DIFFICULTY_CHOICES.map((level) => (
+                                                <option key={level} value={level}>{DIFFICULTY_LABELS[level]}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="hx-ticket-field">
+                                        <label htmlFor="contest-max">难度上限</label>
+                                        <select id="contest-max" name="difficultyMax" className="hx-select" defaultValue="5">
+                                            {CONTEST_DIFFICULTY_CHOICES.map((level) => (
+                                                <option key={level} value={level}>{DIFFICULTY_LABELS[level]}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                </div>
+                            )}
+                            <div className="hx-ticket-inline-fields">
+                                <div className="hx-ticket-field">
+                                    <label htmlFor="contest-wx">微信（可选）</label>
+                                    <input id="contest-wx" name="contactWx" className="hx-input" maxLength={120} />
+                                </div>
+                                <div className="hx-ticket-field">
+                                    <label htmlFor="contest-qq">QQ（可选）</label>
+                                    <input id="contest-qq" name="contactQq" className="hx-input" maxLength={120} />
+                                </div>
+                            </div>
+                            <div className="hx-ticket-field">
+                                <label htmlFor="contest-date">计划比赛日期（可选）</label>
+                                <input id="contest-date" type="date" name="contestDate" className="hx-input" />
+                            </div>
+                            <div className="hx-ticket-field">
+                                <label htmlFor="contest-progress">比赛完成程度</label>
+                                <textarea
+                                    id="contest-progress"
+                                    name="progress"
+                                    className="hx-textarea"
+                                    rows={3}
+                                    required
+                                    placeholder="例如：已有完整想法，题目正在准备"
+                                />
+                            </div>
+                            <label className="hx-ticket-checkbox">
+                                <input
+                                    type="checkbox"
+                                    checked={hasDomain}
+                                    onChange={(event) => setHasDomain(event.target.checked)}
+                                />
+                                已经有域
+                            </label>
+                            {hasDomain ? (
+                                <div className="hx-ticket-field">
+                                    <label htmlFor="contest-domain">域的位置</label>
+                                    <input
+                                        id="contest-domain"
+                                        name="domainPosition"
+                                        className="hx-input"
+                                        required
+                                        placeholder="已有域的标识或链接"
+                                    />
+                                </div>
+                            ) : null}
+                        </>
+                    ) : null}
+
                     <div className="hx-ticket-field">
-                        <label htmlFor="ticket-title">工单标题</label>
+                        <label htmlFor="ticket-title">{isContest ? '比赛名称' : '工单标题'}</label>
                         <input
                             id="ticket-title"
                             name="title"
                             className="hx-input"
                             maxLength={120}
                             required
-                            placeholder="用一句话说明问题"
+                            placeholder={isContest ? '填写比赛名称' : '用一句话说明问题'}
                         />
                     </div>
                     <div className="hx-ticket-field">
-                        <label htmlFor="ticket-content">工单描述</label>
+                        <label htmlFor="ticket-content">{isContest ? '申请比赛的想法' : '工单描述'}</label>
                         <textarea
                             id="ticket-content"
                             name="content"
                             className="hx-textarea"
                             rows={8}
                             required
-                            placeholder="详细描述你的问题或建议（支持 Markdown）"
+                            placeholder={isContest ? '说明比赛的主题、题量、面向人群等' : '详细描述你的问题或建议（支持 Markdown）'}
                         />
                     </div>
                     <div className="hx-ticket-form-actions">

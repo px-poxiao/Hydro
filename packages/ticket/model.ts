@@ -22,7 +22,9 @@ export interface ContestTicketInfo {
     contactWx?: string;
     contactQq?: string;
     progress?: string;
+    hasDomain?: boolean;
     domainPosition?: string;
+    contestDate?: string;
     steps: Record<string, boolean>;
 }
 

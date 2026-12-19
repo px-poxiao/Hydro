@@ -2,7 +2,9 @@ import {
     ForbiddenError, Handler, param, PRIV, Types, ValidationError,
 } from 'hydrooj';
 import { TicketModel } from '../model';
-import { TICKET_TYPE_META, TicketType } from '../shared';
+import {
+    CONTEST_DIFFICULTY_CHOICES, CONTEST_DIVS, CONTEST_KIND_META, CONTEST_STEPS, TICKET_TYPE_META, TicketType,
+} from '../shared';
 
 export class TicketCreateHandler extends Handler {
     async get() {
@@ -13,10 +15,25 @@ export class TicketCreateHandler extends Handler {
     @param('type', Types.String)
     @param('title', Types.String)
     @param('content', Types.Content)
-    async postCreate(domainId: string, type: string, title: string, content: string) {
+    @param('contestKind', Types.String, true)
+    @param('div', Types.String, true)
+    @param('difficultyMin', Types.Int, true)
+    @param('difficultyMax', Types.Int, true)
+    @param('progress', Types.String, true)
+    @param('contactWx', Types.String, true)
+    @param('contactQq', Types.String, true)
+    @param('hasDomain', Types.Boolean, true)
+    @param('domainPosition', Types.String, true)
+    @param('contestDate', Types.Date, true)
+    async postCreate(
+        domainId: string, type: string, title: string, content: string,
+        contestKind?: string, div?: string, difficultyMin?: number, difficultyMax?: number,
+        progress?: string, contactWx?: string, contactQq?: string,
+        hasDomain?: boolean, domainPosition?: string, contestDate?: string,
+    ) {
         const meta = TICKET_TYPE_META[type as TicketType];
         if (!meta) throw new ValidationError('type');
-        if (meta.category !== 'general') throw new ValidationError('type');
+        if (!['general', 'contest'].includes(meta.category)) throw new ValidationError('type');
         const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
         const permissionKey = TicketModel.permissionKey(type as TicketType);
         if (!isAdmin && await TicketModel.isRevoked(this.user._id, permissionKey)) {
@@ -24,12 +41,48 @@ export class TicketCreateHandler extends Handler {
         }
         const ticketTitle = String(title || '').trim();
         if (!ticketTitle || ticketTitle.length > 120) throw new ValidationError('title');
+
+        let contest: any;
+        let status = 'pending';
+        if (meta.category === 'contest') {
+            if (!contestKind || !CONTEST_KIND_META[contestKind as keyof typeof CONTEST_KIND_META]) {
+                throw new ValidationError('contestKind');
+            }
+            const info: any = {
+                kind: contestKind,
+                progress: String(progress || '').trim(),
+                contactWx: String(contactWx || '').trim(),
+                contactQq: String(contactQq || '').trim(),
+                hasDomain: !!hasDomain,
+                domainPosition: String(domainPosition || '').trim(),
+                contestDate: contestDate || '',
+                steps: Object.fromEntries(CONTEST_STEPS.map((item) => [item.key, false])),
+            };
+            if (!info.progress) throw new ValidationError('progress');
+            if (contestKind === 'official') {
+                if (!CONTEST_DIVS.includes(div as any)) throw new ValidationError('div');
+                info.div = div;
+            } else {
+                if (!CONTEST_DIFFICULTY_CHOICES.includes(difficultyMin as number)
+                    || !CONTEST_DIFFICULTY_CHOICES.includes(difficultyMax as number)) {
+                    throw new ValidationError('difficulty');
+                }
+                if (difficultyMin! > difficultyMax!) throw new ValidationError('difficulty');
+                info.difficultyMin = difficultyMin;
+                info.difficultyMax = difficultyMax;
+            }
+            if (info.hasDomain && !info.domainPosition) throw new ValidationError('domainPosition');
+            contest = info;
+            status = 'applying';
+        }
+
         const tid = await TicketModel.add({
             type: type as TicketType,
             title: ticketTitle,
             content,
             owner: this.user._id,
-            status: 'pending',
+            status,
+            ...(contest ? { contest } : {}),
         });
         await TicketModel.notifyManagers(
             `新的工单 [${tid}](/ticket/${tid})（${meta.label}）已提交。`,

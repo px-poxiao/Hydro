@@ -3,7 +3,7 @@ import {
 } from '@hydrooj/ui-next';
 import '../styles.css';
 import {
-    CATEGORY_META, TICKET_TYPE_META, TicketType, statusMeta, statusesFor,
+    CATEGORY_META, CONTEST_KIND_META, DIFFICULTY_LABELS, TICKET_TYPE_META, TicketType, statusMeta, statusesFor,
 } from '../../shared';
 
 interface TicketReply {
@@ -104,6 +104,55 @@ export default function TicketDetail() {
             <section className="hx-card hx-ticket-content">
                 <Markdown>{tdoc.content}</Markdown>
             </section>
+
+            {tdoc.contest ? (
+                <section className="hx-card hx-ticket-contest-info">
+                    <h2 className="hx-ticket-section-title">比赛信息</h2>
+                    <dl className="hx-ticket-info-grid">
+                        <dt>投稿类型</dt>
+                        <dd>{CONTEST_KIND_META[tdoc.contest.kind as keyof typeof CONTEST_KIND_META]?.label || tdoc.contest.kind}</dd>
+                        {tdoc.contest.kind === 'official' ? (
+                            <>
+                                <dt>难度组别</dt>
+                                <dd>{tdoc.contest.div}</dd>
+                            </>
+                        ) : (
+                            <>
+                                <dt>难度范围</dt>
+                                <dd>
+                                    {DIFFICULTY_LABELS[tdoc.contest.difficultyMin]} ~ {DIFFICULTY_LABELS[tdoc.contest.difficultyMax]}
+                                </dd>
+                            </>
+                        )}
+                        <dt>完成程度</dt>
+                        <dd>{tdoc.contest.progress || '-'}</dd>
+                        {tdoc.contest.contactWx ? (
+                            <>
+                                <dt>微信</dt>
+                                <dd>{tdoc.contest.contactWx}</dd>
+                            </>
+                        ) : null}
+                        {tdoc.contest.contactQq ? (
+                            <>
+                                <dt>QQ</dt>
+                                <dd>{tdoc.contest.contactQq}</dd>
+                            </>
+                        ) : null}
+                        {tdoc.contest.hasDomain ? (
+                            <>
+                                <dt>已有域</dt>
+                                <dd>{tdoc.contest.domainPosition}</dd>
+                            </>
+                        ) : null}
+                        {tdoc.contest.contestDate ? (
+                            <>
+                                <dt>计划比赛日期</dt>
+                                <dd>{tdoc.contest.contestDate}</dd>
+                            </>
+                        ) : null}
+                    </dl>
+                </section>
+            ) : null}
 
             {(tdoc.replies || []).length > 0 ? (
                 <section className="hx-card hx-ticket-replies">

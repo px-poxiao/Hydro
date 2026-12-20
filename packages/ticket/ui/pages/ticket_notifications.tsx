@@ -32,13 +32,17 @@ function highlightStatuses(content: string, ticketType?: TicketType) {
     if (!ticketType) return content;
     const scope = ticketType === 'contest' ? 'contest' : 'general';
     const statusMap = ticketType === 'contest' ? CONTEST_STATUS_META : GENERAL_STATUS_META;
-    let result = content;
-    for (const [key, meta] of Object.entries(statusMap)) {
-        const link = `[${meta.label}](#ticket-status-${scope}-${key})`;
-        result = result.split(`「${meta.label}」`).join(`「${link}」`);
-        result = result.split(`状态：${meta.label}`).join(`状态：${link}`);
-    }
-    return result;
+    const links = new Map(Object.entries(statusMap).map(([key, meta]) => (
+        [meta.label, `[${meta.label}](#ticket-status-${scope}-${key})`]
+    )));
+    const replaceLabels = (segment: string) => {
+        let result = segment;
+        for (const [label, link] of links) result = result.split(label).join(link);
+        return result;
+    };
+    return content
+        .replace(/「([^」]*)」/g, (_match, inner: string) => `「${replaceLabels(inner)}」`)
+        .replace(/状态：([^。\n]*)/g, (_match, inner: string) => `状态：${replaceLabels(inner)}`);
 }
 
 export default function TicketNotifications() {

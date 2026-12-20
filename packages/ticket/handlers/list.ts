@@ -30,9 +30,13 @@ export class TicketMainHandler extends Handler {
         if (selectedTypes.length) conditions.push({ type: { $in: selectedTypes } });
         const statusConditions = selectedStatuses.map((item) => {
             const [scope, key] = item.split(':');
-            return scope === 'general'
-                ? { type: { $ne: 'contest' }, status: key }
-                : { type: 'contest', status: key };
+            const typeCondition = scope === 'general' ? { type: { $ne: 'contest' } } : { type: 'contest' };
+            return {
+                $and: [
+                    typeCondition,
+                    { $or: [{ status: key }, { statuses: key }] },
+                ],
+            };
         });
         if (statusConditions.length) {
             conditions.push(statusConditions.length === 1 ? statusConditions[0] : { $or: statusConditions });

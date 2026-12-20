@@ -68,37 +68,55 @@ export class TicketDetailHandler extends Handler {
         const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
         const isOwner = tdoc.owner === this.user._id;
         if (!isAdmin && !isOwner) throw new ForbiddenError('You cannot reply to this ticket.');
-        if (status && !isAdmin) throw new ForbiddenError('Only administrators can change the status.');
-        if (status && !TicketModel.eligibleStatuses(tdoc.type).includes(status)) {
+        const currentStatuses = tdoc.statuses?.length ? tdoc.statuses : [tdoc.status];
+        const requestedStatuses = [...new Set(String(status || '').split(',')
+            .map((item) => item.trim())
+            .filter(Boolean))];
+        if (requestedStatuses.length && !isAdmin) throw new ForbiddenError('Only administrators can change the status.');
+        if (requestedStatuses.some((item) => !TicketModel.eligibleStatuses(tdoc.type).includes(item))) {
+            throw new ValidationError('status');
+        }
+        if (requestedStatuses.filter((item) => item !== 'waiting_update').length > 1) {
             throw new ValidationError('status');
         }
         const text = String(content || '').trim();
-        if (!text && (!isAdmin || !status || status === tdoc.status)) {
+        const statusChanged = requestedStatuses.length > 0 && (
+            requestedStatuses.length !== currentStatuses.length
+            || requestedStatuses.some((item) => !currentStatuses.includes(item))
+        );
+        if (!text && (!isAdmin || !statusChanged)) {
             throw new ValidationError('content');
         }
-        let nextStatus = status;
-        if (!isAdmin && isOwner && tdoc.status === 'replied') nextStatus = 'pending';
-        const silentValue = silent === undefined ? (isAdmin && isOwner) : !!silent;
-        if (text) {
-            await TicketModel.addReply(tdoc._id, this.user._id, text, nextStatus, silentValue);
-            if (isAdmin && tdoc.reminded) {
-                await TicketModel.update(tdoc._id, { reminded: false });
-            }
-        } else {
-            await TicketModel.addReply(tdoc._id, this.user._id, '', nextStatus, silentValue);
-            if (isAdmin && tdoc.reminded) {
-                await TicketModel.update(tdoc._id, { reminded: false });
-            }
+        let nextStatus: string | undefined;
+        let nextStatuses: string[] | undefined;
+        if (statusChanged) {
+            nextStatus = requestedStatuses.find((item) => item === 'completed')
+                || requestedStatuses.find((item) => item !== 'waiting_update' && item === tdoc.status)
+                || requestedStatuses.find((item) => item !== 'waiting_update')
+                || requestedStatuses[0];
+            nextStatuses = [nextStatus, ...requestedStatuses.filter((item) => item !== nextStatus)];
         }
-        if (isAdmin && nextStatus) {
-            await applyTicketCompletion(tdoc, nextStatus, this.user._id);
+        if (!isAdmin && isOwner && tdoc.status === 'replied') {
+            nextStatus = 'pending';
+            nextStatuses = ['pending', ...currentStatuses.filter((item) => item !== 'replied' && item !== 'pending')];
+        }
+        const silentValue = silent === undefined ? (isAdmin && isOwner) : !!silent;
+        await TicketModel.addReply(tdoc._id, this.user._id, text, nextStatus, silentValue, nextStatuses);
+        if (isAdmin && tdoc.reminded) {
+            await TicketModel.update(tdoc._id, { reminded: false });
+        }
+        if (isAdmin && statusChanged && nextStatuses?.includes('completed')) {
+            await applyTicketCompletion(tdoc, 'completed', this.user._id);
         }
 
         const link = `/ticket/${tdoc._id}`;
-        const statusPart = nextStatus ? `，状态：${statusMeta(tdoc.type, nextStatus).label}` : '';
+        const labels = nextStatuses?.length
+            ? nextStatuses.map((item) => statusMeta(tdoc.type, item).label)
+            : [];
+        const statusPart = labels.length ? `，状态：${labels.join('、')}` : '';
         const replyMessage = text
             ? `你的工单 [${tdoc.title}](${link}) 有新的管理员回复${statusPart}。`
-            : `管理员已将你的工单 [${tdoc.title}](${link}) 的状态更改为「${statusMeta(tdoc.type, nextStatus).label}」。`;
+            : `管理员已将你的工单 [${tdoc.title}](${link}) 的状态更改为「${labels.join('、')}」。`;
         if (isAdmin && !isOwner) {
             await TicketModel.notifyUser(tdoc.owner, replyMessage, tdoc._id);
         } else if (isAdmin && isOwner) {
@@ -356,7 +374,7 @@ export class TicketDetailHandler extends Handler {
         if (tdoc.type !== 'contest' || tdoc.status !== 'reviewed') {
             throw new ForbiddenError('Only reviewed contest tickets can be marked as upcoming.');
         }
-        await TicketModel.update(tdoc._id, { status: 'upcoming' });
+        await TicketModel.update(tdoc._id, { status: 'upcoming', statuses: ['upcoming'] });
         const message = `比赛工单 [${tdoc.title}](/ticket/${tdoc._id}) 已标记为即将举办。`;
         if (isAdmin && !isOwner) await TicketModel.notifyUser(tdoc.owner, message, tdoc._id);
         else if (!isAdmin) await TicketModel.notifyManagers(message, tdoc.owner, tdoc._id);

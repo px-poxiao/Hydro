@@ -14,6 +14,7 @@ interface TicketReply {
     uid: number;
     content: string;
     status?: string;
+    statuses?: string[];
     createdAt?: string;
 }
 
@@ -24,6 +25,7 @@ interface TicketDetailData {
     content: string;
     owner: number;
     status: string;
+    statuses?: string[];
     pinned: boolean;
     reminded?: boolean;
     assignee?: number | null;
@@ -79,10 +81,11 @@ function formatRelativeTime(value?: string) {
 }
 
 export default function TicketDetail() {
-    const { useState, useEffect } = React;
+    const { useState, useEffect, useRef } = React;
     const [editing, setEditing] = useState(false);
     const [editContestKind, setEditContestKind] = useState<ContestKind>('official');
     const [toast, setToast] = useState('');
+    const [statusPickerOpen, setStatusPickerOpen] = useState(false);
     useEffect(() => {
         const timer = toast ? setTimeout(() => setToast(''), 2500) : null;
         return () => {
@@ -94,8 +97,20 @@ export default function TicketDetail() {
         tdoc, udict = {}, avatarUrls = {}, isAdmin = false, isOwner = false, recommend, targetState,
         applicantState, canUpcoming = false,
     } = args as unknown as TicketDetailArgs;
+    const [replyStatuses, setReplyStatuses] = useState<string[]>(
+        tdoc?.statuses?.length ? tdoc.statuses : tdoc?.status ? [tdoc.status] : [],
+    );
+    const statusPickerRef = useRef<HTMLDivElement>(null);
     const buildUrl = useBuildUrl();
     useDocumentTitle(`${tdoc.title} - 工单`);
+    useEffect(() => {
+        if (!statusPickerOpen) return undefined;
+        const closeOnOutside = (event: MouseEvent) => {
+            if (!statusPickerRef.current?.contains(event.target as Node)) setStatusPickerOpen(false);
+        };
+        document.addEventListener('mousedown', closeOnOutside);
+        return () => document.removeEventListener('mousedown', closeOnOutside);
+    }, [statusPickerOpen]);
     if (!tdoc) return <Empty>工单不存在。</Empty>;
     const toggleEditing = () => {
         if (!editing) setEditContestKind((tdoc.contest?.kind as ContestKind) || 'official');
@@ -107,7 +122,7 @@ export default function TicketDetail() {
     const canEditTicket = isAdmin || isContestOwner;
     const contestFieldsLocked = isContestOwner && !isAdmin && !['applying', 'waiting'].includes(tdoc.status);
     const categoryMeta = CATEGORY_META[typeMeta.category];
-    const stMeta = statusMeta(tdoc.type, tdoc.status);
+    const currentStatuses = tdoc.statuses?.length ? tdoc.statuses : [tdoc.status];
     const owner = udict[String(tdoc.owner)];
     const ownerName = owner?.displayName || owner?.uname || `#${tdoc.owner}`;
     const assignee = tdoc.assignee ? udict[String(tdoc.assignee)] : null;
@@ -125,17 +140,29 @@ export default function TicketDetail() {
     })();
     const action = buildUrl('ticket_detail', { tid: String(tdoc._id) });
     const allowedStatuses = statusesFor(tdoc.type);
+    const toggleReplyStatus = (status: string) => {
+        setReplyStatuses((previous) => {
+            if (previous.includes(status)) return previous.filter((item) => item !== status);
+            if (status === 'waiting_update') return [...previous, status];
+            const waitingUpdate = previous.filter((item) => item === 'waiting_update');
+            return [...waitingUpdate, status];
+        });
+    };
     const handleReplySubmit = (event: FormEvent<HTMLFormElement>) => {
         const form = event.currentTarget;
         const contentField = form.elements.namedItem('content') as HTMLTextAreaElement | null;
-        const statusField = form.elements.namedItem('status') as HTMLSelectElement | null;
+        const statusField = form.elements.namedItem('status') as HTMLInputElement | null;
         const text = contentField?.value.trim() || '';
         if (text) {
             setToast('已提交回复，正在跳转…');
             return;
         }
-        const nextStatus = statusField?.value || '';
-        if (nextStatus && nextStatus !== tdoc.status) {
+        const nextStatuses = (statusField?.value || '').split(',').filter(Boolean);
+        const statusChanged = nextStatuses.length > 0 && (
+            nextStatuses.length !== currentStatuses.length
+            || nextStatuses.some((item) => !currentStatuses.includes(item))
+        );
+        if (statusChanged) {
             // 仅改变状态时省略 content 字段，服务端会将其视为无评论的状态变更。
             if (contentField) contentField.disabled = true;
             setToast('已提交状态变更，正在跳转…');
@@ -143,7 +170,7 @@ export default function TicketDetail() {
         }
         event.preventDefault();
         if (contentField) {
-            contentField.setCustomValidity('请填写回复内容，或选择一个与当前不同的状态后再提交。');
+            contentField.setCustomValidity('请填写回复内容，或选择不同的状态后再提交。');
             contentField.reportValidity();
             window.setTimeout(() => contentField.setCustomValidity(''), 1000);
         }
@@ -607,14 +634,23 @@ export default function TicketDetail() {
                                                 <span title={formatTime(reply.createdAt)}>
                                                     回复于 {formatRelativeTime(reply.createdAt)}
                                                 </span>
-                                                {reply.status ? (() => {
-                                                    const rsm = statusMeta(tdoc.type, reply.status);
-                                                    return (
-                                                        <span className="hx-tag" style={{ color: rsm.color, background: rsm.bg }}>
-                                                            状态：{rsm.label}
-                                                        </span>
-                                                    );
-                                                })() : null}
+                                                {(() => {
+                                                    const replyStatusList = reply.statuses?.length
+                                                        ? reply.statuses
+                                                        : reply.status ? [reply.status] : [];
+                                                    return replyStatusList.map((status) => {
+                                                        const rsm = statusMeta(tdoc.type, status);
+                                                        return (
+                                                            <span
+                                                                key={status}
+                                                                className="hx-tag"
+                                                                style={{ color: rsm.color, background: rsm.bg }}
+                                                            >
+                                                                状态：{rsm.label}
+                                                            </span>
+                                                        );
+                                                    });
+                                                })()}
                                             </div>
                                         </div>
                                         {reply.content ? (
@@ -642,29 +678,68 @@ export default function TicketDetail() {
                                 />
                                 {isAdmin ? (
                                     <div className="hx-ticket-reply-options">
-                                        <label>
-                                            状态：
-                                            <select name="status" className="hx-select" defaultValue="">
-                                                <option value="">不改变状态</option>
-                                                {allowedStatuses.map((status) => {
-                                                    const meta = statusMeta(tdoc.type, status);
-                                                    return (
-                                                        <option
-                                                            key={status}
-                                                            value={status}
-                                                            style={{ color: meta.color, backgroundColor: meta.bg }}
-                                                        >
-                                                            {meta.label}
-                                                        </option>
-                                                    );
-                                                })}
-                                            </select>
-                                        </label>
+                                        <span className="hx-ticket-reply-status-label">状态：</span>
+                                        <div className="hx-ticket-status-picker" ref={statusPickerRef}>
+                                            <button
+                                                type="button"
+                                                className={`hx-ticket-status-picker-trigger${statusPickerOpen ? ' is-open' : ''}`}
+                                                aria-haspopup="listbox"
+                                                aria-expanded={statusPickerOpen}
+                                                onClick={() => setStatusPickerOpen((value) => !value)}
+                                            >
+                                                <span className="hx-ticket-status-picker-value">
+                                                    {replyStatuses.length ? replyStatuses.map((status, index) => {
+                                                        const meta = statusMeta(tdoc.type, status);
+                                                        return (
+                                                            <React.Fragment key={status}>
+                                                                <span
+                                                                    className="hx-ticket-picked-status"
+                                                                    style={{ color: meta.color }}
+                                                                >
+                                                                    {meta.label}
+                                                                </span>
+                                                                {index < replyStatuses.length - 1 ? (
+                                                                    <span className="hx-ticket-status-sep">、</span>
+                                                                ) : null}
+                                                            </React.Fragment>
+                                                        );
+                                                    }) : (
+                                                        <span className="hx-ticket-status-picker-placeholder">选择状态</span>
+                                                    )}
+                                                </span>
+                                                <span className="hx-ticket-caret" />
+                                            </button>
+                                            {statusPickerOpen ? (
+                                                <div className="hx-ticket-status-menu" role="listbox" aria-label="选择工单状态">
+                                                    {allowedStatuses.map((status) => {
+                                                        const meta = statusMeta(tdoc.type, status);
+                                                        const active = replyStatuses.includes(status);
+                                                        return (
+                                                            <button
+                                                                key={status}
+                                                                type="button"
+                                                                role="option"
+                                                                aria-selected={active}
+                                                                className={`hx-ticket-status-option${active ? ' is-active' : ''}`}
+                                                                style={{ color: meta.color }}
+                                                                onClick={() => toggleReplyStatus(status)}
+                                                            >
+                                                                <span>{meta.label}</span>
+                                                                {active ? (
+                                                                    <span className="hx-ticket-status-option-check" aria-hidden="true">✓</span>
+                                                                ) : null}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            ) : null}
+                                        </div>
+                                        <input type="hidden" name="status" value={replyStatuses.join(',')} />
                                     </div>
                                 ) : null}
                                 {isAdmin ? (
                                     <p className="hx-ticket-hint hx-ticket-reply-hint">
-                                        选择状态后点击「提交回复」即可；不填写内容时只改变状态，并会记录到回复区。管理员回复或改变状态后会自动取消工单的「提醒管理」。
+                                        除「等待更新」外状态只能单选，「等待更新」可与其他状态同时选中；只改变状态时可不填内容，点击「提交回复」生效。管理员回复或改变状态后会自动取消工单的「提醒管理」。
                                     </p>
                                 ) : null}
                                 <div className="hx-ticket-reply-submit">
@@ -681,7 +756,24 @@ export default function TicketDetail() {
                         <dl className="hx-ticket-sidebar-list">
                             <dt>工单状态</dt>
                             <dd>
-                                <span style={{ color: stMeta.color }}>{stMeta.label}</span>
+                                <span className="hx-ticket-sidebar-statuses">
+                                    {currentStatuses.map((status, index) => {
+                                        const meta = statusMeta(tdoc.type, status);
+                                        return (
+                                            <React.Fragment key={status}>
+                                                <span
+                                                    className="hx-ticket-sidebar-status"
+                                                    style={{ color: meta.color }}
+                                                >
+                                                    {meta.label}
+                                                </span>
+                                                {index < currentStatuses.length - 1 ? (
+                                                    <span className="hx-ticket-sidebar-status-sep">、</span>
+                                                ) : null}
+                                            </React.Fragment>
+                                        );
+                                    })}
+                                </span>
                             </dd>
                             <dt>创建者</dt>
                             <dd>

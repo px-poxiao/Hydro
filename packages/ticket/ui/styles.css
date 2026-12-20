@@ -368,7 +368,6 @@
 
 .hx-ticket-detail-page .hx-ticket-reply-card {
     padding: 18px 20px;
-    border-bottom: 3px solid var(--hx-brand);
 }
 
 .hx-ticket-reply-card .hx-ticket-reply-head {
@@ -1454,4 +1453,193 @@
 .hx-ticket-menu-panel {
     max-height: calc(100vh - 160px);
     overflow-y: auto;
+}
+
+.hx-ticket-reply-options {
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.hx-ticket-reply-status-label {
+    padding-top: 7px;
+    white-space: nowrap;
+}
+
+.hx-ticket-status-picker {
+    position: relative;
+    min-width: 260px;
+    max-width: 100%;
+}
+
+.hx-ticket-status-picker-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-height: 36px;
+    box-sizing: border-box;
+    padding: 4px 10px;
+    border: 1px solid var(--hx-line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--hx-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.hx-ticket-status-picker-trigger:hover,
+.hx-ticket-status-picker-trigger.is-open {
+    border-color: var(--hx-brand);
+    box-shadow: 0 0 0 2px rgba(0, 160, 233, 0.12);
+}
+
+.hx-ticket-status-picker-value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    max-width: 520px;
+}
+
+.hx-ticket-status-picker-placeholder {
+    color: var(--hx-text-3);
+}
+
+.hx-ticket-picked-status,
+.hx-ticket-status-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    line-height: 1.6;
+    white-space: nowrap;
+}
+
+.hx-ticket-status-tags {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.hx-ticket-status-menu {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 4px);
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 100%;
+    max-height: 280px;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 4px;
+    border: 1px solid var(--hx-line);
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.hx-ticket-status-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    font-size: 13px;
+}
+
+.hx-ticket-status-option:hover {
+    background: rgba(0, 160, 233, 0.08);
+}
+
+.hx-ticket-status-option.is-active {
+    font-weight: 600;
+}
+
+.hx-ticket-extra-status {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 12px;
+    line-height: 1.5;
+    vertical-align: middle;
+}
+
+.hx-ticket-status-picker-value {
+    gap: 0;
+    font-size: 14px;
+}
+
+.hx-ticket-picked-status {
+    display: inline;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: 14px;
+    line-height: 1.6;
+    white-space: nowrap;
+}
+
+.hx-ticket-status-sep {
+    color: var(--hx-text-3);
+    font-size: 14px;
+}
+
+.hx-ticket-status-option {
+    appearance: none;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.hx-ticket-status-option:hover {
+    background: #f5f7fa;
+}
+
+.hx-ticket-status-option.is-active {
+    background: transparent;
+    font-weight: 600;
+}
+
+.hx-ticket-status-option-check {
+    margin-left: auto;
+    font-weight: 700;
+}
+
+.hx-ticket-sidebar-statuses {
+    display: inline;
+}
+
+.hx-ticket-sidebar-status {
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.hx-ticket-sidebar-status-sep {
+    color: var(--hx-text-3);
+    font-size: 17px;
+}
+
+.hx-ticket-status-option:focus {
+    outline: none;
+}
+
+.hx-ticket-status-option:focus-visible {
+    outline: 1px solid currentColor;
+    outline-offset: -1px;
+}
+
+.hx-ticket-status-menu {
+    font-size: 14px;
 }

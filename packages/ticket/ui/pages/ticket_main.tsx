@@ -14,6 +14,7 @@ interface TicketItem {
     title: string;
     owner: number;
     status: string;
+    statuses?: string[];
     pinned: boolean;
     reminded?: boolean;
     createdAt?: string;
@@ -114,6 +115,8 @@ function TicketRow({ ticket, owner }: {
     owner?: { uname?: string, displayName?: string };
 }) {
     const stMeta = statusMeta(ticket.type, ticket.status);
+    const statuses = ticket.statuses?.length ? ticket.statuses : [ticket.status];
+    const extraStatuses = statuses.filter((status) => status !== ticket.status);
     const ownerName = owner?.displayName || owner?.uname || `#${ticket.owner}`;
     return (
         <Link
@@ -121,7 +124,7 @@ function TicketRow({ ticket, owner }: {
             params={{ tid: String(ticket._id) }}
             className="hx-ticket-row"
             style={{ backgroundColor: stMeta.bg }}
-            title={stMeta.label}
+            title={statuses.map((status) => statusMeta(ticket.type, status).label).join('、')}
         >
             <span className="hx-ticket-row-body">
                 <span className="hx-ticket-row-main">
@@ -134,7 +137,21 @@ function TicketRow({ ticket, owner }: {
                         </span>
                         {ticket.pinned ? <span className="hx-ticket-pin">置顶</span> : null}
                     </span>
-                    <span className="hx-ticket-row-category">{ticketTypeLabel(ticket)}</span>
+                    <span className="hx-ticket-row-category">
+                        {ticketTypeLabel(ticket)}
+                        {extraStatuses.map((status) => {
+                            const meta = statusMeta(ticket.type, status);
+                            return (
+                                <span
+                                    key={status}
+                                    className="hx-ticket-extra-status"
+                                    style={{ color: meta.color, backgroundColor: meta.bg }}
+                                >
+                                    {meta.label}
+                                </span>
+                            );
+                        })}
+                    </span>
                 </span>
                 <span className="hx-ticket-row-side">
                     <span className="hx-ticket-row-meta">

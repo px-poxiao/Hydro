@@ -11,6 +11,7 @@ export interface TicketReply {
     uid: number;
     content: string;
     status?: string;
+    statuses?: string[];
     silent?: boolean;
     createdAt: Date;
 }
@@ -57,6 +58,7 @@ export interface TicketDoc {
     content: string;
     owner: number;
     status: string;
+    statuses?: string[];
     pinned: boolean;
     reminded: boolean;
     assignee?: number | null;
@@ -141,8 +143,10 @@ export class TicketModel {
             replies: [],
             createdAt: now,
             updatedAt: now,
+            statuses: [input.status],
             ...input,
         };
+        if (!doc.statuses?.length) doc.statuses = [doc.status];
         await coll.insertOne(doc);
         return doc._id;
     }
@@ -194,17 +198,21 @@ export class TicketModel {
         await coll.updateOne({ _id: id }, { $set: { ...$set, updatedAt: new Date() } });
     }
 
-    static async addReply(id: ObjectId, uid: number, content: string, status?: string, silent?: boolean) {
+    static async addReply(
+        id: ObjectId, uid: number, content: string, status?: string, silent?: boolean, statuses?: string[],
+    ) {
         const reply: TicketReply = {
             _id: new ObjectId(),
             uid,
             content,
             status,
+            statuses,
             silent,
             createdAt: new Date(),
         };
         const $set: Record<string, any> = { updatedAt: reply.createdAt };
         if (status) $set.status = status;
+        if (statuses?.length) $set.statuses = statuses;
         await coll.updateOne({ _id: id }, { $push: { replies: reply }, $set } as any);
         return reply;
     }
@@ -268,7 +276,7 @@ export class TicketModel {
         if (closeAllTickets) {
             await coll.updateMany(
                 { owner: uid, status: { $ne: 'closed' } },
-                { $set: { status: 'closed', updatedAt: now } },
+                { $set: { status: 'closed', statuses: ['closed'], updatedAt: now } },
             );
         }
     }

@@ -789,7 +789,9 @@ export default function TicketDetail() {
                                                     <span className={`hx-ticket-status-activity-actor${rootUserClass(actor)}`}>
                                                         {actorName}
                                                     </span>
-                                                    {entry.text ? <span>{entry.text}</span> : (
+                                                    {entry.text ? (
+                                                        <span className="hx-ticket-status-activity-text">{entry.text}</span>
+                                                    ) : (
                                                         <>
                                                             <span>将工单状态设置为</span>
                                                             {toList.length ? toList.map((status, statusIndex) => {

@@ -1829,6 +1829,10 @@
     font-size: 12px;
 }
 
+.hx-ticket-status-activity-text {
+    color: var(--hx-purple);
+}
+
 .hx-ticket-status-activity {
     padding: 8px 6px 8px 22px;
 }

@@ -392,6 +392,7 @@ export class TicketModel {
             docId: doc._id.toHexString(),
             owner: doc.owner as number | undefined,
             ownerUname: udoc?.uname || '',
+            ownerRole: udoc?.role || '',
             title: (doc as any).title || ((doc as any).docType === DocumentModel.TYPE_PROBLEM_SOLUTION ? '题解' : ''),
         };
     }

@@ -47,9 +47,13 @@ interface TicketDetailData {
     user?: any;
 }
 
+function rootUserClass(user?: { role?: string } | null) {
+    return user?.role === 'root' ? ' hx-user-root' : '';
+}
+
 interface TicketDetailArgs {
     tdoc: TicketDetailData;
-    udict?: Record<string, { uname?: string, displayName?: string }>;
+    udict?: Record<string, { uname?: string, displayName?: string, role?: string }>;
     avatarUrls?: Record<string, string>;
     isAdmin?: boolean;
     isOwner?: boolean;
@@ -646,10 +650,12 @@ export default function TicketDetail() {
                                     <dd>{tdoc.article.docId}</dd>
                                     <dt>作者</dt>
                                     <dd>
-                                        {udict[String(tdoc.article.owner)]?.displayName
-                                            || tdoc.article.ownerUname
-                                            || udict[String(tdoc.article.owner)]?.uname
-                                            || `#${tdoc.article.owner}`}
+                                        <span className={rootUserClass(udict[String(tdoc.article.owner)]).trim() || undefined}>
+                                            {udict[String(tdoc.article.owner)]?.displayName
+                                                || tdoc.article.ownerUname
+                                                || udict[String(tdoc.article.owner)]?.uname
+                                                || `#${tdoc.article.owner}`}
+                                        </span>
                                         （ID: {tdoc.article.owner}）
                                     </dd>
                                     {tdoc.article.title ? (
@@ -675,10 +681,12 @@ export default function TicketDetail() {
                                 <dl className="hx-ticket-info-grid">
                                     <dt>关联用户</dt>
                                     <dd>
-                                        {udict[String(tdoc.user.targetUid)]?.displayName
-                                            || tdoc.user.targetUname
-                                            || udict[String(tdoc.user.targetUid)]?.uname
-                                            || `#${tdoc.user.targetUid}`}
+                                        <span className={rootUserClass(udict[String(tdoc.user.targetUid)]).trim() || undefined}>
+                                            {udict[String(tdoc.user.targetUid)]?.displayName
+                                                || tdoc.user.targetUname
+                                                || udict[String(tdoc.user.targetUid)]?.uname
+                                                || `#${tdoc.user.targetUid}`}
+                                        </span>
                                         （ID: {tdoc.user.targetUid}）
                                     </dd>
                                     <dt>申请用户状态</dt>
@@ -744,7 +752,7 @@ export default function TicketDetail() {
                                             />
                                             <div className="hx-ticket-status-activity-body">
                                                 <div className="hx-ticket-status-activity-main">
-                                                    <span className="hx-ticket-status-activity-actor">
+                                                    <span className={`hx-ticket-status-activity-actor${rootUserClass(actor)}`}>
                                                         {actorName}
                                                     </span>
                                                     <span>将工单状态设置为</span>
@@ -781,7 +789,7 @@ export default function TicketDetail() {
                                                 size={36}
                                             />
                                             <div className="hx-ticket-reply-meta">
-                                                <b className="hx-ticket-reply-author">
+                                                <b className={`hx-ticket-reply-author${rootUserClass(author)}`}>
                                                     {author?.displayName || author?.uname || `#${reply.uid}`}
                                                 </b>
                                                 <span title={formatTime(reply.createdAt)}>
@@ -949,11 +957,13 @@ export default function TicketDetail() {
                                         }}
                                         size={26}
                                     />
-                                    <span>{ownerName}</span>
+                                    <span className={rootUserClass(owner).trim() || undefined}>{ownerName}</span>
                                 </span>
                             </dd>
                             <dt>责任人</dt>
-                            <dd>{assigneeName}</dd>
+                            <dd>
+                                <span className={rootUserClass(assignee).trim() || undefined}>{assigneeName}</span>
+                            </dd>
                             <dt>工单类型</dt>
                             <dd>
                                 <span style={{ color: typeColor }}>{typeDisplay}</span>

@@ -27,12 +27,16 @@ interface TicketItem {
     };
 }
 
+function rootUserClass(user?: { role?: string } | null) {
+    return user?.role === 'root' ? ' hx-user-root' : '';
+}
+
 interface TicketListArgs {
     docs?: TicketItem[];
     count?: number;
     page?: number;
     pageCount?: number;
-    udict?: Record<string, { uname?: string, displayName?: string }>;
+    udict?: Record<string, { uname?: string, displayName?: string, role?: string }>;
     isAdmin?: boolean;
     mine?: boolean;
     types?: string[];
@@ -112,7 +116,7 @@ function ClockIcon() {
 
 function TicketRow({ ticket, owner }: {
     ticket: TicketItem;
-    owner?: { uname?: string, displayName?: string };
+    owner?: { uname?: string, displayName?: string, role?: string };
 }) {
     const stMeta = statusMeta(ticket.type, ticket.status);
     const statuses = ticket.statuses?.length ? ticket.statuses : [ticket.status];
@@ -167,7 +171,7 @@ function TicketRow({ ticket, owner }: {
                 </span>
                 <span className="hx-ticket-row-side">
                     <span className="hx-ticket-row-meta">
-                        <span className="hx-ticket-row-owner">{ownerName}</span>
+                        <span className={`hx-ticket-row-owner${rootUserClass(owner)}`}>{ownerName}</span>
                         <ClockIcon />
                         <span>申请时间 {formatDateTime(ticket.createdAt || ticket.updatedAt)}</span>
                     </span>

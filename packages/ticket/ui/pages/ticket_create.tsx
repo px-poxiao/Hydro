@@ -21,8 +21,13 @@ interface TargetUserInfo {
 interface ArticleInfo {
     owner: number;
     uname: string;
+    role?: string;
     docId: string;
     title?: string;
+}
+
+function rootUserClass(user?: { role?: string } | null) {
+    return user?.role === 'root' ? ' hx-user-root' : '';
 }
 
 export default function TicketCreate() {
@@ -265,7 +270,7 @@ export default function TicketCreate() {
                                 />
                                 {articleInfo ? (
                                     <p className="hx-ticket-hint">
-                                        作者：{articleInfo.uname}（ID: {articleInfo.owner}）
+                                        作者：<span className={rootUserClass(articleInfo).trim() || undefined}>{articleInfo.uname}</span>（ID: {articleInfo.owner}）
                                         {articleInfo.title ? ` · ${articleInfo.title}` : ''}
                                     </p>
                                 ) : null}

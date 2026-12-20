@@ -1841,3 +1841,38 @@
 .hx-ticket-info-grid dd {
     color: var(--hx-text);
 }
+
+.hx-ticket-content-body .hx-markdown {
+    font-size: 16px;
+}
+
+.hx-ticket-content-body .hx-markdown h1 {
+    font-size: 23.5px;
+}
+
+.hx-ticket-content-body .hx-markdown h2 {
+    font-size: 20.25px;
+}
+
+.hx-ticket-content-body .hx-markdown h3 {
+    font-size: 18px;
+}
+
+.hx-ticket-content-body .hx-markdown h4 {
+    font-size: 16.5px;
+}
+
+.hx-ticket-info-grid {
+    font-size: 16px;
+}
+
+.hx-ticket-status-activity-actor {
+    display: inline;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--hx-text);
+    font-size: inherit;
+    line-height: inherit;
+    font-weight: 700;
+}

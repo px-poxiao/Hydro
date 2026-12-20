@@ -6,7 +6,7 @@ import {
     Link, React, useBuildUrl, useDocumentTitle,
 } from '@hydrooj/ui-next';
 import {
-    CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, ContestKind,
+    CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_META, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, ContestKind,
     DIFFICULTY_LABELS, OFFICIAL_CONTEST_KINDS, TICKET_TYPE_META, TICKET_TYPES, TicketType,
     USER_PERMISSION_ITEMS,
 } from '../../shared';
@@ -167,10 +167,20 @@ export default function TicketCreate() {
                                     name="contestKind"
                                     className="hx-select"
                                     value={contestKind}
+                                    style={{ color: CONTEST_KIND_META[contestKind]?.color }}
                                     onChange={(event) => setContestKind(event.target.value as ContestKind)}
                                 >
                                     {(Object.keys(CONTEST_KIND_META) as ContestKind[]).map((kind) => (
-                                        <option key={kind} value={kind}>{CONTEST_KIND_META[kind].label}</option>
+                                        <option
+                                            key={kind}
+                                            value={kind}
+                                            style={{
+                                                color: CONTEST_KIND_META[kind].color,
+                                                backgroundColor: CONTEST_KIND_META[kind].bg,
+                                            }}
+                                        >
+                                            {CONTEST_KIND_META[kind].label}
+                                        </option>
                                     ))}
                                 </select>
                             </div>
@@ -179,7 +189,16 @@ export default function TicketCreate() {
                                     <label htmlFor="contest-div">难度组别</label>
                                     <select id="contest-div" name="div" className="hx-select" defaultValue="Div.4">
                                         {CONTEST_DIV_OPTIONS.map((div) => (
-                                            <option key={div} value={div}>{div}</option>
+                                            <option
+                                                key={div}
+                                                value={div}
+                                                style={CONTEST_DIV_META[div] ? {
+                                                    color: CONTEST_DIV_META[div].color,
+                                                    backgroundColor: CONTEST_DIV_META[div].bg,
+                                                } : undefined}
+                                            >
+                                                {div}
+                                            </option>
                                         ))}
                                     </select>
                                 </div>

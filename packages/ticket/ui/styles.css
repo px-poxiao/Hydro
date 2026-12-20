@@ -1674,3 +1674,17 @@
     top: auto;
     bottom: calc(100% + 4px);
 }
+
+.hx-ticket-content .hx-ticket-section-title {
+    font-size: 24px;
+}
+
+.hx-ticket-content-body {
+    font-size: 16px;
+    line-height: 1.75;
+}
+
+.hx-ticket-info-grid {
+    gap: 10px 16px;
+    font-size: 16px;
+}

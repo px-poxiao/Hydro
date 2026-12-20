@@ -83,11 +83,19 @@ export function statusesFor(type: TicketType): string[] {
 
 /* Contest tickets */
 export type ContestKind = 'official' | 'provincial' | 'team' | 'personal';
-export const CONTEST_KIND_META: Record<ContestKind, { label: string }> = {
-    official: { label: '官方比赛' },
-    provincial: { label: '省选模拟赛' },
-    team: { label: '团队公开赛' },
-    personal: { label: '个人公开赛' },
+export const CONTEST_KIND_META: Record<ContestKind, { label: string } & ColorMeta> = {
+    official: { label: '官方比赛', color: '#1565c0', bg: '#e3f2fd' },
+    provincial: { label: '省选模拟赛', color: '#00796b', bg: '#e0f2f1' },
+    team: { label: '团队公开赛', color: '#6a1b9a', bg: '#f3e5f5' },
+    personal: { label: '个人公开赛', color: '#c2185b', bg: '#fce4ec' },
+};
+
+export const CONTEST_DIV_META: Record<string, ColorMeta> = {
+    'Div.1': { color: '#c62828', bg: '#fdeaea' },
+    'Div.2': { color: '#ef6c00', bg: '#fff0e0' },
+    'Div.3': { color: '#1565c0', bg: '#e3f2fd' },
+    'Div.4': { color: '#2e7d32', bg: '#e7f5e9' },
+    省选模拟赛: { color: '#6a1b9a', bg: '#f3e5f5' },
 };
 export const OFFICIAL_CONTEST_KINDS: ContestKind[] = ['official', 'provincial'];
 export const CONTEST_DIVS = ['Div.1', 'Div.2', 'Div.3', 'Div.4'] as const;

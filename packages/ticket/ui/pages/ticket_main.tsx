@@ -117,6 +117,9 @@ function TicketRow({ ticket, owner }: {
     const stMeta = statusMeta(ticket.type, ticket.status);
     const statuses = ticket.statuses?.length ? ticket.statuses : [ticket.status];
     const extraStatuses = statuses.filter((status) => status !== ticket.status);
+    const typeColor = ticket.type === 'contest' && ticket.contest?.kind
+        ? (CONTEST_KIND_META[ticket.contest.kind]?.color || CATEGORY_META.contest.color)
+        : CATEGORY_META[TICKET_TYPE_META[ticket.type].category].color;
     const ownerName = owner?.displayName || owner?.uname || `#${ticket.owner}`;
     return (
         <Link
@@ -137,7 +140,7 @@ function TicketRow({ ticket, owner }: {
                         </span>
                         {ticket.pinned ? <span className="hx-ticket-pin">置顶</span> : null}
                     </span>
-                    <span className="hx-ticket-row-category">
+                    <span className="hx-ticket-row-category" style={{ color: typeColor }}>
                         {ticketTypeLabel(ticket)}
                         {extraStatuses.map((status) => {
                             const meta = statusMeta(ticket.type, status);

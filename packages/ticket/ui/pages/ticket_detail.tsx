@@ -5,7 +5,7 @@ import {
     Avatar, Empty, Link, Markdown, React, useBuildUrl, useDocumentTitle, usePageData,
 } from '@hydrooj/ui-next';
 import {
-    CATEGORY_META, CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, ContestKind,
+    CATEGORY_META, CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_META, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, ContestKind,
     COOLDOWN_OPTIONS, DIFFICULTY_LABELS, OFFICIAL_CONTEST_KINDS, statusesFor, statusMeta,
     TICKET_TYPE_META, TICKET_TYPES, TicketType, USER_PERMISSION_ITEMS } from '../../shared';
 
@@ -141,6 +141,13 @@ export default function TicketDetail() {
             ? typeMeta.label
             : `${categoryMeta.label} - ${typeMeta.label}`;
     })();
+    const contestKindMeta = tdoc.type === 'contest' && tdoc.contest?.kind
+        ? CONTEST_KIND_META[tdoc.contest.kind as ContestKind]
+        : null;
+    const contestDivMeta = tdoc.type === 'contest' && tdoc.contest?.div
+        ? CONTEST_DIV_META[tdoc.contest.div]
+        : null;
+    const typeColor = contestKindMeta?.color || categoryMeta.color;
     const action = buildUrl('ticket_detail', { tid: String(tdoc._id) });
     const allowedStatuses = statusesFor(tdoc.type);
     const openStatusPicker = () => {
@@ -325,10 +332,20 @@ export default function TicketDetail() {
                                                     className="hx-select"
                                                     value={editContestKind}
                                                     disabled={contestFieldsLocked}
+                                                    style={{ color: CONTEST_KIND_META[editContestKind]?.color }}
                                                     onChange={(event) => setEditContestKind(event.target.value as ContestKind)}
                                                 >
                                                     {(Object.keys(CONTEST_KIND_META) as Array<keyof typeof CONTEST_KIND_META>).map((kind) => (
-                                                        <option key={kind} value={kind}>{CONTEST_KIND_META[kind].label}</option>
+                                                        <option
+                                                            key={kind}
+                                                            value={kind}
+                                                            style={{
+                                                                color: CONTEST_KIND_META[kind].color,
+                                                                backgroundColor: CONTEST_KIND_META[kind].bg,
+                                                            }}
+                                                        >
+                                                            {CONTEST_KIND_META[kind].label}
+                                                        </option>
                                                     ))}
                                                 </select>
                                             </div>
@@ -343,7 +360,16 @@ export default function TicketDetail() {
                                                         disabled={contestFieldsLocked}
                                                     >
                                                         {CONTEST_DIV_OPTIONS.map((div) => (
-                                                            <option key={div} value={div}>{div}</option>
+                                                            <option
+                                                                key={div}
+                                                                value={div}
+                                                                style={CONTEST_DIV_META[div] ? {
+                                                                    color: CONTEST_DIV_META[div].color,
+                                                                    backgroundColor: CONTEST_DIV_META[div].bg,
+                                                                } : undefined}
+                                                            >
+                                                                {div}
+                                                            </option>
                                                         ))}
                                                     </select>
                                                 </div>
@@ -516,16 +542,20 @@ export default function TicketDetail() {
                             <div className="hx-ticket-content-subsection">
                                 <dl className="hx-ticket-info-grid">
                                     <dt>投稿类型</dt>
-                                    <dd>{CONTEST_KIND_META[tdoc.contest.kind as keyof typeof CONTEST_KIND_META]?.label || tdoc.contest.kind}</dd>
+                                    <dd style={contestKindMeta ? { color: contestKindMeta.color } : undefined}>
+                                        {contestKindMeta?.label || tdoc.contest.kind}
+                                    </dd>
                                     {OFFICIAL_CONTEST_KINDS.includes(tdoc.contest.kind) ? (
                                         <>
                                             <dt>难度组别</dt>
-                                            <dd>{tdoc.contest.div}</dd>
+                                            <dd style={contestDivMeta ? { color: contestDivMeta.color } : undefined}>
+                                                {tdoc.contest.div}
+                                            </dd>
                                         </>
                                     ) : (
                                         <>
                                             <dt>难度范围</dt>
-                                            <dd>
+                                            <dd style={contestKindMeta ? { color: contestKindMeta.color } : undefined}>
                                                 {DIFFICULTY_LABELS[tdoc.contest.difficultyMin]} ~ {DIFFICULTY_LABELS[tdoc.contest.difficultyMax]}
                                             </dd>
                                         </>
@@ -819,7 +849,7 @@ export default function TicketDetail() {
                             <dd>{assigneeName}</dd>
                             <dt>工单类型</dt>
                             <dd>
-                                <span style={{ color: categoryMeta.color }}>{typeDisplay}</span>
+                                <span style={{ color: typeColor }}>{typeDisplay}</span>
                             </dd>
                             <dt>创建时间</dt>
                             <dd>{formatTime(tdoc.createdAt)}</dd>

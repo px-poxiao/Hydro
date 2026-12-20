@@ -156,7 +156,8 @@ export default function TicketMain() {
     } = args as TicketListArgs;
     const buildUrl = useBuildUrl();
     useDocumentTitle('工单列表');
-    const activeFilterCount = types.length + (status ? 1 : 0) + (order === 'asc' ? 1 : 0);
+    const statusList = String(status || '').split(',').map((item) => item.trim()).filter(Boolean);
+    const activeFilterCount = types.length + statusList.length + (order === 'asc' ? 1 : 0);
     const hasFilters = activeFilterCount > 0;
     const emptyText = (mine || hasFilters || q) ? '暂无符合条件的工单。' : '还没有工单。';
 
@@ -173,6 +174,7 @@ export default function TicketMain() {
                         >
                             {mine ? <input type="hidden" name="mine" value="1" /> : null}
                             {types.length ? <input type="hidden" name="types" value={types.join(',')} /> : null}
+                            {statusList.length ? <input type="hidden" name="status" value={statusList.join(',')} /> : null}
                             <div className="hx-ticket-search">
                                 <input
                                     name="q"
@@ -233,47 +235,72 @@ export default function TicketMain() {
                                             ))}
                                         </div>
                                     </div>
+                                    <div className="hx-ticket-menu-section">
+                                        <span className="hx-ticket-menu-label">状态（可多选）</span>
+                                        <div className="hx-ticket-status-groups">
+                                            <div className="hx-ticket-status-group">
+                                                <span className="hx-ticket-menu-type-label">普通 / 文章 / 申诉工单</span>
+                                                <div className="hx-ticket-menu-chips">
+                                                    {GENERAL_STATUSES.map((item) => {
+                                                        const key = `general:${item}`;
+                                                        const active = statusList.includes(key);
+                                                        const meta = GENERAL_STATUS_META[item];
+                                                        const nextStatus = (active
+                                                            ? statusList.filter((value) => value !== key)
+                                                            : [...statusList, key]).join(',');
+                                                        return (
+                                                            <Link
+                                                                key={key}
+                                                                to="ticket_main"
+                                                                query={filterQuery(types, mine, nextStatus, order, q)}
+                                                                className={`hx-ticket-chip${active ? ' is-active' : ''}`}
+                                                                style={{
+                                                                    color: meta.color,
+                                                                    ...(active ? {
+                                                                        borderColor: meta.color,
+                                                                        backgroundColor: meta.bg,
+                                                                    } : {}),
+                                                                }}
+                                                            >
+                                                                {meta.label}
+                                                            </Link>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                            <div className="hx-ticket-status-group">
+                                                <span className="hx-ticket-menu-type-label">比赛工单</span>
+                                                <div className="hx-ticket-menu-chips">
+                                                    {CONTEST_STATUSES.map((item) => {
+                                                        const key = `contest:${item}`;
+                                                        const active = statusList.includes(key);
+                                                        const meta = CONTEST_STATUS_META[item];
+                                                        const nextStatus = (active
+                                                            ? statusList.filter((value) => value !== key)
+                                                            : [...statusList, key]).join(',');
+                                                        return (
+                                                            <Link
+                                                                key={key}
+                                                                to="ticket_main"
+                                                                query={filterQuery(types, mine, nextStatus, order, q)}
+                                                                className={`hx-ticket-chip${active ? ' is-active' : ''}`}
+                                                                style={{
+                                                                    color: meta.color,
+                                                                    ...(active ? {
+                                                                        borderColor: meta.color,
+                                                                        backgroundColor: meta.bg,
+                                                                    } : {}),
+                                                                }}
+                                                            >
+                                                                {meta.label}
+                                                            </Link>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                     <div className="hx-ticket-menu-fields">
-                                        <label>
-                                            <span>状态</span>
-                                            <select
-                                                key={`status-${status}`}
-                                                name="status"
-                                                className="hx-select hx-select--sm"
-                                                defaultValue={status}
-                                                onChange={(event) => event.currentTarget.form?.requestSubmit()}
-                                            >
-                                                <option value="">全部状态</option>
-                                                <optgroup label="普通 / 文章 / 申诉工单">
-                                                    {GENERAL_STATUSES.map((item) => (
-                                                        <option
-                                                            key={`general:${item}`}
-                                                            value={`general:${item}`}
-                                                            style={{
-                                                                color: GENERAL_STATUS_META[item].color,
-                                                                backgroundColor: GENERAL_STATUS_META[item].bg,
-                                                            }}
-                                                        >
-                                                            {GENERAL_STATUS_META[item].label}
-                                                        </option>
-                                                    ))}
-                                                </optgroup>
-                                                <optgroup label="比赛工单">
-                                                    {CONTEST_STATUSES.map((item) => (
-                                                        <option
-                                                            key={`contest:${item}`}
-                                                            value={`contest:${item}`}
-                                                            style={{
-                                                                color: CONTEST_STATUS_META[item].color,
-                                                                backgroundColor: CONTEST_STATUS_META[item].bg,
-                                                            }}
-                                                        >
-                                                            {CONTEST_STATUS_META[item].label}
-                                                        </option>
-                                                    ))}
-                                                </optgroup>
-                                            </select>
-                                        </label>
                                         <label>
                                             <span>时间排序</span>
                                             <select
@@ -289,7 +316,7 @@ export default function TicketMain() {
                                         </label>
                                     </div>
                                     <p className="hx-ticket-menu-note">
-                                        可同时多选类型；列表按挂起置顶、最近更新时间排序；超过 3 天未处理的工单会排在正常工单之后（从第 10 位起）。
+                                        可同时多选类型和状态；列表按挂起置顶、最近更新时间排序；超过 3 天未处理的工单会排在正常工单之后（从第 10 位起）。
                                     </p>
                                     {hasFilters ? (
                                         <div className="hx-ticket-menu-actions">

@@ -18,17 +18,24 @@ export class TicketMainHandler extends Handler {
         const selectedTypes = String(types || '').split(',')
             .map((item) => item.trim())
             .filter((item) => item && Object.hasOwn(TICKET_TYPE_META, item));
-        const [statusScope, statusKey] = String(status || '').split(':');
-        let selectedStatus = '';
+        const selectedStatuses = [...new Set(String(status || '').split(',')
+            .map((item) => item.trim())
+            .filter((item) => {
+                const [scope, key] = item.split(':');
+                return (scope === 'general' && (GENERAL_STATUSES as readonly string[]).includes(key))
+                    || (scope === 'contest' && (CONTEST_STATUSES as readonly string[]).includes(key));
+            }))];
         const conditions: any[] = [];
         if (mine) conditions.push({ owner: this.user._id });
         if (selectedTypes.length) conditions.push({ type: { $in: selectedTypes } });
-        if (statusScope === 'general' && (GENERAL_STATUSES as readonly string[]).includes(statusKey)) {
-            conditions.push({ type: { $ne: 'contest' }, status: statusKey });
-            selectedStatus = `general:${statusKey}`;
-        } else if (statusScope === 'contest' && (CONTEST_STATUSES as readonly string[]).includes(statusKey)) {
-            conditions.push({ type: 'contest', status: statusKey });
-            selectedStatus = `contest:${statusKey}`;
+        const statusConditions = selectedStatuses.map((item) => {
+            const [scope, key] = item.split(':');
+            return scope === 'general'
+                ? { type: { $ne: 'contest' }, status: key }
+                : { type: 'contest', status: key };
+        });
+        if (statusConditions.length) {
+            conditions.push(statusConditions.length === 1 ? statusConditions[0] : { $or: statusConditions });
         }
         if (!isAdmin) conditions.push({ $or: [{ type: { $ne: 'contest' } }, { owner: this.user._id }] });
         const filter: any = conditions.length ? { $and: conditions } : {};
@@ -46,7 +53,7 @@ export class TicketMainHandler extends Handler {
             isAdmin,
             mine,
             types: selectedTypes,
-            status: selectedStatus,
+            status: selectedStatuses.join(','),
             order: timeOrder,
             q: keyword,
         };

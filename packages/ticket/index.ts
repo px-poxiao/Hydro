@@ -28,15 +28,6 @@ export async function apply(ctx: Context) {
             throw new ForbiddenError('你已被禁止在讨论区发言。');
         }
     };
-    ctx.on('handler/before', async (that: any) => {
-        if (!that?.user?._id || that.request?.method !== 'get') return;
-        if (String(that.request?.path || '').startsWith('/ticket/api/')) return;
-        try {
-            that.UiContext.ticketUnread = await TicketModel.unreadNotificationCount(that.user._id);
-        } catch (e) {
-            console.error('ticket: failed to count notifications', e);
-        }
-    });
     ctx.on('handler/before/DiscussionCreate#post', denyDiscussionPost);
     ctx.on('handler/before-operation/DiscussionDetail', async (handler: any) => {
         const operation = handler?.request?.body?.operation;

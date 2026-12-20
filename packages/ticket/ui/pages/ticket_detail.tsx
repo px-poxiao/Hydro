@@ -1,6 +1,5 @@
 import '../styles.css';
 
-import type { FormEvent } from 'react';
 import {
     Avatar, Empty, Link, Markdown, React, useBuildUrl, useDocumentTitle, usePageData,
 } from '@hydrooj/ui-next';
@@ -10,6 +9,7 @@ import {
     COOLDOWN_OPTIONS, DIFFICULTY_LABELS, OFFICIAL_CONTEST_KINDS, OPEN_ARTICLE_STATUSES, parseAssigneeText, statusesFor, statusMeta,
     TICKET_TYPE_META, TICKET_TYPES, TicketType, USER_PERMISSION_ITEMS, userPermissionGroup,
     userPermissionLabel } from '../../shared';
+import { TicketForm } from '../ticket-form';
 
 interface TicketReply {
     _id: string;
@@ -88,6 +88,7 @@ interface TicketDetailArgs {
     avatarUrls?: Record<string, string>;
     isAdmin?: boolean;
     isOwner?: boolean;
+    canWithdraw?: boolean;
     recommend?: boolean | null;
     targetState?: {
         revoked?: { key: string, until?: string | null }[];
@@ -128,19 +129,12 @@ export default function TicketDetail() {
     const { useState, useEffect, useRef } = React;
     const [editing, setEditing] = useState(false);
     const [editContestKind, setEditContestKind] = useState<ContestKind>('official');
-    const [toast, setToast] = useState('');
     const [statusPickerOpen, setStatusPickerOpen] = useState(false);
     const [statusMenuUp, setStatusMenuUp] = useState(false);
     const [statusMenuMaxHeight, setStatusMenuMaxHeight] = useState(280);
-    useEffect(() => {
-        const timer = toast ? setTimeout(() => setToast(''), 2500) : null;
-        return () => {
-            if (timer) clearTimeout(timer);
-        };
-    }, [toast]);
     const { args } = usePageData();
     const {
-        tdoc, udict = {}, avatarUrls = {}, isAdmin = false, isOwner = false, recommend, targetState,
+        tdoc, udict = {}, avatarUrls = {}, isAdmin = false, isOwner = false, canWithdraw, recommend, targetState,
         applicantState,
     } = args as unknown as TicketDetailArgs;
     const [replyStatuses, setReplyStatuses] = useState<string[]>([]);
@@ -170,6 +164,7 @@ export default function TicketDetail() {
     const isContestOwner = isOwner && tdoc.type === 'contest';
     const isArticleOwner = isOwner && typeMeta.category === 'article';
     const articleFinished = !!tdoc.article && !OPEN_ARTICLE_STATUSES.includes(tdoc.status);
+    const canDecide = isAdmin && !!tdoc.article && (!articleFinished || tdoc.status === 'resolved');
     const canEditTicket = !articleFinished && (isAdmin || isContestOwner || isArticleOwner);
     const contestFieldsLocked = isContestOwner && !isAdmin && !['applying', 'waiting'].includes(tdoc.status);
     const categoryMeta = CATEGORY_META[typeMeta.category];
@@ -241,7 +236,8 @@ export default function TicketDetail() {
         : null;
     const typeColor = contestKindMeta?.color || categoryMeta.color;
     const action = buildUrl('ticket_detail', { tid: String(tdoc._id) });
-    const allowedStatuses = statusesFor(tdoc.type);
+    const allowedStatuses = statusesFor(tdoc.type)
+        .filter((status) => !tdoc.article || OPEN_ARTICLE_STATUSES.includes(status));
     const openStatusPicker = () => {
         if (statusPickerOpen) {
             setStatusPickerOpen(false);
@@ -273,34 +269,6 @@ export default function TicketDetail() {
         setReplyStatuses(next);
         if (isAdmin && isOwner) setNotifyOwner(next.length > 0);
     };
-    const handleReplySubmit = (event: FormEvent<HTMLFormElement>) => {
-        const form = event.currentTarget;
-        const contentField = form.elements.namedItem('content') as HTMLTextAreaElement | null;
-        const statusField = form.elements.namedItem('status') as HTMLInputElement | null;
-        const text = contentField?.value.trim() || '';
-        if (text) {
-            setToast('已提交回复，正在跳转…');
-            return;
-        }
-        const nextStatuses = (statusField?.value || '').split(',').filter(Boolean);
-        const statusChanged = nextStatuses.length > 0 && (
-            nextStatuses.length !== currentStatuses.length
-            || nextStatuses.some((item) => !currentStatuses.includes(item))
-        );
-        if (statusChanged) {
-            // 仅改变状态时省略 content 字段，服务端会将其视为无评论的状态变更。
-            if (contentField) contentField.disabled = true;
-            setToast('已提交状态变更，正在跳转…');
-            return;
-        }
-        event.preventDefault();
-        if (contentField) {
-            contentField.setCustomValidity('请填写回复内容，或选择不同的状态后再提交。');
-            contentField.reportValidity();
-            window.setTimeout(() => contentField.setCustomValidity(''), 1000);
-        }
-    };
-
     const infoSections = (
         <>
             {tdoc.contest ? (
@@ -381,7 +349,7 @@ export default function TicketDetail() {
                         {isAdmin && !articleFinished && recommend != null && (
                             <>
                                 <dt>处理方式</dt>
-                                <dd>设为「已完成」后自动{tdoc.type === 'article_recommend' ? '推荐' : '撤销推荐'}，关闭工单则保持原状。</dd>
+                                <dd>通过申请后自动{tdoc.type === 'article_recommend' ? '推荐' : '撤销推荐'}，拒绝申请则保持原状。</dd>
                             </>
                         )}
                         <dt>当前全站推荐</dt>
@@ -463,31 +431,37 @@ export default function TicketDetail() {
                         ) : null}
                     </span>
                 </div>
-                {isAdmin || (isOwner && tdoc.type === 'contest' && !tdoc.reminded) ? (
+                {canWithdraw || isAdmin || (isOwner && tdoc.type === 'contest' && !tdoc.reminded) ? (
                     <div className="hx-ticket-admin-actions">
+                        {canWithdraw && (
+                            <TicketForm action={action}>
+                                <input type="hidden" name="operation" value="withdraw" />
+                                <button type="submit" className="hx-btn hx-btn--ghost hx-btn--sm">撤回申请</button>
+                            </TicketForm>
+                        )}
                         {isAdmin ? (
-                            <form method="post" action={action}>
+                            <TicketForm action={action}>
                                 <input type="hidden" name="operation" value="pin" />
                                 <button type="submit" className="hx-btn hx-btn--ghost hx-btn--sm">
                                     {tdoc.pinned ? '取消挂起置顶' : '挂起置顶'}
                                 </button>
-                            </form>
+                            </TicketForm>
                         ) : null}
                         {isAdmin && tdoc.reminded ? (
-                            <form method="post" action={action}>
+                            <TicketForm action={action}>
                                 <input type="hidden" name="operation" value="cancel_remind" />
                                 <button type="submit" className="hx-btn hx-btn--ghost hx-btn--sm">取消提醒</button>
-                            </form>
+                            </TicketForm>
                         ) : null}
                         {isAdmin && tdoc.contestChanged ? (
-                            <form method="post" action={action}>
+                            <TicketForm action={action}>
                                 <input type="hidden" name="operation" value="cancel_change" />
                                 <button type="submit" className="hx-btn hx-btn--ghost hx-btn--sm">取消改动</button>
-                            </form>
+                            </TicketForm>
                         ) : null}
                         {isAdmin ? (
                             <>
-                                <form method="post" action={action} className="hx-ticket-assign-form">
+                                <TicketForm action={action} className="hx-ticket-assign-form">
                                     <input type="hidden" name="operation" value="assign" />
                                     <input
                                         name="assignee"
@@ -497,21 +471,21 @@ export default function TicketDetail() {
                                         defaultValue={assignee ? (assignee.uname || `#${tdoc.assignee}`) : ''}
                                     />
                                     <button type="submit" className="hx-btn hx-btn--ghost hx-btn--sm">分配责任人</button>
-                                </form>
+                                </TicketForm>
                                 {tdoc.assignee ? (
-                                    <form method="post" action={action}>
+                                    <TicketForm action={action}>
                                         <input type="hidden" name="operation" value="assign" />
                                         <input type="hidden" name="assignee" value="0" />
                                         <button type="submit" className="hx-btn hx-btn--ghost hx-btn--sm">取消责任</button>
-                                    </form>
+                                    </TicketForm>
                                 ) : null}
                             </>
                         ) : null}
                         {isOwner && tdoc.type === 'contest' && !tdoc.reminded ? (
-                            <form method="post" action={action}>
+                            <TicketForm action={action}>
                                 <input type="hidden" name="operation" value="remind" />
                                 <button type="submit" className="hx-btn hx-btn--primary hx-btn--sm">提醒管理</button>
-                            </form>
+                            </TicketForm>
                         ) : null}
                     </div>
                 ) : null}
@@ -533,7 +507,7 @@ export default function TicketDetail() {
                             ) : null}
                         </div>
                         {canEditTicket && editing ? (
-                            <form method="post" action={action} className="hx-ticket-form hx-ticket-edit-form">
+                            <TicketForm action={action} className="hx-ticket-form hx-ticket-edit-form">
                                 <input type="hidden" name="operation" value="edit" />
                                 <div className="hx-ticket-field">
                                     <label htmlFor="ticket-edit-title">工单标题</label>
@@ -763,7 +737,7 @@ export default function TicketDetail() {
                                     </button>
                                     <button type="submit" className="hx-btn hx-btn--primary hx-btn--sm">保存修改</button>
                                 </div>
-                            </form>
+                            </TicketForm>
                         ) : null}
                         <div className="hx-ticket-content-body">
                             <Markdown>{tdoc.content}</Markdown>
@@ -855,7 +829,7 @@ export default function TicketDetail() {
                     {isAdmin || isOwner ? (
                         <section className="hx-card hx-ticket-reply-form">
                             <h2 className="hx-ticket-section-title">回复</h2>
-                            <form method="post" action={action} onSubmit={handleReplySubmit}>
+                            <TicketForm action={action}>
                                 <input type="hidden" name="operation" value="reply" />
                                 <textarea
                                     name="content"
@@ -960,9 +934,18 @@ export default function TicketDetail() {
                                 ) : null}
                                 <div className="hx-ticket-reply-submit">
                                     <button type="submit" className="hx-btn hx-btn--primary">提交回复</button>
+                                    {canDecide && (
+                                        <>
+                                            {recommend != null && (
+                                                <button type="submit" data-decision="completed" className="hx-btn hx-btn--primary">
+                                                    {tdoc.type === 'article_recommend' ? '通过推荐' : '同意撤销推荐'}
+                                                </button>
+                                            )}
+                                            <button type="submit" data-decision="closed" className="hx-btn hx-btn--ghost">拒绝申请</button>
+                                        </>
+                                    )}
                                 </div>
-                            </form>
-                            {toast ? <div className="hx-ticket-toast" role="status">{toast}</div> : null}
+                            </TicketForm>
                         </section>
                     ) : null}
                 </main>
@@ -1024,7 +1007,7 @@ export default function TicketDetail() {
                             <p className="hx-ticket-hint">
                                 当前设置：{applicantState?.nextAppealAt ? formatTime(applicantState.nextAppealAt) : '未设置'}
                             </p>
-                            <form method="post" action={action} className="hx-ticket-cooldown-form">
+                            <TicketForm action={action} className="hx-ticket-cooldown-form">
                                 <input type="hidden" name="operation" value="set_cooldown" />
                                 <label>
                                     等待时间：
@@ -1039,7 +1022,7 @@ export default function TicketDetail() {
                                     <input type="number" name="days" min={1} max={365} className="hx-input" placeholder="仅选择自定义时填写" />
                                 </label>
                                 <button type="submit" className="hx-btn hx-btn--primary hx-btn--sm">保存</button>
-                            </form>
+                            </TicketForm>
                             <p className="hx-ticket-hint">选择「0 天」表示允许提交者立即再次提交；自定义天数上限 365 天。设置后会通过铃铛通知提交者。</p>
                         </section>
                     ) : null}

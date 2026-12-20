@@ -1,7 +1,6 @@
 /* eslint-disable max-len */
 import '../styles.css';
 
-import type { FormEvent } from 'react';
 import {
     Link, React, useBuildUrl, useDocumentTitle,
 } from '@hydrooj/ui-next';
@@ -10,6 +9,7 @@ import {
     DIFFICULTY_LABELS, OFFICIAL_CONTEST_KINDS, TICKET_TYPE_META, TICKET_TYPES, TicketType,
     USER_PERMISSION_ITEMS,
 } from '../../shared';
+import { TicketForm } from '../ticket-form';
 
 const CREATE_TYPES = TICKET_TYPES.filter((type) => ['general', 'contest', 'article', 'user'].includes(TICKET_TYPE_META[type].category));
 
@@ -37,22 +37,13 @@ export default function TicketCreate() {
     const [articleId, setArticleId] = useState('');
     const [articleInfo, setArticleInfo] = useState<ArticleInfo | null>(null);
     const articleLookup = React.useRef(0);
-    const [submitting, setSubmitting] = useState(false);
     const [articleError, setArticleError] = useState('');
     const [targetUser, setTargetUser] = useState('');
     const [targetInfo, setTargetInfo] = useState<TargetUserInfo | null>(null);
     const [targetError, setTargetError] = useState('');
-    const [toast, setToast] = useState('');
-    const { useEffect } = React;
     const buildUrl = useBuildUrl();
     useDocumentTitle('创建工单');
     const action = buildUrl('ticket_create');
-    useEffect(() => {
-        const timer = toast ? setTimeout(() => setToast(''), 2500) : null;
-        return () => {
-            if (timer) clearTimeout(timer);
-        };
-    }, [toast]);
     const meta = TICKET_TYPE_META[type];
     const isContest = type === 'contest';
     const isArticle = meta.category === 'article';
@@ -124,41 +115,6 @@ export default function TicketCreate() {
         }
     };
 
-    const handleCreateSubmit = async (event: FormEvent<HTMLFormElement>) => {
-        if (event.defaultPrevented) return;
-        if (event.nativeEvent && (event.nativeEvent as any).submitter && (event.nativeEvent as any).submitter.disabled) return;
-        const form = event.currentTarget;
-        const invalid = form.querySelector(':invalid');
-        if (invalid) return;
-        if (isArticle) {
-            event.preventDefault();
-            if (submitting) return;
-            articleLookup.current++;
-            setSubmitting(true);
-            setArticleError('');
-            try {
-                const res = await fetch(action, { method: 'POST', headers: { Accept: 'application/json' }, body: new FormData(form), redirect: 'error' });
-                const data = await res.json();
-                if (res.ok && data.url) window.location.assign(data.url);
-                else {
-                    const errors: Record<string, string> = {
-                        duplicateArticle: '这篇文章已有待处理的申请。',
-                        articleState: '当前推荐状态与申请类型不符，请检查文章和工单类型。',
-                        articleId: '未找到已发布的文章，请检查专栏编号。',
-                        content: '请填写申请理由。',
-                    };
-                    setArticleError(errors[data.error?.params?.[0]] || '提交失败，请检查填写内容和专栏、工单权限。');
-                }
-            } catch {
-                setArticleError('未确认提交结果，请检查工单列表后重试。');
-            } finally {
-                setSubmitting(false);
-            }
-            return;
-        }
-        setToast('已提交工单，正在跳转…');
-    };
-
     return (
         <div className="hx-page hx-ticket-create-page">
             <div className="hx-ticket-back">
@@ -171,12 +127,7 @@ export default function TicketCreate() {
                         <p className="hx-page-subtitle">{meta.description}</p>
                     </div>
                 </div>
-                <form
-                    method="post"
-                    action={action}
-                    className="hx-ticket-form"
-                    onSubmit={handleCreateSubmit}
-                >
+                <TicketForm action={action} className="hx-ticket-form">
                     <input type="hidden" name="operation" value="create" />
                     <div className="hx-ticket-field">
                         <label htmlFor="ticket-type">工单类型</label>
@@ -414,10 +365,9 @@ export default function TicketCreate() {
                         />
                     </div>
                     <div className="hx-ticket-form-actions">
-                        <button type="submit" disabled={submitting} className="hx-btn hx-btn--primary">提交</button>
+                        <button type="submit" className="hx-btn hx-btn--primary">提交</button>
                     </div>
-                    {toast ? <div className="hx-ticket-toast" role="status">{toast}</div> : null}
-                </form>
+                </TicketForm>
                 {isContest ? (
                     <details className="hx-ticket-rules">
                         <summary>比赛工单要求与说明（点击展开）</summary>

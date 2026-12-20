@@ -431,6 +431,9 @@
 }
 
 .hx-ticket-reply-submit {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     margin-top: 12px;
 }
 
@@ -1990,4 +1993,9 @@
 
 .hx-ticket-reply-card .hx-ticket-reply-body {
     margin-left: 40px;
+}
+
+.hx-page form[aria-busy="true"] button[type="submit"] {
+    opacity: 0.6;
+    pointer-events: none;
 }

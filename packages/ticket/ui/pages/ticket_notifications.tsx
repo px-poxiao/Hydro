@@ -4,6 +4,7 @@ import {
     Empty, Link, Markdown, useBuildUrl, useDocumentTitle, usePageData,
 } from '@hydrooj/ui-next';
 import { CONTEST_STATUS_META, GENERAL_STATUS_META, TicketType } from '../../shared';
+import { TicketForm } from '../ticket-form';
 
 interface TicketNotificationItem {
     _id: string;
@@ -65,10 +66,10 @@ export default function TicketNotifications() {
                     </div>
                     <div className="hx-ticket-notification-actions">
                         {unread > 0 ? (
-                            <form method="post" action={action}>
+                            <TicketForm action={action}>
                                 <input type="hidden" name="operation" value="read_all" />
                                 <button type="submit" className="hx-btn hx-btn--ghost hx-btn--sm">全部标为已读</button>
-                            </form>
+                            </TicketForm>
                         ) : null}
                         <Link to="ticket_main" className="hx-btn hx-btn--ghost hx-btn--sm">返回工单列表</Link>
                     </div>

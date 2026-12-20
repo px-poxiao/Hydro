@@ -143,8 +143,20 @@ export class TicketDetailHandler extends Handler {
             const days = Number(value);
             if (String(value).trim() !== '' && Number.isFinite(days) && days >= 0) revoke[permKey] = days;
         }
-        if (!this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM)) throw new ForbiddenError('Only administrators can edit tickets.');
+        const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
         const tdoc = this.tdoc;
+        const isContestOwner = tdoc.owner === this.user._id && tdoc.type === 'contest';
+        if (!isAdmin && !isContestOwner) throw new ForbiddenError('Only administrators can edit tickets.');
+        const contestFieldsLocked = !isAdmin && isContestOwner
+            && !['applying', 'waiting'].includes(tdoc.status);
+        if (contestFieldsLocked && tdoc.contest) {
+            if ((contestKind && contestKind !== tdoc.contest.kind)
+                || (contestDiv && contestDiv !== tdoc.contest.div)
+                || (difficultyMin !== undefined && difficultyMin !== tdoc.contest.difficultyMin)
+                || (difficultyMax !== undefined && difficultyMax !== tdoc.contest.difficultyMax)) {
+                throw new ForbiddenError('Only administrators can change the contest type, group or difficulty after initial review.');
+            }
+        }
         const nextTitle = String(title === undefined ? tdoc.title : title).trim();
         const nextContent = String(content === undefined ? tdoc.content : content);
         let nextType = tdoc.type;

@@ -103,6 +103,9 @@ export default function TicketDetail() {
     };
 
     const typeMeta = TICKET_TYPE_META[tdoc.type];
+    const isContestOwner = isOwner && tdoc.type === 'contest';
+    const canEditTicket = isAdmin || isContestOwner;
+    const contestFieldsLocked = isContestOwner && !isAdmin && !['applying', 'waiting'].includes(tdoc.status);
     const categoryMeta = CATEGORY_META[typeMeta.category];
     const stMeta = statusMeta(tdoc.type, tdoc.status);
     const owner = udict[String(tdoc.owner)];
@@ -220,7 +223,7 @@ export default function TicketDetail() {
                     <section className="hx-card hx-ticket-content">
                         <div className="hx-ticket-description-head">
                             <h2 className="hx-ticket-section-title">工单描述</h2>
-                            {isAdmin ? (
+                            {canEditTicket ? (
                                 <button
                                     type="button"
                                     className="hx-ticket-edit-toggle"
@@ -230,7 +233,7 @@ export default function TicketDetail() {
                                 </button>
                             ) : null}
                         </div>
-                        {isAdmin && editing ? (
+                        {canEditTicket && editing ? (
                             <form method="post" action={action} className="hx-ticket-form hx-ticket-edit-form">
                                 <input type="hidden" name="operation" value="edit" />
                                 <div className="hx-ticket-field">
@@ -261,17 +264,6 @@ export default function TicketDetail() {
                                             ))}
                                     </select>
                                 </div>
-                                <div className="hx-ticket-field">
-                                    <label htmlFor="ticket-edit-content">工单内容</label>
-                                    <textarea
-                                        id="ticket-edit-content"
-                                        name="content"
-                                        className="hx-textarea"
-                                        rows={7}
-                                        required
-                                        defaultValue={tdoc.content}
-                                    />
-                                </div>
                                 {tdoc.contest ? (
                                     <div className="hx-ticket-field">
                                         <label>比赛信息</label>
@@ -283,6 +275,7 @@ export default function TicketDetail() {
                                                     name="contestKind"
                                                     className="hx-select"
                                                     value={editContestKind}
+                                                    disabled={contestFieldsLocked}
                                                     onChange={(event) => setEditContestKind(event.target.value as ContestKind)}
                                                 >
                                                     {(Object.keys(CONTEST_KIND_META) as Array<keyof typeof CONTEST_KIND_META>).map((kind) => (
@@ -298,6 +291,7 @@ export default function TicketDetail() {
                                                         name="contestDiv"
                                                         className="hx-select"
                                                         defaultValue={tdoc.contest.div || 'Div.1'}
+                                                        disabled={contestFieldsLocked}
                                                     >
                                                         {CONTEST_DIV_OPTIONS.map((div) => (
                                                             <option key={div} value={div}>{div}</option>
@@ -313,6 +307,7 @@ export default function TicketDetail() {
                                                             name="difficultyMin"
                                                             className="hx-select"
                                                             defaultValue={tdoc.contest.difficultyMin || 1}
+                                                            disabled={contestFieldsLocked}
                                                         >
                                                             {CONTEST_DIFFICULTY_CHOICES.map((level) => (
                                                                 <option key={level} value={level}>{DIFFICULTY_LABELS[level]}</option>
@@ -326,6 +321,7 @@ export default function TicketDetail() {
                                                             name="difficultyMax"
                                                             className="hx-select"
                                                             defaultValue={tdoc.contest.difficultyMax || 5}
+                                                            disabled={contestFieldsLocked}
                                                         >
                                                             {CONTEST_DIFFICULTY_CHOICES.map((level) => (
                                                                 <option key={level} value={level}>{DIFFICULTY_LABELS[level]}</option>
@@ -444,6 +440,17 @@ export default function TicketDetail() {
                                         </div>
                                     </div>
                                 ) : null}
+                                <div className="hx-ticket-field">
+                                    <label htmlFor="ticket-edit-content">工单内容</label>
+                                    <textarea
+                                        id="ticket-edit-content"
+                                        name="content"
+                                        className="hx-textarea"
+                                        rows={7}
+                                        required
+                                        defaultValue={tdoc.content}
+                                    />
+                                </div>
                                 <div className="hx-ticket-edit-actions">
                                     <button
                                         type="button"
@@ -495,10 +502,6 @@ export default function TicketDetail() {
                                 </dl>
                             </div>
                         ) : null}
-
-                        <div className="hx-ticket-content-body">
-                            <Markdown>{tdoc.content}</Markdown>
-                        </div>
 
                         {tdoc.article ? (
                             <div className="hx-ticket-content-subsection">
@@ -577,6 +580,10 @@ export default function TicketDetail() {
                                 </dl>
                             </div>
                         ) : null}
+
+                        <div className="hx-ticket-content-body">
+                            <Markdown>{tdoc.content}</Markdown>
+                        </div>
                     </section>
 
                     {(tdoc.replies || []).length > 0 ? (

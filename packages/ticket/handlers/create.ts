@@ -1,7 +1,7 @@
 import {
     ForbiddenError, Handler, param, PRIV, Types, ValidationError,
 } from 'hydrooj';
-import { TicketModel, TicketPermissionChange } from '../model';
+import { ArticleTicketInfo, TicketModel, TicketPermissionChange } from '../model';
 import {
     CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, CONTEST_STEPS, ContestKind,
     OFFICIAL_CONTEST_KINDS, TICKET_TYPE_META, TicketType, userPermissionGroup,
@@ -30,6 +30,7 @@ export class TicketCreateHandler extends Handler {
     @param('targetUser', Types.String, true)
     @param('permissions', Types.String, true)
     @param('closeAllTickets', Types.Boolean, true)
+    @param('revision', Types.Int, true)
     async postCreate(
         domainId: string, type: string, title: string, content: string,
         contestKind?: string, div?: string, difficultyMin?: number, difficultyMax?: number,
@@ -37,7 +38,7 @@ export class TicketCreateHandler extends Handler {
         relatedContestId?: string,
         hasDomain?: boolean, domainPosition?: string,
         articleId?: string, pinAmount?: number,
-        targetUser?: string, permissions?: string, closeAllTickets?: boolean,
+        targetUser?: string, permissions?: string, closeAllTickets?: boolean, revision?: number,
     ) {
         const meta = TICKET_TYPE_META[type as TicketType];
         if (!meta) throw new ValidationError('type');
@@ -81,7 +82,7 @@ export class TicketCreateHandler extends Handler {
             status = 'applying';
         }
 
-        let article: any;
+        let article: ArticleTicketInfo;
         if (meta.category === 'article') {
             const id = String(articleId || '').trim();
             if (!id) throw new ValidationError('articleId');
@@ -90,7 +91,16 @@ export class TicketCreateHandler extends Handler {
             if (type === 'article_recommend' && ![1, 2, 3].includes(pinAmount as number)) {
                 throw new ValidationError('pinAmount');
             }
+            if (!content.trim()) throw new ValidationError('content');
+            if (revision !== undefined && revision !== resolved.revision) throw new ValidationError('revision');
+            if (resolved.recommended !== (type === 'article_unrecommend')) throw new ValidationError('articleState');
+            if (await TicketModel.isRevoked(resolved.owner, 'dedicated')
+                || (!isAdmin && await TicketModel.isRevoked(this.user._id, 'dedicated'))) {
+                throw new ForbiddenError('专栏权限已被禁用。');
+            }
+            await this.limitRate('article_recommend', 3600, 10);
             article = {
+                revision: resolved.revision,
                 docId: resolved.docId,
                 owner: resolved.owner,
                 ownerUname: resolved.ownerUname,
@@ -152,6 +162,10 @@ export class TicketCreateHandler extends Handler {
             ...(article ? { article } : {}),
             ...(userInfo ? { user: userInfo } : {}),
         });
+        if (article && (await TicketModel.resolveArticle(article.docId))?.revision !== article.revision) {
+            await TicketModel.expireArticle(article.docId, article.revision);
+            throw new ValidationError('articleState');
+        }
         if (userInfo && !isAdmin) await TicketModel.clearNextAppealAt(this.user._id);
         await TicketModel.notifyManagers(
             `新建工单 [${ticketTitle}](/ticket/${tid})（${meta.label}）已提交。`,

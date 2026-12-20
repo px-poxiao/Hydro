@@ -32,6 +32,7 @@ export const CATEGORY_META: Record<TicketCategory, { label: string } & ColorMeta
     user: { label: '举报用户', color: '#667085', bg: '#eceff3' },
 };
 
+export const OPEN_ARTICLE_STATUSES = ['pending', 'processing', 'reviewed', 'replied'];
 export const GENERAL_STATUSES = ['pending', 'processing', 'reviewed', 'replied', 'resolved', 'completed', 'closed'] as const;
 export const CONTEST_STATUSES = ['applying', 'waiting', 'initial_reviewed', 'reviewed', 'upcoming', 'finished', 'closed', 'waiting_update'] as const;
 

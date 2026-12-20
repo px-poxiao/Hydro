@@ -4,7 +4,7 @@ import {
 import { TicketModel } from '../model';
 import {
     CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, CONTEST_STEPS,
-    parseAssigneeText, statusMeta, TICKET_TYPE_META,
+    OPEN_ARTICLE_STATUSES, parseAssigneeText, statusMeta, TICKET_TYPE_META,
     TICKET_TYPES, userPermissionGroup } from '../shared';
 import { applyTicketCompletion } from './completion';
 
@@ -62,7 +62,7 @@ export class TicketDetailHandler extends Handler {
         const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
         const isOwner = tdoc.owner === this.user._id;
         const recommend = tdoc.article?.docId
-            ? await TicketModel.recommendColl.findOne({ _id: tdoc.article.docId })
+            ? (await TicketModel.resolveArticle(tdoc.article.docId))?.recommended ?? null
             : null;
         const targetState = tdoc.type === 'user_appeal' && tdoc.user?.targetUid && isAdmin
             ? await TicketModel.getUserState(tdoc.user.targetUid)
@@ -124,17 +124,18 @@ export class TicketDetailHandler extends Handler {
             nextStatus = 'pending';
             nextStatuses = ['pending', ...currentStatuses.filter((item) => item !== 'replied' && item !== 'pending')];
         }
+        if (tdoc.article && nextStatus) await TicketModel.transitionArticle(tdoc, nextStatus);
         const notifyOwner = isAdmin && (notify === undefined ? (statusChanged || !isOwner) : !!notify);
         const silentValue = silent === undefined ? (isAdmin && !notifyOwner) : !!silent;
         if (text) {
-            await TicketModel.addReply(tdoc._id, this.user._id, text, nextStatus, silentValue, nextStatuses);
+            await TicketModel.addReply(tdoc._id, this.user._id, text, nextStatus, silentValue, nextStatuses, !tdoc.article);
             if (isAdmin && tdoc.reminded) {
                 await TicketModel.update(tdoc._id, { reminded: false });
             }
         } else {
             await TicketModel.update(tdoc._id, {
-                ...(nextStatus ? { status: nextStatus } : {}),
-                ...(nextStatuses ? { statuses: nextStatuses } : {}),
+                ...(nextStatus && !tdoc.article ? { status: nextStatus } : {}),
+                ...(nextStatuses && !tdoc.article ? { statuses: nextStatuses } : {}),
                 ...(isAdmin && tdoc.reminded ? { reminded: false } : {}),
             });
         }
@@ -237,35 +238,10 @@ export class TicketDetailHandler extends Handler {
         const patch: Record<string, any> = { title: nextTitle, content: nextContent };
         if (nextType !== tdoc.type) patch.type = nextType;
         if (tdoc.article) {
-            const nextArticle = { ...tdoc.article };
-            let articleChanged = false;
-            if (articleId !== undefined) {
-                const nextArticleId = String(articleId).trim();
-                if (!nextArticleId) throw new ValidationError('articleId');
-                if (nextArticleId !== tdoc.article.docId) {
-                    const resolved = await TicketModel.resolveArticle(nextArticleId);
-                    if (!resolved || !resolved.owner) throw new ValidationError('articleId');
-                    nextArticle.docId = resolved.docId;
-                    nextArticle.owner = resolved.owner;
-                    nextArticle.ownerUname = resolved.ownerUname;
-                    nextArticle.title = resolved.title;
-                    articleChanged = true;
-                }
-            }
-            if (pinAmount !== undefined) {
-                if (nextType === 'article_recommend') {
-                    if (![1, 2, 3].includes(pinAmount)) throw new ValidationError('pinAmount');
-                    if (nextArticle.pinAmount !== pinAmount) {
-                        nextArticle.pinAmount = pinAmount;
-                        articleChanged = true;
-                    }
-                }
-            }
-            if (nextType !== 'article_recommend' && nextArticle.pinAmount !== undefined) {
-                delete nextArticle.pinAmount;
-                articleChanged = true;
-            }
-            if (articleChanged) patch.article = nextArticle;
+            if (!OPEN_ARTICLE_STATUSES.includes(tdoc.status)) throw new ValidationError('status');
+            if (nextType !== tdoc.type) throw new ValidationError('type');
+            if (articleId !== undefined && articleId !== tdoc.article.docId) throw new ValidationError('articleId');
+            if (pinAmount !== undefined && pinAmount !== tdoc.article.pinAmount) throw new ValidationError('pinAmount');
         }
         if (tdoc.contest) {
             const nextContest = { ...tdoc.contest };
@@ -323,9 +299,15 @@ export class TicketDetailHandler extends Handler {
         const changed = nextTitle !== tdoc.title || nextContent !== tdoc.content
             || nextType !== tdoc.type || JSON.stringify(patch.user) !== JSON.stringify(tdoc.user)
             || JSON.stringify(patch.contest) !== JSON.stringify(tdoc.contest)
-            || JSON.stringify(patch.article) !== JSON.stringify(tdoc.article);
+            || (patch.article && JSON.stringify(patch.article) !== JSON.stringify(tdoc.article));
         if (changed) {
-            await TicketModel.update(tdoc._id, patch);
+            if (tdoc.article) {
+                const result = await TicketModel.coll.updateOne(
+                    { _id: tdoc._id, status: tdoc.status, applying: { $ne: true } },
+                    { $set: { ...patch, updatedAt: new Date() } },
+                );
+                if (!result.matchedCount) throw new ValidationError('status');
+            } else await TicketModel.update(tdoc._id, patch);
             if (tdoc.owner !== this.user._id) {
                 await TicketModel.notifyUser(
                     tdoc.owner,

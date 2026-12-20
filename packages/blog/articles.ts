@@ -1,5 +1,5 @@
 import {
-    avatar, Context, Filter, ForbiddenError, Handler, MessageModel, NotFoundError,
+    avatar, Context, db, Filter, ForbiddenError, Handler, MessageModel, NotFoundError,
     PERM, PRIV, ProblemModel, UserModel, ValidationError,
 } from 'hydrooj';
 import { initialRanking, rankAt, Ranking } from './weight';
@@ -19,7 +19,6 @@ interface Article {
     published?: Date;
     note: string;
     recommended: boolean;
-    requestedLevel?: number;
     ranking: Ranking;
     likes: { uid: number, points: number }[];
     stars: number[];
@@ -38,6 +37,21 @@ declare module 'hydrooj' {
         'article.comments': Comment;
         'article.sequence': { _id: string, value: number };
     }
+}
+
+// Both the article controls and ticket approvals must preserve temporary boosts.
+export async function setRecommendation(article: Article, level: number | null) {
+    if (level !== null && ![1, 2, 3].includes(level)) throw new ValidationError('pinAmount');
+    const now = new Date();
+    const ranking = rankAt(article.ranking, now);
+    if (level !== null) ranking.base = level * 10;
+    const result = await db.collection('article.posts').updateOne({
+        _id: article._id, state: 'published', revision: article.revision, ranking: article.ranking,
+    }, {
+        $set: { ranking: rankAt(ranking, now), recommended: level !== null },
+        $inc: { revision: 1 },
+    });
+    if (!result.matchedCount) throw new ValidationError('revision');
 }
 
 function field(value: unknown, key: string, max: number, optional = false) {
@@ -108,9 +122,6 @@ class ArticleListHandler extends ArticleBaseHandler {
         } else if (view === 'review') {
             this.checkPriv(PRIV.PRIV_EDIT_SYSTEM);
             filter.state = 'pending';
-        } else if (view === 'requests') {
-            this.checkPriv(PRIV.PRIV_EDIT_SYSTEM);
-            filter.requestedLevel = { $gt: 0 };
         } else if (view === 'stars') {
             this.checkPriv(PRIV.PRIV_USER_PROFILE);
             filter.stars = this.user._id;
@@ -161,7 +172,7 @@ class ArticleEditHandler extends ArticleBaseHandler {
         const updated = new Date();
         const fields = {
             title: field(title, 'title', 100), body: field(content, 'content', 65535),
-            category, pid: field(pid, 'pid', 64, true), updated, recommended: false, requestedLevel: 0, note: '',
+            category, pid: field(pid, 'pid', 64, true), updated, recommended: false, note: '',
         };
         await this.checkProblem(fields.pid);
         if (!a) {
@@ -198,7 +209,6 @@ class ArticleDetailHandler extends ArticleBaseHandler {
             article: {
                 ...summary(a), body: a.body, revision: a.revision, note: privateView ? a.note : '',
                 score: this.admin ? a.ranking.score : undefined,
-                requestedLevel: privateView ? a.requestedLevel : undefined,
                 base: this.admin ? Math.round(a.ranking.base * 100) / 100 : undefined,
                 liked: a.likes.some((l) => l.uid === this.user._id), starred: a.stars.includes(this.user._id),
             },
@@ -235,23 +245,11 @@ class ArticleDetailHandler extends ArticleBaseHandler {
             notice = action === 'approve' ? '已通过审核' : '已退回修改，请查看审核意见';
         } else {
             if (a.state !== 'published') throw new ForbiddenError();
-            if (['request', 'decline', 'recommend', 'withdraw'].includes(action) && number(revision, 'revision') !== a.revision) {
-                throw new ValidationError('revision');
-            }
-            if (action === 'request' || action === 'decline') {
-                if (action === 'request') {
-                    if (uid !== a.owner || a.recommended || a.requestedLevel) throw new ForbiddenError();
-                    if (!['1', '2', '3'].includes(value)) throw new ValidationError('value');
-                    await this.limitRate('article_recommend', 3600, 10);
-                } else {
-                    this.checkPriv(PRIV.PRIV_EDIT_SYSTEM);
-                    if (!a.requestedLevel) throw new ValidationError('state');
-                    notice = '的全站推荐申请未通过';
-                }
-                const result = await this.posts.updateOne(match, {
-                    $set: { requestedLevel: action === 'request' ? Number(value) : 0 }, $inc: { revision: 1 },
-                });
-                if (!result.matchedCount) throw new ValidationError('revision');
+            if (action === 'recommend' || action === 'withdraw') {
+                this.checkPriv(PRIV.PRIV_EDIT_SYSTEM);
+                if (number(revision, 'revision') !== a.revision) throw new ValidationError('revision');
+                await setRecommendation(a, action === 'recommend' ? Number(value) : null);
+                notice = action === 'recommend' ? '已获得全站推荐' : '已撤销全站推荐';
             } else if (action === 'comment') {
                 const text = field(content, 'content', 4000);
                 await this.limitRate('article_comment', 60, 15);
@@ -264,7 +262,6 @@ class ArticleDetailHandler extends ArticleBaseHandler {
                 const now = new Date();
                 const ranking = rankAt(a.ranking, now);
                 const likes = a.likes.filter((l) => l.uid !== uid);
-                let { recommended } = a;
                 if (action === 'like' || action === 'unlike') {
                     const previous = a.likes.find((l) => l.uid === uid);
                     if (!!previous === (action === 'like')) {
@@ -276,26 +273,15 @@ class ArticleDetailHandler extends ArticleBaseHandler {
                     ranking.base = Math.max(0, ranking.base + (previous ? -previous.points : points));
                 } else {
                     this.checkPriv(PRIV.PRIV_EDIT_SYSTEM);
-                    if (action === 'recommend') {
-                        if (!['1', '2', '3'].includes(value)) throw new ValidationError('value');
-                        recommended = true;
-                        ranking.base = Number(value) * 10;
-                        notice = '已获得全站推荐';
-                    } else if (action === 'withdraw') {
-                        recommended = false;
-                        notice = '已撤销全站推荐';
-                    } else if (action === 'increment') ranking.base++;
+                    if (action === 'increment') ranking.base++;
                     else if (action === 'weight' && typeof value === 'string' && /^\d{1,6}(?:\.\d{1,2})?$/.test(value)) ranking.base = Number(value);
                     else if (action === 'boost' && ['100', '300', '500', '1000'].includes(value)) {
                         ranking.boosts.push({ amount: Number(value), start: now });
                     } else throw new ValidationError('action');
                 }
-                const recommendation = action === 'recommend' || action === 'withdraw';
                 const result = await this.posts.updateOne({ ...match, ranking: a.ranking }, {
-                    ...(recommendation ? { $inc: { revision: 1 } } : {}),
                     $set: {
-                        ranking: rankAt(ranking, now), recommended,
-                        ...(recommendation ? { requestedLevel: 0 } : {}),
+                        ranking: rankAt(ranking, now),
                         ...(['like', 'unlike'].includes(action) ? { likes } : {}),
                     },
                 });

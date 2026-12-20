@@ -5,6 +5,7 @@ import { TicketDetailHandler } from './handlers/detail';
 import { TicketMainHandler } from './handlers/list';
 import { TicketNotificationsHandler } from './handlers/notifications';
 import { TicketModel } from './model';
+import { OPEN_ARTICLE_STATUSES } from './shared';
 
 export async function apply(ctx: Context) {
     ctx.Route('ticket_main', '/ticket', TicketMainHandler, PRIV.PRIV_USER_PROFILE);
@@ -13,6 +14,34 @@ export async function apply(ctx: Context) {
     ctx.Route('ticket_api_article', '/ticket/api/article/:id', TicketApiArticleHandler, PRIV.PRIV_USER_PROFILE);
     ctx.Route('ticket_api_user', '/ticket/api/user/:name', TicketApiUserHandler, PRIV.PRIV_USER_PROFILE);
     ctx.Route('ticket_detail', '/ticket/:tid', TicketDetailHandler, PRIV.PRIV_USER_PROFILE);
+
+    ctx.on('handler/after/ArticleDetail#get', async (handler) => {
+        const { article, editable, admin } = handler.response.body;
+        if (!editable || article?.state !== 'published') return;
+        const pending = await TicketModel.coll.findOne({
+            'article.docId': String(article.id), 'article.revision': article.revision, status: { $in: OPEN_ARTICLE_STATUSES },
+        }, { projection: { _id: 1 } });
+        if (pending) article.ticketId = pending._id;
+        else if (!admin) {
+            article.canApply = !await TicketModel.isRevoked(article.owner, 'dedicated')
+                && !await TicketModel.isRevoked(article.owner, 'ticket_post');
+        }
+    });
+    ctx.on('handler/before/ArticleEdit#post', async (handler) => {
+        if (!handler.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM) && await TicketModel.isRevoked(handler.user._id, 'dedicated')) {
+            throw new ForbiddenError('你已被禁止使用专栏。');
+        }
+    });
+    ctx.on('handler/after/ArticleEdit#post', async (handler) => {
+        if (handler.request.params.aid) {
+            await TicketModel.expireArticle(String(handler.request.params.aid), Number(handler.request.body.revision));
+        }
+    });
+    ctx.on('handler/after/ArticleDetail#post', async (handler) => {
+        if (['delete', 'recommend', 'withdraw'].includes(handler.request.body.action)) {
+            await TicketModel.expireArticle(String(handler.request.params.aid), Number(handler.request.body.revision));
+        }
+    });
 
     ctx.on('contest/edit', async (tdoc: any) => {
         try {

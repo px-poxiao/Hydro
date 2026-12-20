@@ -6,6 +6,7 @@
         "cli": false
     },
     "dependencies": {
+        "@hydrooj/blog": "workspace:*",
         "@hydrooj/ui-next": "workspace:*",
         "hydrooj": "workspace:*"
     }

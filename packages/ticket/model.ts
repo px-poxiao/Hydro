@@ -1,9 +1,10 @@
+import { setRecommendation } from '@hydrooj/blog/articles';
 import {
-    db, DocumentModel, ObjectId, PRIV, UserModel,
+    db, ObjectId, PRIV, UserModel, ValidationError,
 } from 'hydrooj';
 import {
     categoryOf,
-    CONTEST_STATUSES, GENERAL_STATUSES, normalizeUserPermissionKey, TICKET_PERMISSION_KEY, TICKET_TYPE_META,
+    CONTEST_STATUSES, GENERAL_STATUSES, normalizeUserPermissionKey, OPEN_ARTICLE_STATUSES, TICKET_PERMISSION_KEY, TICKET_TYPE_META,
     TicketCategory, TicketType, userPermissionKeys, userPermissionLabel,
 } from './shared';
 
@@ -44,6 +45,7 @@ export interface ContestTicketInfo {
 
 export interface ArticleTicketInfo {
     docId: string;
+    revision?: number;
     owner?: number;
     ownerUname?: string;
     title?: string;
@@ -80,6 +82,7 @@ export interface TicketDoc {
     createdAt: Date;
     updatedAt: Date;
     applied?: boolean;
+    applying?: boolean;
     contest?: ContestTicketInfo;
     article?: ArticleTicketInfo;
     user?: UserAppealTicketInfo;
@@ -128,14 +131,6 @@ export interface TicketUserState {
     updatedAt?: Date;
 }
 
-export interface TicketRecommendDoc {
-    _id: string;
-    pin: number;
-    owner?: number;
-    ticketId?: ObjectId;
-    updatedAt: Date;
-}
-
 export interface TicketNotification {
     _id: ObjectId;
     uid: number;
@@ -157,14 +152,12 @@ declare module 'hydrooj' {
     interface Collections {
         ticket: TicketDoc;
         'ticket.user': TicketUserState;
-        'ticket.recommend': TicketRecommendDoc;
         'ticket.notification': TicketNotification;
     }
 }
 
 export const coll = db.collection('ticket');
 export const userColl = db.collection('ticket.user');
-export const recommendColl = db.collection('ticket.recommend');
 export const notificationColl = db.collection('ticket.notification');
 
 function dayAfter(days: number) {
@@ -174,7 +167,6 @@ function dayAfter(days: number) {
 export class TicketModel {
     static coll = coll;
     static userColl = userColl;
-    static recommendColl = recommendColl;
     static notificationColl = notificationColl;
 
     static async add(input: NewTicketInput): Promise<ObjectId> {
@@ -192,7 +184,12 @@ export class TicketModel {
             ...input,
         };
         if (!doc.statuses?.length) doc.statuses = [doc.status];
-        await coll.insertOne(doc);
+        try {
+            await coll.insertOne(doc);
+        } catch (err) {
+            if (doc.article && err.code === 11000) throw new ValidationError('duplicateArticle');
+            throw err;
+        }
         return doc._id;
     }
 
@@ -280,7 +277,7 @@ export class TicketModel {
     }
 
     static async addReply(
-        id: ObjectId, uid: number, content: string, status?: string, silent?: boolean, statuses?: string[],
+        id: ObjectId, uid: number, content: string, status?: string, silent?: boolean, statuses?: string[], updateStatus = true,
     ) {
         const reply: TicketReply = {
             _id: new ObjectId(),
@@ -292,8 +289,8 @@ export class TicketModel {
             createdAt: new Date(),
         };
         const $set: Record<string, any> = { updatedAt: reply.createdAt };
-        if (status) $set.status = status;
-        if (statuses?.length) $set.statuses = statuses;
+        if (updateStatus && status) $set.status = status;
+        if (updateStatus && statuses?.length) $set.statuses = statuses;
         await coll.updateOne({ _id: id }, { $push: { replies: reply }, $set } as any);
         return reply;
     }
@@ -369,7 +366,7 @@ export class TicketModel {
         }));
         if (closeAllTickets) {
             await coll.updateMany(
-                { owner: uid, status: { $ne: 'closed' } },
+                { owner: uid, status: { $ne: 'closed' }, applying: { $ne: true } },
                 { $set: { status: 'closed', statuses: ['closed'], updatedAt: now } },
             );
         }
@@ -382,7 +379,7 @@ export class TicketModel {
     static async rejectPendingArticleRecommendations(uid: number, now = new Date()) {
         return coll.updateMany(
             {
-                type: 'article_recommend',
+                type: { $in: ['article_recommend', 'article_unrecommend'] }, applying: { $ne: true },
                 status: { $nin: ['completed', 'closed', 'resolved'] },
                 $or: [
                     { owner: uid },
@@ -470,33 +467,57 @@ export class TicketModel {
     /* ---------------------------- article support ---------------------------- */
 
     static async resolveArticle(docId: string) {
-        if (!docId || !ObjectId.isValid(docId)) return null;
-        const doc = await DocumentModel.coll.findOne({ _id: new ObjectId(docId) });
+        if (!/^[1-9]\d*$/.test(docId) || !Number.isSafeInteger(Number(docId))) return null;
+        const doc = await db.collection('article.posts').findOne({ _id: Number(docId), state: 'published' });
         if (!doc) return null;
-        const udoc = doc.owner ? await UserModel.getById('system', doc.owner) : null;
+        const udoc = await UserModel.getById('system', doc.owner);
         return {
-            docId: doc._id.toHexString(),
-            owner: doc.owner as number | undefined,
-            ownerUname: udoc?.uname || '',
-            ownerRole: udoc?.role || '',
-            title: (doc as any).title || ((doc as any).docType === DocumentModel.TYPE_PROBLEM_SOLUTION ? '题解' : ''),
+            docId, owner: doc.owner, ownerUname: udoc?.uname || '', ownerRole: udoc?.role || '',
+            title: doc.title, revision: doc.revision, recommended: doc.recommended,
         };
     }
 
-    static async recommendArticle(docId: string, pin: number, owner: number | undefined, ticketId: ObjectId) {
-        await recommendColl.updateOne({ _id: docId }, {
-            $set: {
-                _id: docId,
-                pin,
-                owner,
-                ticketId,
-                updatedAt: new Date(),
-            },
-        }, { upsert: true });
+    static async expireArticle(docId: string, revision: number) {
+        const ticket = await coll.findOneAndUpdate({
+            'article.docId': docId, 'article.revision': revision, applying: { $ne: true },
+            status: { $in: OPEN_ARTICLE_STATUSES },
+        }, { $set: { status: 'closed', statuses: ['closed'], updatedAt: new Date() } });
+        if (ticket) {
+            await TicketModel.notifyUser(ticket.owner,
+                `文章状态已变化，工单 [${ticket.title}](/ticket/${ticket._id}) 已关闭。`, ticket._id);
+        }
     }
 
-    static async unrecommendArticle(docId: string) {
-        await recommendColl.deleteOne({ _id: docId });
+    static async transitionArticle(ticket: TicketDoc, status: string) {
+        if (!OPEN_ARTICLE_STATUSES.includes(ticket.status)) throw new ValidationError('status');
+        const { _id, article } = ticket;
+        const filter = { _id, status: ticket.status, applying: { $ne: true } };
+        if (status !== 'completed') {
+            const result = await coll.updateOne(filter, { $set: { status, statuses: [status], updatedAt: new Date() } });
+            if (!result.matchedCount) throw new ValidationError('status');
+            return;
+        }
+        // Claim the ticket before applying the decision on standalone MongoDB.
+        const claim = await coll.updateOne(filter, { $set: { applying: true } });
+        if (!claim.matchedCount) throw new ValidationError('status');
+        try {
+            const withdraw = ticket.type === 'article_unrecommend';
+            if (!article.revision || (!withdraw && !article.pinAmount)) throw new ValidationError('articleId');
+            if (await TicketModel.isRevoked(article.owner, 'dedicated') || await TicketModel.isRevoked(ticket.owner, 'dedicated')) {
+                throw new ValidationError('dedicated');
+            }
+            const post = await db.collection('article.posts').findOne({
+                _id: Number(article.docId), revision: article.revision, owner: article.owner, state: 'published', recommended: withdraw,
+            });
+            if (!post) throw new ValidationError('articleId');
+            await setRecommendation(post, withdraw ? null : article.pinAmount);
+        } catch (err) {
+            await coll.updateOne({ _id }, { $unset: { applying: '' } });
+            throw err;
+        }
+        await coll.updateOne({ _id }, {
+            $set: { status, statuses: [status], applied: true, updatedAt: new Date() }, $unset: { applying: '' },
+        });
     }
 
     static async resolveUser(uid: number) {
@@ -571,6 +592,10 @@ export class TicketModel {
 }
 
 export async function apply() {
+    await coll.createIndex({ 'article.docId': 1 }, {
+        name: 'one_open_article_ticket', unique: true,
+        partialFilterExpression: { 'article.revision': { $exists: true }, status: { $in: OPEN_ARTICLE_STATUSES } },
+    });
     await db.ensureIndexes(
         coll,
         { key: { owner: 1, _id: -1 }, name: 'owner' },

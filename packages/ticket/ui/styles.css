@@ -1829,7 +1829,7 @@
     font-size: 12px;
 }
 
-.hx-ticket-status-activity-text {
+.hx-ticket-assignee-name {
     color: var(--hx-purple);
 }
 

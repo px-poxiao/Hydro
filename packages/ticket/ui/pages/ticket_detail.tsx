@@ -38,6 +38,30 @@ function isAssigneeSystemReply(reply: TicketReply) {
         || text.startsWith('取消工单责任人（原责任人：');
 }
 
+function renderAssigneeName(name: string) {
+    return <span className="hx-ticket-assignee-name">{name}</span>;
+}
+
+function renderAssigneeText(text: string) {
+    const changed = text.match(/^将工单责任人从 (.+) 变更为 (.+)。$/);
+    if (changed) {
+        return (
+            <span>
+                将工单责任人从 {renderAssigneeName(changed[1])} 变更为 {renderAssigneeName(changed[2])}。
+            </span>
+        );
+    }
+    const assigned = text.match(/^将工单责任人设置为 (.+)。$/);
+    if (assigned) {
+        return <span>将工单责任人设置为 {renderAssigneeName(assigned[1])}。</span>;
+    }
+    const cancelled = text.match(/^取消工单责任人（原责任人：(.+)）。$/);
+    if (cancelled) {
+        return <span>取消工单责任人（原责任人：{renderAssigneeName(cancelled[1])}）。</span>;
+    }
+    return <span>{text}</span>;
+}
+
 interface TicketDetailData {
     _id: string;
     type: TicketType;
@@ -789,9 +813,7 @@ export default function TicketDetail() {
                                                     <span className={`hx-ticket-status-activity-actor${rootUserClass(actor)}`}>
                                                         {actorName}
                                                     </span>
-                                                    {entry.text ? (
-                                                        <span className="hx-ticket-status-activity-text">{entry.text}</span>
-                                                    ) : (
+                                                    {entry.text ? renderAssigneeText(entry.text) : (
                                                         <>
                                                             <span>将工单状态设置为</span>
                                                             {toList.length ? toList.map((status, statusIndex) => {

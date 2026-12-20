@@ -149,7 +149,6 @@ export class TicketCreateHandler extends Handler {
             ...(userInfo ? { user: userInfo } : {}),
         });
         if (userInfo && !isAdmin) await TicketModel.clearNextAppealAt(this.user._id);
-        await TicketModel.notifyUser(this.user._id, `工单 [${ticketTitle}](/ticket/${tid}) 已提交，请等待管理员处理。`, tid);
         await TicketModel.notifyManagers(
             `新建工单 [${ticketTitle}](/ticket/${tid})（${meta.label}）已提交。`,
             this.user._id,

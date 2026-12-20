@@ -22,6 +22,7 @@ export interface TicketStatusHistory {
     uid: number;
     from?: string[];
     to: string[];
+    text?: string;
     admin?: boolean;
     createdAt: Date;
 }
@@ -257,6 +258,21 @@ export class TicketModel {
                     uid,
                     to,
                     admin,
+                    createdAt: new Date(),
+                },
+            },
+        } as any);
+    }
+
+    static async addAssigneeHistory(id: ObjectId, uid: number, text: string) {
+        await coll.updateOne({ _id: id }, {
+            $push: {
+                statusHistory: {
+                    _id: new ObjectId(),
+                    uid,
+                    to: [],
+                    text,
+                    admin: true,
                     createdAt: new Date(),
                 },
             },

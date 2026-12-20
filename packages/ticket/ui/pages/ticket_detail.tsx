@@ -17,6 +17,7 @@ interface TicketReply {
     content: string;
     status?: string;
     statuses?: string[];
+    silent?: boolean;
     createdAt?: string;
 }
 
@@ -24,8 +25,17 @@ interface TicketStatusHistoryEntry {
     _id?: string;
     uid: number;
     to?: string[];
+    text?: string;
     admin?: boolean;
     createdAt?: string;
+}
+
+function isAssigneeSystemReply(reply: TicketReply) {
+    if (!reply.silent) return false;
+    const text = String(reply.content || '').trim();
+    return text.startsWith('将工单责任人从 ')
+        || text.startsWith('将工单责任人设置为 ')
+        || text.startsWith('取消工单责任人（原责任人：');
 }
 
 interface TicketDetailData {
@@ -140,20 +150,45 @@ export default function TicketDetail() {
     const contestFieldsLocked = isContestOwner && !isAdmin && !['applying', 'waiting'].includes(tdoc.status);
     const categoryMeta = CATEGORY_META[typeMeta.category];
     const currentStatuses = tdoc.statuses?.length ? tdoc.statuses : [tdoc.status];
-    const visibleReplies = (tdoc.replies || []).filter((reply) => String(reply.content || '').trim());
-    const activityItems = [
-        ...(tdoc.statusHistory || []).map((entry, index) => ({
+    const statusHistory = tdoc.statusHistory || [];
+    const replyActivities: (
+        | { kind: 'status', at: number, order: number, entry: TicketStatusHistoryEntry }
+        | { kind: 'reply', at: number, order: number, reply: TicketReply }
+    )[] = [];
+    for (const [index, reply] of (tdoc.replies || []).entries()) {
+        const text = String(reply.content || '').trim();
+        if (!text) continue;
+        const at = reply.createdAt ? new Date(reply.createdAt).getTime() : 0;
+        if (isAssigneeSystemReply(reply)) {
+            replyActivities.push({
+                kind: 'status',
+                at,
+                order: statusHistory.length + index,
+                entry: {
+                    _id: reply._id,
+                    uid: reply.uid,
+                    text,
+                    admin: true,
+                    createdAt: reply.createdAt,
+                },
+            });
+            continue;
+        }
+        replyActivities.push({
+            kind: 'reply',
+            at,
+            order: statusHistory.length + index,
+            reply,
+        });
+    }
+    const activityItems: typeof replyActivities = [
+        ...statusHistory.map((entry, index) => ({
             kind: 'status' as const,
             at: entry.createdAt ? new Date(entry.createdAt).getTime() : 0,
             order: index,
             entry,
         })),
-        ...visibleReplies.map((reply, index) => ({
-            kind: 'reply' as const,
-            at: reply.createdAt ? new Date(reply.createdAt).getTime() : 0,
-            order: index,
-            reply,
-        })),
+        ...replyActivities,
     ].sort((a, b) => a.at - b.at || a.order - b.order);
     const owner = udict[String(tdoc.owner)];
     const ownerName = owner?.displayName || owner?.uname || `#${tdoc.owner}`;
@@ -754,16 +789,20 @@ export default function TicketDetail() {
                                                     <span className={`hx-ticket-status-activity-actor${rootUserClass(actor)}`}>
                                                         {actorName}
                                                     </span>
-                                                    <span>将工单状态设置为</span>
-                                                    {toList.length ? toList.map((status, statusIndex) => {
-                                                        const meta = statusMeta(tdoc.type, status);
-                                                        return (
-                                                            <React.Fragment key={`${status}-${statusIndex}`}>
-                                                                {statusIndex > 0 ? <span>、</span> : null}
-                                                                <span style={{ color: meta.color }}>{meta.label}</span>
-                                                            </React.Fragment>
-                                                        );
-                                                    }) : <span>—</span>}
+                                                    {entry.text ? <span>{entry.text}</span> : (
+                                                        <>
+                                                            <span>将工单状态设置为</span>
+                                                            {toList.length ? toList.map((status, statusIndex) => {
+                                                                const meta = statusMeta(tdoc.type, status);
+                                                                return (
+                                                                    <React.Fragment key={`${status}-${statusIndex}`}>
+                                                                        {statusIndex > 0 ? <span>、</span> : null}
+                                                                        <span style={{ color: meta.color }}>{meta.label}</span>
+                                                                    </React.Fragment>
+                                                                );
+                                                            }) : <span>—</span>}
+                                                        </>
+                                                    )}
                                                 </div>
                                                 <time
                                                     className="hx-ticket-status-activity-time"

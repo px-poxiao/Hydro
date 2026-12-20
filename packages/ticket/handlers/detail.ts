@@ -428,7 +428,7 @@ export class TicketDetailHandler extends Handler {
                 : `将工单责任人设置为 ${target.uname}。`)
             : (previousName ? `取消工单责任人（原责任人：${previousName}）。` : '');
         if (assigneeReply) {
-            await TicketModel.addReply(tdoc._id, this.user._id, assigneeReply, undefined, true);
+            await TicketModel.addAssigneeHistory(tdoc._id, this.user._id, assigneeReply);
         }
         if (target && target.uid !== this.user._id && target.uid !== tdoc.owner) {
             await TicketModel.notifyUser(

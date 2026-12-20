@@ -398,7 +398,6 @@ export class TicketModel {
             type: 'contest',
             owner: tdoc.owner,
             'contest.relatedContestId': String(tdoc._id || ''),
-            status: { $nin: ['closed', 'finished'] },
         }).toArray();
         await Promise.all(tickets.filter((ticket) => !ticket.reminded).map(async (ticket) => {
             await TicketModel.update(ticket._id, { reminded: true });

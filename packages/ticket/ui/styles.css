@@ -1402,3 +1402,41 @@
     color: #c45c00;
     background: #fff0e0;
 }
+
+/* Compact contest information editor. */
+.hx-ticket-contest-edit .hx-ticket-perm-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px 10px;
+    margin-top: 6px;
+}
+
+.hx-ticket-contest-edit .hx-ticket-perm-group {
+    padding: 8px 10px;
+    border-radius: 8px;
+}
+
+.hx-ticket-contest-edit .hx-ticket-perm-group > label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 13px;
+}
+
+.hx-ticket-contest-edit .hx-ticket-perm-group .hx-select,
+.hx-ticket-contest-edit .hx-ticket-perm-group .hx-input {
+    height: 34px;
+    min-height: 34px;
+    padding: 6px 10px;
+    font-size: 13px;
+}
+
+@media (max-width: 900px) {
+    .hx-ticket-contest-edit .hx-ticket-perm-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .hx-ticket-contest-edit .hx-ticket-perm-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

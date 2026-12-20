@@ -265,7 +265,7 @@ export default function TicketDetail() {
                                     </select>
                                 </div>
                                 {tdoc.contest ? (
-                                    <div className="hx-ticket-field">
+                                    <div className="hx-ticket-field hx-ticket-contest-edit">
                                         <label>比赛信息</label>
                                         <div className="hx-ticket-perm-grid">
                                             <div className="hx-ticket-perm-group">

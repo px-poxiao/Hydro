@@ -36,8 +36,6 @@ export class TicketDetailHandler extends Handler {
         }
         const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
         const isOwner = tdoc.owner === this.user._id;
-        await TicketModel.markTicketNotificationsRead(this.user._id, tdoc._id);
-        this.UiContext.ticketUnread = await TicketModel.unreadNotificationCount(this.user._id);
         const recommend = tdoc.article?.docId
             ? await TicketModel.recommendColl.findOne({ _id: tdoc.article.docId })
             : null;

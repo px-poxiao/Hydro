@@ -118,28 +118,51 @@ export const CONTEST_STEPS: { key: string, label: string, desc: string }[] = [
 ];
 
 /* User appeal permission items. */
-export const USER_PERMISSION_ITEMS: { key: string, label: string }[] = [
-    { key: 'dedicated', label: '使用专栏' },
-    { key: 'column_recommend', label: '全站推荐专栏' },
-    { key: 'column_unrecommend', label: '发布撤销全站推荐专栏' },
-    { key: 'discuss_post', label: '讨论区发言' },
-    { key: 'column_post', label: '专栏发言' },
-    { key: 'ticket_general', label: '发布一般咨询工单' },
-    { key: 'ticket_suggestion', label: '发布建议工单' },
-    { key: 'ticket_bug', label: '发布 bug 工单' },
-    { key: 'ticket_site', label: '发布站点反馈工单' },
-    { key: 'ticket_article_recommend', label: '发布文章全站推荐工单' },
-    { key: 'ticket_article_unrecommend', label: '发布撤销文章全站推荐工单' },
-    { key: 'ticket_user_report', label: '发布举报用户工单' },
+export interface UserPermissionItem {
+    key: string;
+    label: string;
+    aliases?: string[];
+}
+
+export const USER_PERMISSION_ITEMS: UserPermissionItem[] = [
+    { key: 'discuss_post', label: '讨论发言', aliases: ['column_post'] },
+    {
+        key: 'ticket_post',
+        label: '发布工单',
+        aliases: [
+            'ticket_general', 'ticket_suggestion', 'ticket_bug', 'ticket_site',
+            'ticket_article_recommend', 'ticket_article_unrecommend',
+        ],
+    },
+    { key: 'dedicated', label: '使用专栏（题解）', aliases: ['column_recommend', 'column_unrecommend'] },
+    { key: 'ticket_user_report', label: '发布申诉工单' },
 ];
 
+export function userPermissionGroup(key: string) {
+    return USER_PERMISSION_ITEMS.find((item) => item.key === key || item.aliases?.includes(key));
+}
+
+export function normalizeUserPermissionKey(key: string) {
+    return userPermissionGroup(key)?.key || key;
+}
+
+export function userPermissionKeys(key: string) {
+    const item = userPermissionGroup(key);
+    return item ? [item.key, ...(item.aliases || [])] : [key];
+}
+
+export function userPermissionLabel(key: string) {
+    return userPermissionGroup(key)?.label || key;
+}
+
 export const TICKET_PERMISSION_KEY: Partial<Record<TicketType, string>> = {
-    general: 'ticket_general',
-    suggestion: 'ticket_suggestion',
-    bug: 'ticket_bug',
-    site: 'ticket_site',
-    article_recommend: 'ticket_article_recommend',
-    article_unrecommend: 'ticket_article_unrecommend',
+    general: 'ticket_post',
+    suggestion: 'ticket_post',
+    bug: 'ticket_post',
+    site: 'ticket_post',
+    contest: 'ticket_post',
+    article_recommend: 'ticket_post',
+    article_unrecommend: 'ticket_post',
     user_appeal: 'ticket_user_report',
 };
 

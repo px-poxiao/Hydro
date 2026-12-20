@@ -3,8 +3,9 @@ import {
 } from 'hydrooj';
 import {
     categoryOf,
-    CONTEST_STATUSES, GENERAL_STATUSES, TICKET_PERMISSION_KEY, TICKET_TYPE_META,
-    TicketCategory, TicketType, USER_PERMISSION_ITEMS } from './shared';
+    CONTEST_STATUSES, GENERAL_STATUSES, normalizeUserPermissionKey, TICKET_PERMISSION_KEY, TICKET_TYPE_META,
+    TicketCategory, TicketType, userPermissionKeys, userPermissionLabel,
+} from './shared';
 
 export interface TicketReply {
     _id: ObjectId;
@@ -301,24 +302,38 @@ export class TicketModel {
     static async isRevoked(uid: number, key?: string) {
         if (!key) return false;
         const state = await TicketModel.getUserState(uid);
+        const keys = new Set(userPermissionKeys(key));
         const now = Date.now();
-        return (state.revoked || []).some((item) => item.key === key
+        return (state.revoked || []).some((item) => keys.has(item.key)
             && (!item.until || new Date(item.until).getTime() > now));
     }
 
     static async hasGrant(uid: number, key: string) {
         const state = await TicketModel.getUserState(uid);
-        return (state.grants || []).includes(key);
+        const keys = new Set(userPermissionKeys(key));
+        return (state.grants || []).some((item) => keys.has(item));
     }
 
     static async applyPermissionChanges(
         uid: number, changes: TicketPermissionChange[], ticketId: ObjectId, closeAllTickets = false,
     ) {
         const now = new Date();
-        await Promise.all(changes.map(async (change) => {
-            if (!change.key) return;
+        const canonical = new Map<string, TicketPermissionChange>();
+        for (const change of changes) {
+            const key = normalizeUserPermissionKey(String(change.key || ''));
+            if (!key) continue;
+            canonical.set(key, { ...change, key });
+        }
+        const nextChanges = [...canonical.values()];
+        await Promise.all(nextChanges.map(async (change) => {
+            const keys = userPermissionKeys(change.key);
+            await userColl.updateOne({ _id: uid }, {
+                $pull: {
+                    revoked: { key: { $in: keys } },
+                    grants: { $in: keys },
+                } as any,
+            });
             if (change.mode === 'revoke') {
-                await userColl.updateOne({ _id: uid }, { $pull: { revoked: { key: change.key }, grants: change.key } as any });
                 await userColl.updateOne({ _id: uid }, {
                     $push: {
                         revoked: {
@@ -331,7 +346,6 @@ export class TicketModel {
                 } as any, { upsert: true });
             } else {
                 await userColl.updateOne({ _id: uid }, {
-                    $pull: { revoked: { key: change.key } },
                     $addToSet: { grants: change.key },
                     $set: { updatedAt: now },
                 } as any, { upsert: true });
@@ -343,6 +357,24 @@ export class TicketModel {
                 { $set: { status: 'closed', statuses: ['closed'], updatedAt: now } },
             );
         }
+        if (nextChanges.some((change) => change.mode === 'revoke' && change.key === 'dedicated')) {
+            await TicketModel.rejectPendingArticleRecommendations(uid, now);
+        }
+    }
+
+    /** Reject pending solutions and site-wide recommendation applications when column access is revoked. */
+    static async rejectPendingArticleRecommendations(uid: number, now = new Date()) {
+        return coll.updateMany(
+            {
+                type: 'article_recommend',
+                status: { $nin: ['completed', 'closed', 'resolved'] },
+                $or: [
+                    { owner: uid },
+                    { 'article.owner': uid },
+                ],
+            },
+            { $set: { status: 'closed', statuses: ['closed'], updatedAt: now } },
+        );
     }
 
     static async setNextAppealAt(uid: number, when: Date) {
@@ -392,7 +424,7 @@ export class TicketModel {
     }
 
     static permissionLabel(key: string) {
-        return USER_PERMISSION_ITEMS.find((item) => item.key === key)?.label || key;
+        return userPermissionLabel(key);
     }
 
     /** When a linked contest of type rjoi/official is edited, automatically remind the managers. */

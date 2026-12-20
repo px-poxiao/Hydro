@@ -5,7 +5,7 @@ import { TicketModel } from '../model';
 import {
     CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, CONTEST_STEPS, statusMeta,
     TICKET_TYPE_META,
-    TICKET_TYPES, USER_PERMISSION_ITEMS } from '../shared';
+    TICKET_TYPES, userPermissionGroup } from '../shared';
 import { applyTicketCompletion } from './completion';
 
 export class TicketDetailHandler extends Handler {
@@ -176,10 +176,10 @@ export class TicketDetailHandler extends Handler {
         const revoke: Record<string, number> = {};
         for (const [key, value] of Object.entries((this.args as any) || {})) {
             if (!key.startsWith('revoke:')) continue;
-            const permKey = key.slice('revoke:'.length);
-            if (!USER_PERMISSION_ITEMS.some((item) => item.key === permKey)) continue;
+            const permission = userPermissionGroup(key.slice('revoke:'.length));
+            if (!permission) continue;
             const days = Number(value);
-            if (String(value).trim() !== '' && Number.isFinite(days) && days >= 0) revoke[permKey] = days;
+            if (String(value).trim() !== '' && Number.isFinite(days) && days >= 0) revoke[permission.key] = days;
         }
         const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
         const tdoc = this.tdoc;
@@ -275,8 +275,11 @@ export class TicketDetailHandler extends Handler {
             }
         }
         if (tdoc.user) {
-            const keys = (Array.isArray(permissionKeys) ? permissionKeys : [permissionKeys].filter(Boolean))
-                .filter((key: any) => USER_PERMISSION_ITEMS.some((item) => item.key === key));
+            const keys = [...new Set(
+                (Array.isArray(permissionKeys) ? permissionKeys : [permissionKeys].filter(Boolean))
+                    .map((key: any) => userPermissionGroup(String(key || ''))?.key)
+                    .filter((key: string): key is string => !!key),
+            )];
             const permissions = [
                 ...Object.entries(revoke).map(([key, days]) => ({ key, mode: 'revoke', days })),
                 ...keys.map((key: string) => ({ key, mode: 'add' })),

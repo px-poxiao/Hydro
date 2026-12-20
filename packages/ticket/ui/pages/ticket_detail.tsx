@@ -8,7 +8,8 @@ import {
     CATEGORY_META, CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_META, CONTEST_DIV_OPTIONS, CONTEST_KIND_META,
     CONTEST_KIND_OPTIONS, ContestKind,
     COOLDOWN_OPTIONS, DIFFICULTY_LABELS, OFFICIAL_CONTEST_KINDS, statusesFor, statusMeta,
-    TICKET_TYPE_META, TICKET_TYPES, TicketType, USER_PERMISSION_ITEMS } from '../../shared';
+    TICKET_TYPE_META, TICKET_TYPES, TicketType, USER_PERMISSION_ITEMS, userPermissionGroup,
+    userPermissionLabel } from '../../shared';
 
 interface TicketReply {
     _id: string;
@@ -72,7 +73,7 @@ interface TicketDetailArgs {
 }
 
 function permissionLabel(key: string) {
-    return USER_PERMISSION_ITEMS.find((item) => item.key === key)?.label || key;
+    return userPermissionLabel(key);
 }
 
 function formatTime(value?: string) {
@@ -656,7 +657,8 @@ export default function TicketDetail() {
                                                 <h3 className="hx-ticket-perm-title">撤销</h3>
                                                 {USER_PERMISSION_ITEMS.map((item) => {
                                                     const current = (tdoc.user.permissions || []).find(
-                                                        (change: any) => change.key === item.key && change.mode === 'revoke',
+                                                        (change: any) => userPermissionGroup(change.key)?.key === item.key
+                                                            && change.mode === 'revoke',
                                                     );
                                                     return (
                                                         <div key={item.key} className="hx-ticket-perm-line">
@@ -679,7 +681,8 @@ export default function TicketDetail() {
                                                 <div className="hx-ticket-permission-checks">
                                                     {USER_PERMISSION_ITEMS.map((item) => {
                                                         const current = (tdoc.user.permissions || []).find(
-                                                            (change: any) => change.key === item.key && change.mode === 'add',
+                                                            (change: any) => userPermissionGroup(change.key)?.key === item.key
+                                                                && change.mode === 'add',
                                                         );
                                                         return (
                                                             <label key={item.key} className="hx-ticket-check">

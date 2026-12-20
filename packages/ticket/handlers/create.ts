@@ -4,7 +4,7 @@ import {
 import { TicketModel, TicketPermissionChange } from '../model';
 import {
     CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, CONTEST_STEPS, ContestKind,
-    OFFICIAL_CONTEST_KINDS, TICKET_TYPE_META, TicketType, USER_PERMISSION_ITEMS,
+    OFFICIAL_CONTEST_KINDS, TICKET_TYPE_META, TicketType, userPermissionGroup,
 } from '../shared';
 
 export class TicketCreateHandler extends Handler {
@@ -114,9 +114,10 @@ export class TicketCreateHandler extends Handler {
                 if (!Array.isArray(parsed)) throw new ValidationError('permissions');
                 const seen = new Set<string>();
                 for (const item of parsed) {
-                    const key = String(item?.key || '');
+                    const permission = userPermissionGroup(String(item?.key || ''));
                     const mode = item?.mode;
-                    if (!USER_PERMISSION_ITEMS.some((entry) => entry.key === key)) throw new ValidationError('permissions');
+                    if (!permission) throw new ValidationError('permissions');
+                    const key = permission.key;
                     if (mode !== 'add' && mode !== 'revoke') throw new ValidationError('permissions');
                     if (seen.has(key)) continue;
                     seen.add(key);

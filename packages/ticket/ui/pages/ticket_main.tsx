@@ -120,7 +120,7 @@ function TicketRow({ ticket, owner }: {
 }) {
     const stMeta = statusMeta(ticket.type, ticket.status);
     const statuses = ticket.statuses?.length ? ticket.statuses : [ticket.status];
-    const extraStatuses = statuses.filter((status) => status !== ticket.status);
+    const displayStatuses = [ticket.status, ...statuses].filter((status, index, list) => list.indexOf(status) === index);
     const typeColor = ticket.type === 'contest' && ticket.contest?.kind
         ? (CONTEST_KIND_META[ticket.contest.kind]?.color || CATEGORY_META.contest.color)
         : CATEGORY_META[TICKET_TYPE_META[ticket.type].category].color;
@@ -158,7 +158,7 @@ function TicketRow({ ticket, owner }: {
                         {typeExtra ? (
                             <span style={{ color: typeExtraColor }}> · {typeExtra}</span>
                         ) : null}
-                        {extraStatuses.map((status) => {
+                        {displayStatuses.map((status) => {
                             const meta = statusMeta(ticket.type, status);
                             return (
                                 <span

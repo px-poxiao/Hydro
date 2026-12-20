@@ -5,7 +5,7 @@ import { useBuildUrl } from '../hooks/use-build-url';
 import { t } from '../i18n';
 import { rootUserClass } from '../utils/user';
 import {
-  BellIcon, BookIcon, ChevronLeftIcon, FileIcon, HomeIcon,
+  BellIcon, BookIcon, ChevronLeftIcon, FileIcon, FlagIcon, HomeIcon,
   LoginIcon, MenuIcon, MessageIcon, SettingsIcon, TrophyIcon, UserIcon,
 } from './icons';
 import { Link } from './link';
@@ -40,6 +40,13 @@ const NAV: NavItem[] = [
     label: t('Contests'),
     icon: TrophyIcon,
     match: (name, template) => name.startsWith('contest_') || template.startsWith('contest_'),
+  },
+  {
+    key: 'records',
+    route: 'record_main',
+    label: t('Records'),
+    icon: FlagIcon,
+    match: (name, template) => name.startsWith('record_') || template.startsWith('record_'),
   },
   {
     key: 'tickets',

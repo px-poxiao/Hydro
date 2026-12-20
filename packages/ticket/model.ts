@@ -109,12 +109,13 @@ const CONTEST_STATUS_PRIORITY: Record<string, number> = {
     closed: 6,
 };
 
-function statusPriority(doc: TicketDoc) {
-    const priorityMap = categoryOf(doc.type) === 'contest'
-        ? CONTEST_STATUS_PRIORITY
-        : GENERAL_STATUS_PRIORITY;
-    const statuses = doc.statuses?.length ? doc.statuses : [doc.status];
-    return Math.min(...statuses.map((status) => priorityMap[status] ?? 99));
+function priorityExpression(priorities: Record<string, number>) {
+    return {
+        $switch: {
+            branches: Object.entries(priorities).map(([status, then]) => ({ case: { $eq: ['$$status', status] }, then })),
+            default: 99,
+        },
+    };
 }
 
 interface RevokedPermission {
@@ -199,44 +200,44 @@ export class TicketModel {
 
     static async list(filter: any, page: number, limit: number, order: 'asc' | 'desc' = 'desc', keyword = '') {
         const direction = order === 'asc' ? 1 : -1;
-        let docs = await coll.find(filter).sort({ pinned: -1, updatedAt: direction, _id: direction }).toArray();
-        const needle = String(keyword || '').trim().toLowerCase();
-        if (needle) {
-            docs = docs.filter((doc) => doc.title.toLowerCase().includes(needle));
-        }
-        docs.sort((a, b) => {
-            if (a.pinned !== b.pinned) return Number(b.pinned) - Number(a.pinned);
-            const aReminded = !!(a.reminded || a.contestChanged);
-            const bReminded = !!(b.reminded || b.contestChanged);
-            if (aReminded !== bReminded) return Number(bReminded) - Number(aReminded);
-            const rankDiff = statusPriority(a) - statusPriority(b);
-            if (rankDiff) return rankDiff;
-            const timeA = new Date(a.updatedAt || a.createdAt).getTime();
-            const timeB = new Date(b.updatedAt || b.createdAt).getTime();
-            if (timeA !== timeB) return direction === 1 ? timeA - timeB : timeB - timeA;
-            return direction === 1
-                ? String(a._id).localeCompare(String(b._id))
-                : String(b._id).localeCompare(String(a._id));
-        });
-        const count = docs.length;
-        const staleBefore = Date.now() - 3 * 24 * 60 * 60 * 1000;
-        const isStaleUnhandled = (doc: TicketDoc) => {
-            if (doc.pinned) return false;
-            const unhandledStatuses = categoryOf(doc.type) === 'contest' ? ['applying', 'waiting'] : ['pending'];
-            if (!unhandledStatuses.includes(doc.status)) return false;
-            const lastUpdated = new Date(doc.updatedAt || doc.createdAt).getTime();
-            return Number.isFinite(lastUpdated) && lastUpdated < staleBefore;
+        const needle = keyword.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const match = needle ? { $and: [filter, { title: { $regex: needle, $options: 'i' } }] } : filter;
+        const stale = {
+            pinned: { $ne: true }, status: { $in: ['pending', 'applying', 'waiting'] },
+            updatedAt: { $lt: new Date(Date.now() - 3 * 86400000) },
         };
-        const normalCount = docs.filter((doc) => !isStaleUnhandled(doc)).length;
-        if (normalCount >= 9) {
-            const top = docs.filter((doc) => !isStaleUnhandled(doc)).slice(0, 9);
-            const topIds = new Set(top.map((doc) => String(doc._id)));
-            docs = [...top, ...docs.filter((doc) => !topIds.has(String(doc._id)))];
+        // Sort only the keys. Load replies and bodies for the selected page alone.
+        const ids = (condition: object, skip: number, take: number) => coll.aggregate<{ _id: ObjectId }>([
+            { $match: condition },
+            { $project: {
+                pinned: 1, updatedAt: { $ifNull: ['$updatedAt', '$createdAt'] },
+                urgent: { $or: ['$reminded', '$contestChanged'] },
+                priority: { $min: { $map: {
+                    input: { $cond: [{ $gt: [{ $size: { $ifNull: ['$statuses', []] } }, 0] }, '$statuses', ['$status']] },
+                    as: 'status',
+                    in: { $cond: [
+                        { $eq: ['$type', 'contest'] },
+                        priorityExpression(CONTEST_STATUS_PRIORITY), priorityExpression(GENERAL_STATUS_PRIORITY),
+                    ] },
+                } } },
+            } },
+            { $sort: { pinned: -1, urgent: -1, priority: 1, updatedAt: direction, _id: direction } },
+            { $skip: skip }, { $limit: take }, { $project: { _id: 1 } },
+        ], { allowDiskUse: true }).toArray();
+        const [count, fresh] = await Promise.all([
+            coll.countDocuments(match), ids({ $and: [match, { $nor: [stale] }] }, 0, 9),
+        ]);
+        // Reserve the first nine positions only when nine non-stale tickets exist.
+        const top = fresh.length === 9 ? fresh.map((row) => row._id) : [];
+        const offset = (page - 1) * limit;
+        const selected = top.slice(offset, offset + limit);
+        if (selected.length < limit) {
+            const rest = await ids({ $and: [match, { _id: { $nin: top } }] }, Math.max(0, offset - top.length), limit - selected.length);
+            selected.push(...rest.map((row) => row._id));
         }
-        return {
-            docs: docs.slice((page - 1) * limit, page * limit),
-            count,
-        };
+        const rows = await coll.find({ _id: { $in: selected } }).toArray();
+        const byId = new Map(rows.map((row) => [String(row._id), row]));
+        return { count, docs: selected.map((id) => byId.get(String(id))).filter(Boolean) };
     }
 
     static count(filter: any) {

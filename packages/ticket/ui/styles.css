@@ -1696,26 +1696,6 @@
     min-width: 0;
 }
 
-.hx-ticket-content-body .hx-markdown {
-    font-size: 22.5px;
-}
-
-.hx-ticket-content-body .hx-markdown h1 {
-    font-size: 33px;
-}
-
-.hx-ticket-content-body .hx-markdown h2 {
-    font-size: 28.5px;
-}
-
-.hx-ticket-content-body .hx-markdown h3 {
-    font-size: 25.5px;
-}
-
-.hx-ticket-content-body .hx-markdown h4 {
-    font-size: 23.25px;
-}
-
 .hx-ticket-edit-form {
     padding: 18px 20px;
     font-size: 15px;

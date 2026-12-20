@@ -19,6 +19,14 @@ interface TicketReply {
     createdAt?: string;
 }
 
+interface TicketStatusHistoryEntry {
+    _id?: string;
+    uid: number;
+    to?: string[];
+    admin?: boolean;
+    createdAt?: string;
+}
+
 interface TicketDetailData {
     _id: string;
     type: TicketType;
@@ -31,6 +39,7 @@ interface TicketDetailData {
     reminded?: boolean;
     assignee?: number | null;
     replies?: TicketReply[];
+    statusHistory?: TicketStatusHistoryEntry[];
     createdAt?: string;
     updatedAt?: string;
     contest?: any;
@@ -100,9 +109,8 @@ export default function TicketDetail() {
         tdoc, udict = {}, avatarUrls = {}, isAdmin = false, isOwner = false, recommend, targetState,
         applicantState, canUpcoming = false,
     } = args as unknown as TicketDetailArgs;
-    const [replyStatuses, setReplyStatuses] = useState<string[]>(
-        tdoc?.statuses?.length ? tdoc.statuses : tdoc?.status ? [tdoc.status] : [],
-    );
+    const [replyStatuses, setReplyStatuses] = useState<string[]>([]);
+    const [notifyOwner, setNotifyOwner] = useState(!isOwner);
     const statusPickerRef = useRef<HTMLDivElement>(null);
     const buildUrl = useBuildUrl();
     useDocumentTitle(`${tdoc.title} - 工单`);
@@ -122,11 +130,26 @@ export default function TicketDetail() {
 
     const typeMeta = TICKET_TYPE_META[tdoc.type];
     const isContestOwner = isOwner && tdoc.type === 'contest';
-    const canEditTicket = isAdmin || isContestOwner;
+    const isArticleOwner = isOwner && typeMeta.category === 'article';
+    const canEditTicket = isAdmin || isContestOwner || isArticleOwner;
     const contestFieldsLocked = isContestOwner && !isAdmin && !['applying', 'waiting'].includes(tdoc.status);
     const categoryMeta = CATEGORY_META[typeMeta.category];
     const currentStatuses = tdoc.statuses?.length ? tdoc.statuses : [tdoc.status];
     const visibleReplies = (tdoc.replies || []).filter((reply) => String(reply.content || '').trim());
+    const activityItems = [
+        ...(tdoc.statusHistory || []).map((entry, index) => ({
+            kind: 'status' as const,
+            at: entry.createdAt ? new Date(entry.createdAt).getTime() : 0,
+            order: index,
+            entry,
+        })),
+        ...visibleReplies.map((reply, index) => ({
+            kind: 'reply' as const,
+            at: reply.createdAt ? new Date(reply.createdAt).getTime() : 0,
+            order: index,
+            reply,
+        })),
+    ].sort((a, b) => a.at - b.at || a.order - b.order);
     const owner = udict[String(tdoc.owner)];
     const ownerName = owner?.displayName || owner?.uname || `#${tdoc.owner}`;
     const assignee = tdoc.assignee ? udict[String(tdoc.assignee)] : null;
@@ -167,7 +190,7 @@ export default function TicketDetail() {
             const rect = trigger.getBoundingClientRect();
             const spaceAbove = rect.top - 12;
             const spaceBelow = window.innerHeight - rect.bottom - 12;
-            const preferredHeight = Math.min(280, allowedStatuses.length * 36 + 10);
+            const preferredHeight = Math.min(280, (allowedStatuses.length + 1) * 36 + 16);
             const openUp = spaceBelow < preferredHeight && spaceAbove > spaceBelow;
             setStatusMenuUp(openUp);
             setStatusMenuMaxHeight(Math.min(280, Math.max(80, openUp ? spaceAbove : spaceBelow)));
@@ -175,12 +198,16 @@ export default function TicketDetail() {
         setStatusPickerOpen(true);
     };
     const toggleReplyStatus = (status: string) => {
-        setReplyStatuses((previous) => {
-            if (previous.includes(status)) return previous.filter((item) => item !== status);
-            if (status === 'waiting_update') return [...previous, status];
-            const waitingUpdate = previous.filter((item) => item === 'waiting_update');
-            return [...waitingUpdate, status];
-        });
+        let next: string[];
+        if (replyStatuses.includes(status)) {
+            next = replyStatuses.filter((item) => item !== status);
+        } else if (status === 'waiting_update') {
+            next = [...replyStatuses, status];
+        } else {
+            next = [...replyStatuses.filter((item) => item === 'waiting_update'), status];
+        }
+        setReplyStatuses(next);
+        if (isAdmin && isOwner) setNotifyOwner(next.length > 0);
     };
     const handleReplySubmit = (event: FormEvent<HTMLFormElement>) => {
         const form = event.currentTarget;
@@ -458,6 +485,35 @@ export default function TicketDetail() {
                                         ) : null}
                                     </div>
                                 ) : null}
+                                {tdoc.article ? (
+                                    <>
+                                        <div className="hx-ticket-field">
+                                            <label htmlFor="ticket-edit-article-id">关联文章编号</label>
+                                            <input
+                                                id="ticket-edit-article-id"
+                                                name="articleId"
+                                                className="hx-input"
+                                                defaultValue={tdoc.article.docId}
+                                            />
+                                            <p className="hx-ticket-hint">更换编号并保存后，会自动更新文章标题和作者。</p>
+                                        </div>
+                                        {tdoc.type === 'article_recommend' ? (
+                                            <div className="hx-ticket-field">
+                                                <label htmlFor="ticket-edit-pin-amount">置顶量</label>
+                                                <select
+                                                    id="ticket-edit-pin-amount"
+                                                    name="pinAmount"
+                                                    className="hx-select"
+                                                    defaultValue={String(tdoc.article.pinAmount || 1)}
+                                                >
+                                                    <option value="1">1（通过后自动置顶量 10）</option>
+                                                    <option value="2">2（通过后自动置顶量 20）</option>
+                                                    <option value="3">3（通过后自动置顶量 30）</option>
+                                                </select>
+                                            </div>
+                                        ) : null}
+                                    </>
+                                ) : null}
                                 {tdoc.user ? (
                                     <div className="hx-ticket-field">
                                         <label htmlFor="ticket-edit-target">关联用户</label>
@@ -666,9 +722,53 @@ export default function TicketDetail() {
                         </div>
                     </section>
 
-                    {visibleReplies.length > 0 ? (
+                    {activityItems.length > 0 ? (
                         <div className="hx-ticket-reply-list">
-                            {visibleReplies.map((reply) => {
+                            {activityItems.map((activity) => {
+                                if (activity.kind === 'status') {
+                                    const { entry } = activity;
+                                    const actor = udict[String(entry.uid)];
+                                    const actorName = actor?.displayName || actor?.uname || `#${entry.uid}`;
+                                    const toList = entry.to || [];
+                                    return (
+                                        <div
+                                            key={String(entry._id || `status-${activity.order}`)}
+                                            className="hx-ticket-status-activity"
+                                        >
+                                            <Avatar
+                                                user={{
+                                                    ...(actor || {}),
+                                                    avatarUrl: avatarUrls[String(entry.uid)],
+                                                }}
+                                                size={32}
+                                            />
+                                            <div className="hx-ticket-status-activity-body">
+                                                <div className="hx-ticket-status-activity-main">
+                                                    <span className="hx-ticket-status-activity-actor">
+                                                        {actorName}
+                                                    </span>
+                                                    <span>将工单状态设置为</span>
+                                                    {toList.length ? toList.map((status, statusIndex) => {
+                                                        const meta = statusMeta(tdoc.type, status);
+                                                        return (
+                                                            <React.Fragment key={`${status}-${statusIndex}`}>
+                                                                {statusIndex > 0 ? <span>、</span> : null}
+                                                                <span style={{ color: meta.color }}>{meta.label}</span>
+                                                            </React.Fragment>
+                                                        );
+                                                    }) : <span>—</span>}
+                                                </div>
+                                                <time
+                                                    className="hx-ticket-status-activity-time"
+                                                    title={formatTime(entry.createdAt)}
+                                                >
+                                                    {formatRelativeTime(entry.createdAt)}
+                                                </time>
+                                            </div>
+                                        </div>
+                                    );
+                                }
+                                const { reply } = activity;
                                 const author = udict[String(reply.uid)];
                                 return (
                                     <article key={String(reply._id)} className="hx-card hx-ticket-reply-card">
@@ -687,23 +787,6 @@ export default function TicketDetail() {
                                                 <span title={formatTime(reply.createdAt)}>
                                                     回复于 {formatRelativeTime(reply.createdAt)}
                                                 </span>
-                                                {(() => {
-                                                    const replyStatusList = reply.statuses?.length
-                                                        ? reply.statuses
-                                                        : reply.status ? [reply.status] : [];
-                                                    return replyStatusList.map((status) => {
-                                                        const rsm = statusMeta(tdoc.type, status);
-                                                        return (
-                                                            <span
-                                                                key={status}
-                                                                className="hx-tag"
-                                                                style={{ color: rsm.color, background: rsm.bg }}
-                                                            >
-                                                                状态：{rsm.label}
-                                                            </span>
-                                                        );
-                                                    });
-                                                })()}
                                             </div>
                                         </div>
                                         {reply.content ? (
@@ -757,7 +840,7 @@ export default function TicketDetail() {
                                                             </React.Fragment>
                                                         );
                                                     }) : (
-                                                        <span className="hx-ticket-status-picker-placeholder">选择状态</span>
+                                                        <span className="hx-ticket-status-picker-placeholder">不改变状态</span>
                                                     )}
                                                 </span>
                                                 <span className="hx-ticket-caret" />
@@ -769,6 +852,23 @@ export default function TicketDetail() {
                                                     role="listbox"
                                                     aria-label="选择工单状态"
                                                 >
+                                                    <button
+                                                        type="button"
+                                                        role="option"
+                                                        aria-selected={replyStatuses.length === 0}
+                                                        className="hx-ticket-status-option"
+                                                        onClick={() => {
+                                                            setReplyStatuses([]);
+                                                            if (isOwner) setNotifyOwner(false);
+                                                            setStatusPickerOpen(false);
+                                                        }}
+                                                    >
+                                                        <span>不改变状态</span>
+                                                        {replyStatuses.length === 0 ? (
+                                                            <span className="hx-ticket-status-option-check" aria-hidden="true">✓</span>
+                                                        ) : null}
+                                                    </button>
+                                                    <div className="hx-ticket-status-menu-sep" />
                                                     {allowedStatuses.map((status) => {
                                                         const meta = statusMeta(tdoc.type, status);
                                                         const active = replyStatuses.includes(status);
@@ -793,12 +893,18 @@ export default function TicketDetail() {
                                             ) : null}
                                         </div>
                                         <input type="hidden" name="status" value={replyStatuses.join(',')} />
+                                        <div className="hx-ticket-reply-notify">
+                                            <label className="hx-ticket-checkbox">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={notifyOwner}
+                                                    onChange={(event) => setNotifyOwner(event.target.checked)}
+                                                />
+                                                提醒用户
+                                            </label>
+                                            <input type="hidden" name="notify" value={notifyOwner ? '1' : '0'} />
+                                        </div>
                                     </div>
-                                ) : null}
-                                {isAdmin ? (
-                                    <p className="hx-ticket-hint hx-ticket-reply-hint">
-                                        除「等待更新」外状态只能单选，「等待更新」可与其他状态同时选中；只改变状态时可不填内容，且不会生成回复记录。管理员回复或改变状态后会自动取消工单的「提醒管理」。
-                                    </p>
                                 ) : null}
                                 <div className="hx-ticket-reply-submit">
                                     <button type="submit" className="hx-btn hx-btn--primary">提交回复</button>

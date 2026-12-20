@@ -16,6 +16,15 @@ export interface TicketReply {
     createdAt: Date;
 }
 
+export interface TicketStatusHistory {
+    _id: ObjectId;
+    uid: number;
+    from?: string[];
+    to: string[];
+    admin?: boolean;
+    createdAt: Date;
+}
+
 export interface ContestTicketInfo {
     kind: 'official' | 'team' | 'personal';
     div?: string;
@@ -63,6 +72,7 @@ export interface TicketDoc {
     reminded: boolean;
     assignee?: number | null;
     replies: TicketReply[];
+    statusHistory?: TicketStatusHistory[];
     createdAt: Date;
     updatedAt: Date;
     applied?: boolean;
@@ -141,6 +151,7 @@ export class TicketModel {
             pinned: false,
             reminded: false,
             replies: [],
+            statusHistory: [],
             createdAt: now,
             updatedAt: now,
             statuses: [input.status],
@@ -196,6 +207,20 @@ export class TicketModel {
 
     static async update(id: ObjectId, $set: Record<string, any>) {
         await coll.updateOne({ _id: id }, { $set: { ...$set, updatedAt: new Date() } });
+    }
+
+    static async addStatusHistory(id: ObjectId, uid: number, to: string[], admin?: boolean) {
+        await coll.updateOne({ _id: id }, {
+            $push: {
+                statusHistory: {
+                    _id: new ObjectId(),
+                    uid,
+                    to,
+                    admin,
+                    createdAt: new Date(),
+                },
+            },
+        } as any);
     }
 
     static async addReply(

@@ -24,7 +24,11 @@ export class TicketDetailHandler extends Handler {
 
     async get({ domainId }: { domainId: string }) {
         const tdoc = this.tdoc;
-        const uids = [tdoc.owner, ...(tdoc.replies || []).map((item: any) => item.uid)];
+        const uids = [
+            tdoc.owner,
+            ...(tdoc.replies || []).map((item: any) => item.uid),
+            ...(tdoc.statusHistory || []).map((item) => item.uid),
+        ];
         if (tdoc.assignee) uids.push(tdoc.assignee);
         if (tdoc.article?.owner) uids.push(tdoc.article.owner);
         if (tdoc.user?.targetUid) uids.push(tdoc.user.targetUid);
@@ -63,7 +67,8 @@ export class TicketDetailHandler extends Handler {
     @param('content', Types.Content, true)
     @param('status', Types.String, true)
     @param('silent', Types.Boolean, true)
-    async postReply(domainId: string, content?: string, status?: string, silent?: boolean) {
+    @param('notify', Types.Boolean, true)
+    async postReply(domainId: string, content?: string, status?: string, silent?: boolean, notify?: boolean) {
         const tdoc = this.tdoc;
         const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
         const isOwner = tdoc.owner === this.user._id;
@@ -100,7 +105,8 @@ export class TicketDetailHandler extends Handler {
             nextStatus = 'pending';
             nextStatuses = ['pending', ...currentStatuses.filter((item) => item !== 'replied' && item !== 'pending')];
         }
-        const silentValue = silent === undefined ? (isAdmin && isOwner) : !!silent;
+        const notifyOwner = isAdmin && (notify === undefined ? (statusChanged || !isOwner) : !!notify);
+        const silentValue = silent === undefined ? (isAdmin && !notifyOwner) : !!silent;
         if (text) {
             await TicketModel.addReply(tdoc._id, this.user._id, text, nextStatus, silentValue, nextStatuses);
             if (isAdmin && tdoc.reminded) {
@@ -113,21 +119,27 @@ export class TicketDetailHandler extends Handler {
                 ...(isAdmin && tdoc.reminded ? { reminded: false } : {}),
             });
         }
+        if (nextStatuses && (
+            nextStatuses.length !== currentStatuses.length
+            || nextStatuses.some((item) => !currentStatuses.includes(item))
+        )) {
+            await TicketModel.addStatusHistory(tdoc._id, this.user._id, nextStatuses, isAdmin);
+        }
         if (isAdmin && statusChanged && nextStatuses?.includes('completed')) {
             await applyTicketCompletion(tdoc, 'completed', this.user._id);
         }
 
         const link = `/ticket/${tdoc._id}`;
+        const actorName = this.user.displayName || this.user.uname;
         const labels = nextStatuses?.length
             ? nextStatuses.map((item) => statusMeta(tdoc.type, item).label)
             : [];
+        const currentLabels = currentStatuses.map((item) => statusMeta(tdoc.type, item).label);
         const statusPart = labels.length ? `，状态：${labels.join('、')}` : '';
         const replyMessage = text
-            ? `你的工单 [${tdoc.title}](${link}) 有新的管理员回复${statusPart}。`
-            : `管理员已将你的工单 [${tdoc.title}](${link}) 的状态更改为「${labels.join('、')}」。`;
-        if (isAdmin && !isOwner) {
-            await TicketModel.notifyUser(tdoc.owner, replyMessage, tdoc._id);
-        } else if (isAdmin && isOwner) {
+            ? `管理员 ${actorName} 回复了你的工单 [${tdoc.title}](${link})${statusPart}。`
+            : `管理员 ${actorName} 已将你的工单 [${tdoc.title}](${link}) 的状态从「${currentLabels.join('、')}」更改为「${labels.join('、')}」。`;
+        if (notifyOwner) {
             await TicketModel.notifyUser(tdoc.owner, replyMessage, tdoc._id);
         }
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
@@ -152,12 +164,15 @@ export class TicketDetailHandler extends Handler {
     @param('contactQq', Types.String, true)
     @param('domainPosition', Types.String, true)
     @param('domainPositionText', Types.String, true)
+    @param('articleId', Types.String, true)
+    @param('pinAmount', Types.Int, true)
     async postEdit(
         domainId: string, title?: string, content?: string, type?: string,
         targetUname?: string, permissionKeys?: string[],
         contestKind?: string, contestDiv?: string, difficultyMin?: number, difficultyMax?: number,
         contactWx?: string, contactQq?: string,
         domainPosition?: string, domainPositionText?: string,
+        articleId?: string, pinAmount?: number,
     ) {
         const revoke: Record<string, number> = {};
         for (const [key, value] of Object.entries((this.args as any) || {})) {
@@ -170,7 +185,11 @@ export class TicketDetailHandler extends Handler {
         const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
         const tdoc = this.tdoc;
         const isContestOwner = tdoc.owner === this.user._id && tdoc.type === 'contest';
-        if (!isAdmin && !isContestOwner) throw new ForbiddenError('Only administrators can edit tickets.');
+        const isArticleOwner = tdoc.owner === this.user._id
+            && TICKET_TYPE_META[tdoc.type as keyof typeof TICKET_TYPE_META].category === 'article';
+        if (!isAdmin && !isContestOwner && !isArticleOwner) {
+            throw new ForbiddenError('You cannot edit this ticket.');
+        }
         const contestFieldsLocked = !isAdmin && isContestOwner
             && !['applying', 'waiting'].includes(tdoc.status);
         if (contestFieldsLocked && tdoc.contest) {
@@ -197,6 +216,37 @@ export class TicketDetailHandler extends Handler {
         if (!nextContent.trim()) throw new ValidationError('content');
         const patch: Record<string, any> = { title: nextTitle, content: nextContent };
         if (nextType !== tdoc.type) patch.type = nextType;
+        if (tdoc.article) {
+            const nextArticle = { ...tdoc.article };
+            let articleChanged = false;
+            if (articleId !== undefined) {
+                const nextArticleId = String(articleId).trim();
+                if (!nextArticleId) throw new ValidationError('articleId');
+                if (nextArticleId !== tdoc.article.docId) {
+                    const resolved = await TicketModel.resolveArticle(nextArticleId);
+                    if (!resolved || !resolved.owner) throw new ValidationError('articleId');
+                    nextArticle.docId = resolved.docId;
+                    nextArticle.owner = resolved.owner;
+                    nextArticle.ownerUname = resolved.ownerUname;
+                    nextArticle.title = resolved.title;
+                    articleChanged = true;
+                }
+            }
+            if (pinAmount !== undefined) {
+                if (nextType === 'article_recommend') {
+                    if (![1, 2, 3].includes(pinAmount)) throw new ValidationError('pinAmount');
+                    if (nextArticle.pinAmount !== pinAmount) {
+                        nextArticle.pinAmount = pinAmount;
+                        articleChanged = true;
+                    }
+                }
+            }
+            if (nextType !== 'article_recommend' && nextArticle.pinAmount !== undefined) {
+                delete nextArticle.pinAmount;
+                articleChanged = true;
+            }
+            if (articleChanged) patch.article = nextArticle;
+        }
         if (tdoc.contest) {
             const nextContest = { ...tdoc.contest };
             if (contestKind && CONTEST_KIND_META[contestKind as keyof typeof CONTEST_KIND_META]) {
@@ -248,7 +298,8 @@ export class TicketDetailHandler extends Handler {
         }
         const changed = nextTitle !== tdoc.title || nextContent !== tdoc.content
             || nextType !== tdoc.type || JSON.stringify(patch.user) !== JSON.stringify(tdoc.user)
-            || JSON.stringify(patch.contest) !== JSON.stringify(tdoc.contest);
+            || JSON.stringify(patch.contest) !== JSON.stringify(tdoc.contest)
+            || JSON.stringify(patch.article) !== JSON.stringify(tdoc.article);
         if (changed) {
             await TicketModel.update(tdoc._id, patch);
             if (tdoc.owner !== this.user._id) {
@@ -383,6 +434,12 @@ export class TicketDetailHandler extends Handler {
             throw new ForbiddenError('Only reviewed contest tickets can be marked as upcoming.');
         }
         await TicketModel.update(tdoc._id, { status: 'upcoming', statuses: ['upcoming'] });
+        await TicketModel.addStatusHistory(
+            tdoc._id,
+            this.user._id,
+            ['upcoming'],
+            this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM),
+        );
         const message = `比赛工单 [${tdoc.title}](/ticket/${tdoc._id}) 已标记为即将举办。`;
         if (isAdmin && !isOwner) await TicketModel.notifyUser(tdoc.owner, message, tdoc._id);
         else if (!isAdmin) await TicketModel.notifyManagers(message, tdoc.owner, tdoc._id);

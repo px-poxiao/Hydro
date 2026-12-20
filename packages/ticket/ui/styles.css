@@ -1723,3 +1723,121 @@
 .hx-ticket-content-subsection + .hx-ticket-content-body {
     margin-top: 20px;
 }
+
+.hx-ticket-status-menu-sep {
+    height: 1px;
+    margin: 2px 0 4px;
+    background: var(--hx-line-soft);
+}
+
+.hx-ticket-reply-notify {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 8px;
+    color: var(--hx-text-2);
+    font-size: 12px;
+}
+
+.hx-ticket-reply-notify .hx-ticket-checkbox {
+    gap: 3px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.hx-ticket-reply-notify input[type="checkbox"] {
+    width: 13px;
+    height: 13px;
+    margin: 0;
+    accent-color: var(--hx-brand);
+}
+
+.hx-ticket-status-activity {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 6px;
+    color: var(--hx-text-2);
+}
+
+.hx-ticket-status-activity-body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.hx-ticket-status-activity-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.hx-ticket-status-activity-actor {
+    color: var(--hx-brand-dark);
+    font-weight: 700;
+}
+
+.hx-ticket-status-activity-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 6px;
+    border-radius: 4px;
+    background: var(--hx-brand);
+    color: #fff;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.hx-ticket-status-activity-time {
+    color: var(--hx-text-3);
+    font-size: 12px;
+}
+
+.hx-ticket-status-activity {
+    padding: 8px 6px 8px 22px;
+}
+
+.hx-ticket-status-activity-actor {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 6px;
+    border-radius: 4px;
+    background: var(--hx-brand-soft);
+    color: var(--hx-brand-dark);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.6;
+}
+
+.hx-ticket-content-body .hx-markdown {
+    color: var(--hx-text);
+    font-size: 18.75px;
+}
+
+.hx-ticket-content-body .hx-markdown h1 {
+    font-size: 27.5px;
+}
+
+.hx-ticket-content-body .hx-markdown h2 {
+    font-size: 23.75px;
+}
+
+.hx-ticket-content-body .hx-markdown h3 {
+    font-size: 21.25px;
+}
+
+.hx-ticket-content-body .hx-markdown h4 {
+    font-size: 19.375px;
+}
+
+.hx-ticket-info-grid {
+    font-size: 17.5px;
+}
+
+.hx-ticket-info-grid dt,
+.hx-ticket-info-grid dd {
+    color: var(--hx-text);
+}

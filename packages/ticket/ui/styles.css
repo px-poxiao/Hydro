@@ -1922,3 +1922,11 @@
 .hx-ticket-reply-card .hx-ticket-reply-body .hx-markdown > :last-child {
     margin-bottom: 0;
 }
+
+.hx-ticket-reply-card .hx-ticket-reply-body {
+    font-size: 14.5px;
+}
+
+.hx-ticket-reply-card .hx-ticket-reply-body .hx-markdown {
+    font-size: 15.5px;
+}

@@ -1930,3 +1930,11 @@
 .hx-ticket-reply-card .hx-ticket-reply-body .hx-markdown {
     font-size: 15.5px;
 }
+
+.hx-ticket-reply-card .hx-ticket-reply-head {
+    align-items: center;
+}
+
+.hx-ticket-reply-card .hx-ticket-reply-body {
+    margin-left: 44px;
+}

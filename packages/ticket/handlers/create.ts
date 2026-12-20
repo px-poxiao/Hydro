@@ -22,6 +22,7 @@ export class TicketCreateHandler extends Handler {
     @param('difficultyMax', Types.Int, true)
     @param('contactWx', Types.String, true)
     @param('contactQq', Types.String, true)
+    @param('relatedContestId', Types.String, true)
     @param('hasDomain', Types.Boolean, true)
     @param('domainPosition', Types.String, true)
     @param('articleId', Types.String, true)
@@ -33,6 +34,7 @@ export class TicketCreateHandler extends Handler {
         domainId: string, type: string, title: string, content: string,
         contestKind?: string, div?: string, difficultyMin?: number, difficultyMax?: number,
         contactWx?: string, contactQq?: string,
+        relatedContestId?: string,
         hasDomain?: boolean, domainPosition?: string,
         articleId?: string, pinAmount?: number,
         targetUser?: string, permissions?: string, closeAllTickets?: boolean,
@@ -58,6 +60,7 @@ export class TicketCreateHandler extends Handler {
                 kind: contestKind,
                 contactWx: String(contactWx || '').trim(),
                 contactQq: String(contactQq || '').trim(),
+                relatedContestId: String(relatedContestId || '').trim(),
                 hasDomain: !!hasDomain,
                 domainPosition: String(domainPosition || '').trim(),
                 steps: Object.fromEntries(CONTEST_STEPS.map((item) => [item.key, false])),

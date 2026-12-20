@@ -241,6 +241,136 @@ export default function TicketDetail() {
         }
     };
 
+    const infoSections = (
+        <>
+            {tdoc.contest ? (
+                <div className="hx-ticket-content-subsection">
+                    <dl className="hx-ticket-info-grid">
+                        <dt>投稿类型</dt>
+                        <dd style={contestKindMeta ? { color: contestKindMeta.color } : undefined}>
+                            {contestKindMeta?.label || tdoc.contest.kind}
+                        </dd>
+                        {OFFICIAL_CONTEST_KINDS.includes(tdoc.contest.kind) ? (
+                            <>
+                                <dt>难度组别</dt>
+                                <dd style={contestDivMeta ? { color: contestDivMeta.color } : undefined}>
+                                    {tdoc.contest.div}
+                                </dd>
+                            </>
+                        ) : (
+                            <>
+                                <dt>难度范围</dt>
+                                <dd style={contestKindMeta ? { color: contestKindMeta.color } : undefined}>
+                                    {DIFFICULTY_LABELS[tdoc.contest.difficultyMin]} ~ {DIFFICULTY_LABELS[tdoc.contest.difficultyMax]}
+                                </dd>
+                            </>
+                        )}
+                        {tdoc.contest.relatedContestId ? (
+                            <>
+                                <dt>关联比赛编号</dt>
+                                <dd>{tdoc.contest.relatedContestId}</dd>
+                            </>
+                        ) : null}
+                        {tdoc.contest.contactWx ? (
+                            <>
+                                <dt>微信</dt>
+                                <dd>{tdoc.contest.contactWx}</dd>
+                            </>
+                        ) : null}
+                        {tdoc.contest.contactQq ? (
+                            <>
+                                <dt>QQ</dt>
+                                <dd>{tdoc.contest.contactQq}</dd>
+                            </>
+                        ) : null}
+                    </dl>
+                </div>
+            ) : null}
+
+            {tdoc.article ? (
+                <div className="hx-ticket-content-subsection">
+                    <dl className="hx-ticket-info-grid">
+                        <dt>文章编号</dt>
+                        <dd>{tdoc.article.docId}</dd>
+                        <dt>作者</dt>
+                        <dd>
+                            <span className={rootUserClass(udict[String(tdoc.article.owner)]).trim() || undefined}>
+                                {udict[String(tdoc.article.owner)]?.displayName
+                                    || tdoc.article.ownerUname
+                                    || udict[String(tdoc.article.owner)]?.uname
+                                    || `#${tdoc.article.owner}`}
+                            </span>
+                            （ID: {tdoc.article.owner}）
+                        </dd>
+                        {tdoc.article.title ? (
+                            <>
+                                <dt>文章标题</dt>
+                                <dd>{tdoc.article.title}</dd>
+                            </>
+                        ) : null}
+                        {tdoc.article.pinAmount ? (
+                            <>
+                                <dt>申请置顶状态</dt>
+                                <dd>{tdoc.article.pinAmount}（通过后置顶量 {tdoc.article.pinAmount * 10}）</dd>
+                            </>
+                        ) : null}
+                        <dt>当前全站推荐</dt>
+                        <dd>{recommend ? `已推荐（置顶量 ${recommend.pin}）` : '未推荐'}</dd>
+                    </dl>
+                </div>
+            ) : null}
+
+            {tdoc.user ? (
+                <div className="hx-ticket-content-subsection">
+                    <dl className="hx-ticket-info-grid">
+                        <dt>关联用户</dt>
+                        <dd>
+                            <span className={rootUserClass(udict[String(tdoc.user.targetUid)]).trim() || undefined}>
+                                {udict[String(tdoc.user.targetUid)]?.displayName
+                                    || tdoc.user.targetUname
+                                    || udict[String(tdoc.user.targetUid)]?.uname
+                                    || `#${tdoc.user.targetUid}`}
+                            </span>
+                            （ID: {tdoc.user.targetUid}）
+                        </dd>
+                        <dt>申请用户状态</dt>
+                        <dd>
+                            {(tdoc.user.permissions || []).length ? (
+                                <ul className="hx-ticket-user-changes">
+                                    {(tdoc.user.permissions || []).map((change: any) => (
+                                        <li key={change.key}>
+                                            {change.mode === 'add' ? '添加' : '撤销'}：{permissionLabel(change.key)}
+                                            {change.mode === 'revoke' ? `（${change.days ? `${change.days} 天` : '永久'}）` : ''}
+                                        </li>
+                                    ))}
+                                    {tdoc.user.closeAllTickets ? <li>将该用户所有已发布工单设置为已关闭</li> : null}
+                                </ul>
+                            ) : '无权限变更申请'}
+                        </dd>
+                        {targetState ? (
+                            <>
+                                <dt>当前撤销项</dt>
+                                <dd>
+                                    {(targetState.revoked || []).length
+                                        ? targetState.revoked!.map((item) => (
+                                            `${permissionLabel(item.key)}${item.until ? `（至 ${formatTime(item.until)}）` : '（永久）'}`
+                                        )).join('；')
+                                        : '无'}
+                                </dd>
+                                <dt>当前已添加项</dt>
+                                <dd>
+                                    {(targetState.grants || []).length
+                                        ? targetState.grants!.map((key) => permissionLabel(key)).join('；')
+                                        : '无'}
+                                </dd>
+                            </>
+                        ) : null}
+                    </dl>
+                </div>
+            ) : null}
+        </>
+    );
+
     return (
         <div className="hx-page hx-ticket-detail-page">
             <div className="hx-ticket-back">
@@ -462,31 +592,16 @@ export default function TicketDetail() {
                                                 />
                                             </div>
                                             <div className="hx-ticket-perm-group">
-                                                <label htmlFor="ticket-edit-contest-domain">已有域的位置（可空）</label>
-                                                <select
-                                                    id="ticket-edit-contest-domain"
-                                                    name="domainPosition"
-                                                    className="hx-select"
-                                                    defaultValue={tdoc.contest.hasDomain ? '有' : ''}
-                                                >
-                                                    <option value="">没有</option>
-                                                    <option value="有">有</option>
-                                                </select>
-                                            </div>
-
-                                        </div>
-                                        {tdoc.contest.hasDomain ? (
-                                            <div className="hx-ticket-perm-group">
-                                                <label htmlFor="ticket-edit-contest-domain-position">域的位置</label>
+                                                <label htmlFor="ticket-edit-contest-related">关联比赛编号（选填）</label>
                                                 <input
-                                                    id="ticket-edit-contest-domain-position"
-                                                    name="domainPositionText"
+                                                    id="ticket-edit-contest-related"
+                                                    name="relatedContestId"
                                                     className="hx-input"
-                                                    defaultValue={tdoc.contest.domainPosition || ''}
-                                                    placeholder="填写已有域的标识或链接"
+                                                    defaultValue={tdoc.contest.relatedContestId || ''}
+                                                    maxLength={120}
                                                 />
                                             </div>
-                                        ) : null}
+                                        </div>
                                     </div>
                                 ) : null}
                                 {tdoc.article ? (
@@ -599,132 +714,6 @@ export default function TicketDetail() {
                                 </div>
                             </form>
                         ) : null}
-                        {tdoc.contest ? (
-                            <div className="hx-ticket-content-subsection">
-                                <dl className="hx-ticket-info-grid">
-                                    <dt>投稿类型</dt>
-                                    <dd style={contestKindMeta ? { color: contestKindMeta.color } : undefined}>
-                                        {contestKindMeta?.label || tdoc.contest.kind}
-                                    </dd>
-                                    {OFFICIAL_CONTEST_KINDS.includes(tdoc.contest.kind) ? (
-                                        <>
-                                            <dt>难度组别</dt>
-                                            <dd style={contestDivMeta ? { color: contestDivMeta.color } : undefined}>
-                                                {tdoc.contest.div}
-                                            </dd>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <dt>难度范围</dt>
-                                            <dd style={contestKindMeta ? { color: contestKindMeta.color } : undefined}>
-                                                {DIFFICULTY_LABELS[tdoc.contest.difficultyMin]} ~ {DIFFICULTY_LABELS[tdoc.contest.difficultyMax]}
-                                            </dd>
-                                        </>
-                                    )}
-                                    {tdoc.contest.contactWx ? (
-                                        <>
-                                            <dt>微信</dt>
-                                            <dd>{tdoc.contest.contactWx}</dd>
-                                        </>
-                                    ) : null}
-                                    {tdoc.contest.contactQq ? (
-                                        <>
-                                            <dt>QQ</dt>
-                                            <dd>{tdoc.contest.contactQq}</dd>
-                                        </>
-                                    ) : null}
-                                    {tdoc.contest.hasDomain ? (
-                                        <>
-                                            <dt>已有域</dt>
-                                            <dd>{tdoc.contest.domainPosition}</dd>
-                                        </>
-                                    ) : null}
-                                </dl>
-                            </div>
-                        ) : null}
-
-                        {tdoc.article ? (
-                            <div className="hx-ticket-content-subsection">
-                                <dl className="hx-ticket-info-grid">
-                                    <dt>文章编号</dt>
-                                    <dd>{tdoc.article.docId}</dd>
-                                    <dt>作者</dt>
-                                    <dd>
-                                        <span className={rootUserClass(udict[String(tdoc.article.owner)]).trim() || undefined}>
-                                            {udict[String(tdoc.article.owner)]?.displayName
-                                                || tdoc.article.ownerUname
-                                                || udict[String(tdoc.article.owner)]?.uname
-                                                || `#${tdoc.article.owner}`}
-                                        </span>
-                                        （ID: {tdoc.article.owner}）
-                                    </dd>
-                                    {tdoc.article.title ? (
-                                        <>
-                                            <dt>文章标题</dt>
-                                            <dd>{tdoc.article.title}</dd>
-                                        </>
-                                    ) : null}
-                                    {tdoc.article.pinAmount ? (
-                                        <>
-                                            <dt>申请置顶状态</dt>
-                                            <dd>{tdoc.article.pinAmount}（通过后置顶量 {tdoc.article.pinAmount * 10}）</dd>
-                                        </>
-                                    ) : null}
-                                    <dt>当前全站推荐</dt>
-                                    <dd>{recommend ? `已推荐（置顶量 ${recommend.pin}）` : '未推荐'}</dd>
-                                </dl>
-                            </div>
-                        ) : null}
-
-                        {tdoc.user ? (
-                            <div className="hx-ticket-content-subsection">
-                                <dl className="hx-ticket-info-grid">
-                                    <dt>关联用户</dt>
-                                    <dd>
-                                        <span className={rootUserClass(udict[String(tdoc.user.targetUid)]).trim() || undefined}>
-                                            {udict[String(tdoc.user.targetUid)]?.displayName
-                                                || tdoc.user.targetUname
-                                                || udict[String(tdoc.user.targetUid)]?.uname
-                                                || `#${tdoc.user.targetUid}`}
-                                        </span>
-                                        （ID: {tdoc.user.targetUid}）
-                                    </dd>
-                                    <dt>申请用户状态</dt>
-                                    <dd>
-                                        {(tdoc.user.permissions || []).length ? (
-                                            <ul className="hx-ticket-user-changes">
-                                                {(tdoc.user.permissions || []).map((change: any) => (
-                                                    <li key={change.key}>
-                                                        {change.mode === 'add' ? '添加' : '撤销'}：{permissionLabel(change.key)}
-                                                        {change.mode === 'revoke' ? `（${change.days ? `${change.days} 天` : '永久'}）` : ''}
-                                                    </li>
-                                                ))}
-                                                {tdoc.user.closeAllTickets ? <li>将该用户所有已发布工单设置为已关闭</li> : null}
-                                            </ul>
-                                        ) : '无权限变更申请'}
-                                    </dd>
-                                    {targetState ? (
-                                        <>
-                                            <dt>当前撤销项</dt>
-                                            <dd>
-                                                {(targetState.revoked || []).length
-                                                    ? targetState.revoked!.map((item) => (
-                                                        `${permissionLabel(item.key)}${item.until ? `（至 ${formatTime(item.until)}）` : '（永久）'}`
-                                                    )).join('；')
-                                                    : '无'}
-                                            </dd>
-                                            <dt>当前已添加项</dt>
-                                            <dd>
-                                                {(targetState.grants || []).length
-                                                    ? targetState.grants!.map((key) => permissionLabel(key)).join('；')
-                                                    : '无'}
-                                            </dd>
-                                        </>
-                                    ) : null}
-                                </dl>
-                            </div>
-                        ) : null}
-
                         <div className="hx-ticket-content-body">
                             <Markdown>{tdoc.content}</Markdown>
                         </div>
@@ -971,6 +960,7 @@ export default function TicketDetail() {
                             <dt>创建时间</dt>
                             <dd>{formatTime(tdoc.createdAt)}</dd>
                         </dl>
+                        {infoSections}
                     </section>
 
                     {isAdmin && tdoc.type === 'user_appeal' ? (

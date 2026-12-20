@@ -719,6 +719,16 @@
     width: 220px;
 }
 
+.hx-ticket-detail-aside .hx-ticket-content-subsection {
+    margin-top: 18px;
+    padding-top: 18px;
+}
+
+.hx-ticket-detail-aside .hx-ticket-info-grid {
+    gap: 8px 12px;
+    font-size: 16px;
+}
+
 .hx-ticket-detail-aside .hx-ticket-cooldown-form {
     flex-direction: column;
     align-items: stretch;

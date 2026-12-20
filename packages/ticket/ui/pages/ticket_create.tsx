@@ -34,7 +34,6 @@ export default function TicketCreate() {
     const { useState } = React;
     const [type, setType] = useState<TicketType>('general');
     const [contestKind, setContestKind] = useState<ContestKind>('official');
-    const [hasDomain, setHasDomain] = useState(false);
     const [articleId, setArticleId] = useState('');
     const [articleInfo, setArticleInfo] = useState<ArticleInfo | null>(null);
     const [articleError, setArticleError] = useState('');
@@ -237,16 +236,16 @@ export default function TicketCreate() {
                                     <input id="contest-qq" name="contactQq" className="hx-input" maxLength={120} />
                                 </div>
                             </div>
-                            <label className="hx-ticket-checkbox">
+                            <div className="hx-ticket-field">
+                                <label htmlFor="related-contest-id">关联比赛编号（选填）</label>
                                 <input
-                                    type="checkbox"
-                                    name="hasDomain"
-                                    value="1"
-                                    checked={hasDomain}
-                                    onChange={(event) => setHasDomain(event.target.checked)}
+                                    id="related-contest-id"
+                                    name="relatedContestId"
+                                    className="hx-input"
+                                    maxLength={120}
+                                    placeholder="填写已有的比赛编号"
                                 />
-                                已经有域
-                            </label>
+                            </div>
                         </>
                     ) : null}
 
@@ -393,7 +392,7 @@ export default function TicketCreate() {
                             <p><b>格式与原创：</b>题面需遵守 LaTeX 与 Markdown 格式；AI 给出的 IDer 占比达到 50% 时需要标明；不能原题，一场比赛发现原题达到 2 个会受到处罚（不小心重题 1 个除外，特殊比赛或正常个人举办的比赛除外）。</p>
                             <p><b>审核流程：</b>申请举办 → 等待审核 → 初审完成 → 审核完成；审核完成后可变为即将举办 / 举办完成；打回状态为已关闭或等待更新。管理会尽力给出明确的整改意见，部分阶段会提供质量打分。</p>
                             <ul>
-                                <li>申请举办：无资质要求；需填写比赛想法，可填写微信、QQ；如果已有域，请勾选「已经有域」。通过后管理员会给予域，团队成员可以加入并在域中编辑比赛；域中的题目管理员可迁移到主题库。</li>
+                                <li>申请举办：无资质要求；需填写比赛想法，可填写微信、QQ。通过后管理员会给予域，团队成员可以加入并在域中编辑比赛；域中的题目管理员可迁移到主题库。</li>
                                 <li>等待审核：难度上限不超过普及的比赛，可以不造数据或由 AI 完成数据、题解可不完成、可不需验题人，但需一份 AC 代码；题意、部分数据、部分数据范围可暂缺，但需全部数据范围。难度上限不超过提高+/省选- 的比赛，题面需最终完成、可不优化表述，可没有太大数据、题解和验题人，但需 AC 代码与全部数据范围。其他难度上限的比赛，可只有完整题目（不优化表述）、一个最大数据和 AC 代码。</li>
                                 <li>初审完成：初步题面、IDer 全部完成，继续完成剩余内容。</li>
                                 <li>审核完成：最终比赛完成，有完整优化题面、最终数据、最终题解、出题人和验题人代码至少两份。</li>

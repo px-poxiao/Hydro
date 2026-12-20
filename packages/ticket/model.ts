@@ -32,6 +32,7 @@ export interface ContestTicketInfo {
     difficultyMax?: number;
     contactWx?: string;
     contactQq?: string;
+    relatedContestId?: string;
     progress?: string;
     hasDomain?: boolean;
     domainPosition?: string;

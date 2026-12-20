@@ -162,6 +162,7 @@ export class TicketDetailHandler extends Handler {
     @param('difficultyMax', Types.Int, true)
     @param('contactWx', Types.String, true)
     @param('contactQq', Types.String, true)
+    @param('relatedContestId', Types.String, true)
     @param('domainPosition', Types.String, true)
     @param('domainPositionText', Types.String, true)
     @param('articleId', Types.String, true)
@@ -171,6 +172,7 @@ export class TicketDetailHandler extends Handler {
         targetUname?: string, permissionKeys?: string[],
         contestKind?: string, contestDiv?: string, difficultyMin?: number, difficultyMax?: number,
         contactWx?: string, contactQq?: string,
+        relatedContestId?: string,
         domainPosition?: string, domainPositionText?: string,
         articleId?: string, pinAmount?: number,
     ) {
@@ -263,6 +265,7 @@ export class TicketDetailHandler extends Handler {
             }
             if (contactWx !== undefined) nextContest.contactWx = contactWx;
             if (contactQq !== undefined) nextContest.contactQq = contactQq;
+            if (relatedContestId !== undefined) nextContest.relatedContestId = relatedContestId.trim();
             if (domainPosition !== undefined) {
                 nextContest.hasDomain = domainPosition === '有';
                 if (domainPosition !== '有') nextContest.domainPosition = '';

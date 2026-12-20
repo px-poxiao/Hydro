@@ -209,12 +209,20 @@ export default function TicketMain() {
                                                             const nextTypes = active
                                                                 ? types.filter((item) => item !== type)
                                                                 : [...types, type];
+                                                            const typeCategory = CATEGORY_META[TICKET_TYPE_META[type].category];
                                                             return (
                                                                 <Link
                                                                     key={type}
                                                                     to="ticket_main"
                                                                     query={filterQuery(nextTypes, mine, status, order, q)}
                                                                     className={`hx-ticket-chip${active ? ' is-active' : ''}`}
+                                                                    style={{
+                                                                        color: typeCategory.color,
+                                                                        ...(active ? {
+                                                                            borderColor: typeCategory.color,
+                                                                            backgroundColor: typeCategory.bg,
+                                                                        } : {}),
+                                                                    }}
                                                                 >
                                                                     {TICKET_TYPE_META[type].label}
                                                                 </Link>

@@ -725,8 +725,17 @@
 }
 
 .hx-ticket-detail-aside .hx-ticket-info-grid {
-    gap: 8px 12px;
+    gap: 20px 16px;
     font-size: 16px;
+}
+
+.hx-ticket-detail-aside .hx-ticket-info-grid dt {
+    color: #16233a;
+    font-weight: 700;
+}
+
+.hx-ticket-detail-aside .hx-ticket-info-grid dd {
+    text-align: right;
 }
 
 .hx-ticket-detail-aside .hx-ticket-cooldown-form {

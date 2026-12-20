@@ -1,11 +1,12 @@
 /* eslint-disable max-len */
 import '../styles.css';
 
+import type { FormEvent } from 'react';
 import {
     Link, React, useBuildUrl, useDocumentTitle,
 } from '@hydrooj/ui-next';
 import {
-    CONTEST_DIFFICULTY_CHOICES, CONTEST_DIVS, CONTEST_KIND_META, ContestKind,
+    CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, ContestKind,
     DIFFICULTY_LABELS, OFFICIAL_CONTEST_KINDS, TICKET_TYPE_META, TICKET_TYPES, TicketType,
     USER_PERMISSION_ITEMS,
 } from '../../shared';
@@ -15,11 +16,6 @@ const CREATE_TYPES = TICKET_TYPES.filter((type) => ['general', 'contest', 'artic
 interface TargetUserInfo {
     uid: number;
     uname: string;
-}
-
-interface PermissionDraft {
-    mode: 'none' | 'add' | 'revoke';
-    days: string;
 }
 
 interface ArticleInfo {
@@ -40,33 +36,36 @@ export default function TicketCreate() {
     const [targetUser, setTargetUser] = useState('');
     const [targetInfo, setTargetInfo] = useState<TargetUserInfo | null>(null);
     const [targetError, setTargetError] = useState('');
-    const [permissionState, setPermissionState] = useState<Record<string, PermissionDraft>>(() => Object.fromEntries(
-        USER_PERMISSION_ITEMS.map((item) => [item.key, { mode: 'none', days: '0' }]),
-    ));
-    const [closeAllTickets, setCloseAllTickets] = useState(false);
     const [toast, setToast] = useState('');
     const { useEffect } = React;
     const buildUrl = useBuildUrl();
     useDocumentTitle('创建工单');
     const action = buildUrl('ticket_create');
     useEffect(() => {
-        if (!toast) return;
-        const timer = setTimeout(() => setToast(''), 2500);
-        return () => clearTimeout(timer);
+        const timer = toast ? setTimeout(() => setToast(''), 2500) : null;
+        return () => {
+            if (timer) clearTimeout(timer);
+        };
     }, [toast]);
     const meta = TICKET_TYPE_META[type];
     const isContest = type === 'contest';
     const isArticle = meta.category === 'article';
     const isUser = meta.category === 'user';
-    const permissionChanges = USER_PERMISSION_ITEMS
-        .filter((item) => permissionState[item.key]?.mode !== 'none')
-        .map((item) => {
-            const draft = permissionState[item.key];
-            return draft.mode === 'revoke'
-                ? { key: item.key, mode: draft.mode, days: Math.max(0, Number(draft.days) || 0) }
-                : { key: item.key, mode: draft.mode };
-        });
-    const hasRevoke = permissionChanges.some((item) => item.mode === 'revoke');
+    const [revokeDays, setRevokeDays] = useState<Record<string, string>>({});
+    const [grantKeys, setGrantKeys] = useState<string[]>([]);
+    const permissionChanges = [
+        ...Object.entries(revokeDays).filter(([, days]) => days !== '').map(([key, days]) => ({
+            key, mode: 'revoke', days: Math.max(0, Number(days) || 0),
+        })),
+        ...grantKeys.map((key) => ({ key, mode: 'add' })),
+    ];
+    const setRevoke = (key: string, value: string) => setRevokeDays((prev) => {
+        const next = { ...prev };
+        if (value === '') delete next[key];
+        else next[key] = value;
+        return next;
+    });
+    const toggleGrant = (key: string) => setGrantKeys((prev) => (prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]));
 
     const lookupTarget = async () => {
         const name = targetUser.trim();
@@ -116,6 +115,15 @@ export default function TicketCreate() {
         }
     };
 
+    const handleCreateSubmit = (event: FormEvent<HTMLFormElement>) => {
+        if (event.defaultPrevented) return;
+        if (event.nativeEvent && (event.nativeEvent as any).submitter && (event.nativeEvent as any).submitter.disabled) return;
+        const form = event.currentTarget;
+        const invalid = form.querySelector(':invalid');
+        if (invalid) return;
+        setToast('已提交工单，正在跳转…');
+    };
+
     return (
         <div className="hx-page hx-ticket-create-page">
             <div className="hx-ticket-back">
@@ -128,14 +136,12 @@ export default function TicketCreate() {
                         <p className="hx-page-subtitle">{meta.description}</p>
                     </div>
                 </div>
-                <form method="post" action={action} className="hx-ticket-form" onSubmit={(event) => {
-                    if (event.defaultPrevented) return;
-                    if (event.nativeEvent && (event.nativeEvent as any).submitter && (event.nativeEvent as any).submitter.disabled) return;
-                    const form = event.currentTarget;
-                    const invalid = form.querySelector(':invalid');
-                    if (invalid) return;
-                    setToast('已提交工单，正在跳转…');
-                }}>
+                <form
+                    method="post"
+                    action={action}
+                    className="hx-ticket-form"
+                    onSubmit={handleCreateSubmit}
+                >
                     <input type="hidden" name="operation" value="create" />
                     <div className="hx-ticket-field">
                         <label htmlFor="ticket-type">工单类型</label>
@@ -172,7 +178,7 @@ export default function TicketCreate() {
                                 <div className="hx-ticket-field">
                                     <label htmlFor="contest-div">难度组别</label>
                                     <select id="contest-div" name="div" className="hx-select" defaultValue="Div.4">
-                                        {CONTEST_DIVS.map((div) => (
+                                        {CONTEST_DIV_OPTIONS.map((div) => (
                                             <option key={div} value={div}>{div}</option>
                                         ))}
                                     </select>
@@ -210,23 +216,13 @@ export default function TicketCreate() {
                             <label className="hx-ticket-checkbox">
                                 <input
                                     type="checkbox"
+                                    name="hasDomain"
+                                    value="1"
                                     checked={hasDomain}
                                     onChange={(event) => setHasDomain(event.target.checked)}
                                 />
                                 已经有域
                             </label>
-                            {hasDomain ? (
-                                <div className="hx-ticket-field">
-                                    <label htmlFor="contest-domain">域的位置</label>
-                                    <input
-                                        id="contest-domain"
-                                        name="domainPosition"
-                                        className="hx-input"
-                                        required
-                                        placeholder="已有域的标识或链接"
-                                    />
-                                </div>
-                            ) : null}
                         </>
                     ) : null}
 
@@ -294,79 +290,59 @@ export default function TicketCreate() {
                             </div>
                             <div className="hx-ticket-field">
                                 <label>申请用户状态</label>
-                                <p className="hx-ticket-hint">每个权限互相独立，可以分别选择添加或撤销；撤销时填写时长（天，0 为永久）。如需封禁用户，请在工单描述中说明，这里不能直接选择封禁。</p>
-                                <div className="hx-ticket-permission-list">
-                                    {USER_PERMISSION_ITEMS.map((item) => {
-                                        const draft = permissionState[item.key];
-                                        return (
-                                            <div key={item.key} className="hx-ticket-permission-row">
+                                <p className="hx-ticket-hint">每项权限可单独设置撤销时长（天，0 为永久）；不填写则不撤销。授予的权限立即生效。</p>
+                                <div className="hx-ticket-perm-grid">
+                                    <div className="hx-ticket-perm-group">
+                                        <h3 className="hx-ticket-perm-title">撤销</h3>
+                                        {USER_PERMISSION_ITEMS.map((item) => (
+                                            <div key={item.key} className="hx-ticket-perm-line">
                                                 <span className="hx-ticket-permission-name">{item.label}</span>
-                                                <select
-                                                    className="hx-select hx-select--sm"
-                                                    value={draft.mode}
-                                                    onChange={(event) => setPermissionState({
-                                                        ...permissionState,
-                                                        [item.key]: {
-                                                            ...draft,
-                                                            mode: event.target.value as PermissionDraft['mode'],
-                                                        },
-                                                    })}
-                                                >
-                                                    <option value="none">不申请</option>
-                                                    <option value="add">添加</option>
-                                                    <option value="revoke">撤销</option>
-                                                </select>
-                                                {draft.mode === 'revoke' ? (
-                                                    <input
-                                                        type="number"
-                                                        min={0}
-                                                        max={3650}
-                                                        className="hx-input hx-ticket-days-input"
-                                                        value={draft.days}
-                                                        placeholder="天数（0 为永久）"
-                                                        onChange={(event) => setPermissionState({
-                                                            ...permissionState,
-                                                            [item.key]: { ...draft, days: event.target.value },
-                                                        })}
-                                                    />
-                                                ) : null}
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    max={3650}
+                                                    className="hx-input hx-ticket-days-input"
+                                                    placeholder="天数（0 为永久）"
+                                                    value={revokeDays[item.key] ?? ''}
+                                                    onChange={(event) => setRevoke(item.key, event.target.value)}
+                                                />
                                             </div>
-                                        );
-                                    })}
+                                        ))}
+                                    </div>
+                                    <div className="hx-ticket-perm-group">
+                                        <h3 className="hx-ticket-perm-title">授予</h3>
+                                        <div className="hx-ticket-permission-checks">
+                                            {USER_PERMISSION_ITEMS.map((item) => (
+                                                <label key={item.key} className="hx-ticket-check">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={grantKeys.includes(item.key)}
+                                                        onChange={() => toggleGrant(item.key)}
+                                                    />
+                                                    {item.label}
+                                                </label>
+                                            ))}
+                                        </div>
+                                    </div>
                                 </div>
-                                {hasRevoke ? (
-                                    <label className="hx-ticket-checkbox">
-                                        <input
-                                            type="checkbox"
-                                            checked={closeAllTickets}
-                                            onChange={(event) => setCloseAllTickets(event.target.checked)}
-                                        />
-                                        撤销时，将此用户所有已发布的工单全部设置成已关闭
-                                    </label>
-                                ) : null}
                                 <input
                                     type="hidden"
                                     name="permissions"
                                     value={JSON.stringify(permissionChanges)}
-                                />
-                                <input
-                                    type="hidden"
-                                    name="closeAllTickets"
-                                    value={closeAllTickets ? '1' : ''}
                                 />
                             </div>
                         </>
                     ) : null}
 
                     <div className="hx-ticket-field">
-                        <label htmlFor="ticket-title">{isContest ? '比赛名称' : '工单标题'}</label>
+                        <label htmlFor="ticket-title">工单标题</label>
                         <input
                             id="ticket-title"
                             name="title"
                             className="hx-input"
                             maxLength={120}
                             required
-                            placeholder={isContest ? '填写比赛名称' : '用一句话说明问题'}
+                            placeholder={isContest ? '填写工单标题' : '用一句话说明问题'}
                         />
                     </div>
                     <div className="hx-ticket-field">
@@ -393,7 +369,7 @@ export default function TicketCreate() {
                             <p><b>格式与原创：</b>题面需遵守 LaTeX 与 Markdown 格式；AI 给出的 IDer 占比达到 50% 时需要标明；不能原题，一场比赛发现原题达到 2 个会受到处罚（不小心重题 1 个除外，特殊比赛或正常个人举办的比赛除外）。</p>
                             <p><b>审核流程：</b>申请举办 → 等待审核 → 初审完成 → 审核完成；审核完成后可变为即将举办 / 举办完成；打回状态为已关闭或等待更新。管理会尽力给出明确的整改意见，部分阶段会提供质量打分。</p>
                             <ul>
-                                <li>申请举办：无资质要求；需填写比赛想法，可填写微信、QQ；已有域需标注域的位置。通过后管理员会给予域，团队成员可以加入并在域中编辑比赛；域中的题目管理员可迁移到主题库。</li>
+                                <li>申请举办：无资质要求；需填写比赛想法，可填写微信、QQ；如果已有域，请勾选「已经有域」。通过后管理员会给予域，团队成员可以加入并在域中编辑比赛；域中的题目管理员可迁移到主题库。</li>
                                 <li>等待审核：难度上限不超过普及的比赛，可以不造数据或由 AI 完成数据、题解可不完成、可不需验题人，但需一份 AC 代码；题意、部分数据、部分数据范围可暂缺，但需全部数据范围。难度上限不超过提高+/省选- 的比赛，题面需最终完成、可不优化表述，可没有太大数据、题解和验题人，但需 AC 代码与全部数据范围。其他难度上限的比赛，可只有完整题目（不优化表述）、一个最大数据和 AC 代码。</li>
                                 <li>初审完成：初步题面、IDer 全部完成，继续完成剩余内容。</li>
                                 <li>审核完成：最终比赛完成，有完整优化题面、最终数据、最终题解、出题人和验题人代码至少两份。</li>

@@ -13,14 +13,14 @@ export async function applyTicketCompletion(tdoc: any, status?: string, actorUid
         await TicketModel.markApplied(tdoc._id);
         await notifyRelated(
             tdoc.article.owner,
-            `你的文章（${tdoc.article.docId}）已被设为全站推荐，详情见工单 [${tdoc._id}](/ticket/${tdoc._id})。`,
+            `你的文章（${tdoc.article.docId}）已被设为全站推荐，详情见工单 [${tdoc.title}](/ticket/${tdoc._id})。`,
         );
     } else if (tdoc.type === 'article_unrecommend' && tdoc.article?.docId) {
         await TicketModel.unrecommendArticle(tdoc.article.docId);
         await TicketModel.markApplied(tdoc._id);
         await notifyRelated(
             tdoc.article.owner,
-            `你的文章（${tdoc.article.docId}）已撤销全站推荐，详情见工单 [${tdoc._id}](/ticket/${tdoc._id})。`,
+            `你的文章（${tdoc.article.docId}）已撤销全站推荐，详情见工单 [${tdoc.title}](/ticket/${tdoc._id})。`,
         );
     } else if (tdoc.type === 'user_appeal' && tdoc.user?.targetUid) {
         await TicketModel.applyPermissionChanges(
@@ -32,7 +32,7 @@ export async function applyTicketCompletion(tdoc: any, status?: string, actorUid
         await TicketModel.markApplied(tdoc._id);
         await notifyRelated(
             tdoc.user.targetUid,
-            `用户申诉工单 [${tdoc._id}](/ticket/${tdoc._id}) 已完成，管理员已处理你的权限状态。`,
+            `用户申诉工单 [${tdoc.title}](/ticket/${tdoc._id}) 已完成，管理员已处理你的权限状态。`,
         );
     }
 }

@@ -5,8 +5,8 @@ import {
     Avatar, Empty, Link, Markdown, React, useBuildUrl, useDocumentTitle, usePageData,
 } from '@hydrooj/ui-next';
 import {
-    CATEGORY_META, CONTEST_KIND_META, CONTEST_STEPS, COOLDOWN_OPTIONS, DIFFICULTY_LABELS,
-    OFFICIAL_CONTEST_KINDS, statusesFor, statusMeta, TICKET_TYPE_META,
+    CATEGORY_META, CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, COOLDOWN_OPTIONS,
+    DIFFICULTY_LABELS, OFFICIAL_CONTEST_KINDS, statusesFor, statusMeta, TICKET_TYPE_META, TICKET_TYPES,
     TicketType, USER_PERMISSION_ITEMS } from '../../shared';
 
 interface TicketReply {
@@ -83,9 +83,10 @@ export default function TicketDetail() {
     const [editing, setEditing] = useState(false);
     const [toast, setToast] = useState('');
     useEffect(() => {
-        if (!toast) return;
-        const timer = setTimeout(() => setToast(''), 2500);
-        return () => clearTimeout(timer);
+        const timer = toast ? setTimeout(() => setToast(''), 2500) : null;
+        return () => {
+            if (timer) clearTimeout(timer);
+        };
     }, [toast]);
     const { args } = usePageData();
     const {
@@ -239,6 +240,23 @@ export default function TicketDetail() {
                                     />
                                 </div>
                                 <div className="hx-ticket-field">
+                                    <label htmlFor="ticket-edit-type">工单类型</label>
+                                    <select
+                                        id="ticket-edit-type"
+                                        name="type"
+                                        className="hx-select"
+                                        defaultValue={tdoc.type}
+                                    >
+                                        {TICKET_TYPE_META[tdoc.type].category === 'contest' ? (
+                                            <option value={tdoc.type}>{TICKET_TYPE_META[tdoc.type].label}</option>
+                                        ) : TICKET_TYPES
+                                            .filter((item) => TICKET_TYPE_META[item].category === TICKET_TYPE_META[tdoc.type].category)
+                                            .map((item) => (
+                                                <option key={item} value={item}>{TICKET_TYPE_META[item].label}</option>
+                                            ))}
+                                    </select>
+                                </div>
+                                <div className="hx-ticket-field">
                                     <label htmlFor="ticket-edit-content">工单内容</label>
                                     <textarea
                                         id="ticket-edit-content"
@@ -249,6 +267,177 @@ export default function TicketDetail() {
                                         defaultValue={tdoc.content}
                                     />
                                 </div>
+                                {tdoc.contest ? (
+                                    <div className="hx-ticket-field">
+                                        <label>比赛信息</label>
+                                        <div className="hx-ticket-perm-grid">
+                                            <div className="hx-ticket-perm-group">
+                                                <label htmlFor="ticket-edit-contest-kind">投稿类型</label>
+                                                <select
+                                                    id="ticket-edit-contest-kind"
+                                                    name="contestKind"
+                                                    className="hx-select"
+                                                    defaultValue={tdoc.contest.kind}
+                                                >
+                                                    {(Object.keys(CONTEST_KIND_META) as Array<keyof typeof CONTEST_KIND_META>).map((kind) => (
+                                                        <option key={kind} value={kind}>{CONTEST_KIND_META[kind].label}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                            {OFFICIAL_CONTEST_KINDS.includes(tdoc.contest.kind) ? (
+                                                <div className="hx-ticket-perm-group">
+                                                    <label htmlFor="ticket-edit-contest-div">难度组别</label>
+                                                    <select
+                                                        id="ticket-edit-contest-div"
+                                                        name="contestDiv"
+                                                        className="hx-select"
+                                                        defaultValue={tdoc.contest.div || 'Div.1'}
+                                                    >
+                                                        {CONTEST_DIV_OPTIONS.map((div) => (
+                                                            <option key={div} value={div}>{div}</option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                            ) : (
+                                                <>
+                                                    <div className="hx-ticket-perm-group">
+                                                        <label htmlFor="ticket-edit-contest-min">难度下限</label>
+                                                        <select
+                                                            id="ticket-edit-contest-min"
+                                                            name="difficultyMin"
+                                                            className="hx-select"
+                                                            defaultValue={tdoc.contest.difficultyMin || 1}
+                                                        >
+                                                            {CONTEST_DIFFICULTY_CHOICES.map((level) => (
+                                                                <option key={level} value={level}>{DIFFICULTY_LABELS[level]}</option>
+                                                            ))}
+                                                        </select>
+                                                    </div>
+                                                    <div className="hx-ticket-perm-group">
+                                                        <label htmlFor="ticket-edit-contest-max">难度上限</label>
+                                                        <select
+                                                            id="ticket-edit-contest-max"
+                                                            name="difficultyMax"
+                                                            className="hx-select"
+                                                            defaultValue={tdoc.contest.difficultyMax || 5}
+                                                        >
+                                                            {CONTEST_DIFFICULTY_CHOICES.map((level) => (
+                                                                <option key={level} value={level}>{DIFFICULTY_LABELS[level]}</option>
+                                                            ))}
+                                                        </select>
+                                                    </div>
+                                                </>
+                                            )}
+                                        </div>
+                                        <div className="hx-ticket-perm-grid">
+                                            <div className="hx-ticket-perm-group">
+                                                <label htmlFor="ticket-edit-contest-wx">微信</label>
+                                                <input
+                                                    id="ticket-edit-contest-wx"
+                                                    name="contactWx"
+                                                    className="hx-input"
+                                                    defaultValue={tdoc.contest.contactWx || ''}
+                                                    maxLength={120}
+                                                />
+                                            </div>
+                                            <div className="hx-ticket-perm-group">
+                                                <label htmlFor="ticket-edit-contest-qq">QQ</label>
+                                                <input
+                                                    id="ticket-edit-contest-qq"
+                                                    name="contactQq"
+                                                    className="hx-input"
+                                                    defaultValue={tdoc.contest.contactQq || ''}
+                                                    maxLength={120}
+                                                />
+                                            </div>
+                                        </div>
+                                        <div className="hx-ticket-perm-grid">
+                                            <div className="hx-ticket-perm-group">
+                                                <label htmlFor="ticket-edit-contest-domain">已有域的位置（可空）</label>
+                                                <select
+                                                    id="ticket-edit-contest-domain"
+                                                    name="domainPosition"
+                                                    className="hx-select"
+                                                    defaultValue={tdoc.contest.hasDomain ? '有' : ''}
+                                                >
+                                                    <option value="">没有</option>
+                                                    <option value="有">有</option>
+                                                </select>
+                                            </div>
+
+                                        </div>
+                                        {tdoc.contest.hasDomain ? (
+                                            <div className="hx-ticket-perm-group">
+                                                <label htmlFor="ticket-edit-contest-domain-position">域的位置</label>
+                                                <input
+                                                    id="ticket-edit-contest-domain-position"
+                                                    name="domainPositionText"
+                                                    className="hx-input"
+                                                    defaultValue={tdoc.contest.domainPosition || ''}
+                                                    placeholder="填写已有域的标识或链接"
+                                                />
+                                            </div>
+                                        ) : null}
+                                    </div>
+                                ) : null}
+                                {tdoc.user ? (
+                                    <div className="hx-ticket-field">
+                                        <label htmlFor="ticket-edit-target">关联用户</label>
+                                        <input
+                                            id="ticket-edit-target"
+                                            name="targetUname"
+                                            className="hx-input"
+                                            defaultValue={tdoc.user.targetUname || ''}
+                                            placeholder="输入用户名或用户 ID"
+                                        />
+                                        <input type="hidden" name="targetUid" value={tdoc.user.targetUid} />
+                                        <div className="hx-ticket-perm-grid">
+                                            <div className="hx-ticket-perm-group">
+                                                <h3 className="hx-ticket-perm-title">撤销</h3>
+                                                {USER_PERMISSION_ITEMS.map((item) => {
+                                                    const current = (tdoc.user.permissions || []).find(
+                                                        (change: any) => change.key === item.key && change.mode === 'revoke',
+                                                    );
+                                                    return (
+                                                        <div key={item.key} className="hx-ticket-perm-line">
+                                                            <span className="hx-ticket-permission-name">{item.label}</span>
+                                                            <input
+                                                                type="number"
+                                                                name={`revoke:${item.key}`}
+                                                                min={0}
+                                                                max={3650}
+                                                                className="hx-input hx-ticket-days-input"
+                                                                placeholder="天数（0 为永久）"
+                                                                defaultValue={current ? String(current.days || 0) : ''}
+                                                            />
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                            <div className="hx-ticket-perm-group">
+                                                <h3 className="hx-ticket-perm-title">授予</h3>
+                                                <div className="hx-ticket-permission-checks">
+                                                    {USER_PERMISSION_ITEMS.map((item) => {
+                                                        const current = (tdoc.user.permissions || []).find(
+                                                            (change: any) => change.key === item.key && change.mode === 'add',
+                                                        );
+                                                        return (
+                                                            <label key={item.key} className="hx-ticket-check">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    name="permissionKeys"
+                                                                    value={item.key}
+                                                                    defaultChecked={!!current}
+                                                                />
+                                                                {item.label}
+                                                            </label>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ) : null}
                                 <div className="hx-ticket-edit-actions">
                                     <button
                                         type="button"
@@ -261,10 +450,6 @@ export default function TicketDetail() {
                                 </div>
                             </form>
                         ) : null}
-                        <div className="hx-ticket-content-body">
-                            <Markdown>{tdoc.content}</Markdown>
-                        </div>
-
                         {tdoc.contest ? (
                             <div className="hx-ticket-content-subsection">
                                 <dl className="hx-ticket-info-grid">
@@ -305,6 +490,10 @@ export default function TicketDetail() {
                             </div>
                         ) : null}
 
+                        <div className="hx-ticket-content-body">
+                            <Markdown>{tdoc.content}</Markdown>
+                        </div>
+
                         {tdoc.article ? (
                             <div className="hx-ticket-content-subsection">
                                 <dl className="hx-ticket-info-grid">
@@ -333,37 +522,6 @@ export default function TicketDetail() {
                                     <dt>当前全站推荐</dt>
                                     <dd>{recommend ? `已推荐（置顶量 ${recommend.pin}）` : '未推荐'}</dd>
                                 </dl>
-                            </div>
-                        ) : null}
-
-                        {tdoc.contest ? (
-                            <div className="hx-ticket-content-subsection">
-                                <p className="hx-ticket-hint">每个步骤都有铃铛提示：标记完成或取消完成都会通知管理员；全部准备好后点击「提醒管理」。管理员回复或改变状态后会自动取消提醒。</p>
-                                {CONTEST_STEPS.map((step) => {
-                                    const done = !!tdoc.contest?.steps?.[step.key];
-                                    return (
-                                        <div key={step.key} className="hx-ticket-step">
-                                            <div className="hx-ticket-step-main">
-                                                <b>{step.label}</b>
-                                                <span>{step.desc}</span>
-                                            </div>
-                                            <div className="hx-ticket-step-actions">
-                                                <span className={`hx-ticket-step-state${done ? ' is-done' : ''}`}>
-                                                    {done ? '已完成' : '未完成'}
-                                                </span>
-                                                {isOwner || isAdmin ? (
-                                                    <form method="post" action={action}>
-                                                        <input type="hidden" name="operation" value="step" />
-                                                        <input type="hidden" name="step" value={step.key} />
-                                                        <button type="submit" className="hx-btn hx-btn--ghost hx-btn--xs">
-                                                            {done ? '取消完成' : '标记完成'}
-                                                        </button>
-                                                    </form>
-                                                ) : null}
-                                            </div>
-                                        </div>
-                                    );
-                                })}
                             </div>
                         ) : null}
 
@@ -475,16 +633,19 @@ export default function TicketDetail() {
                                             状态：
                                             <select name="status" className="hx-select" defaultValue="">
                                                 <option value="">不改变状态</option>
-                                                {allowedStatuses.map((status) => (
-                                                    <option key={status} value={status}>
-                                                        {statusMeta(tdoc.type, status).label}
-                                                    </option>
-                                                ))}
+                                                {allowedStatuses.map((status) => {
+                                                    const meta = statusMeta(tdoc.type, status);
+                                                    return (
+                                                        <option
+                                                            key={status}
+                                                            value={status}
+                                                            style={{ color: meta.color, backgroundColor: meta.bg }}
+                                                        >
+                                                            {meta.label}
+                                                        </option>
+                                                    );
+                                                })}
                                             </select>
-                                        </label>
-                                        <label className="hx-ticket-checkbox">
-                                            <input type="checkbox" name="silent" value="1" defaultChecked={isOwner} />
-                                            不提醒用户
                                         </label>
                                     </div>
                                 ) : null}

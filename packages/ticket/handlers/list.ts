@@ -12,7 +12,8 @@ export class TicketMainHandler extends Handler {
     @param('types', Types.String, true)
     @param('status', Types.String, true)
     @param('order', Types.String, true)
-    async get(domainId: string, page = 1, mine = false, types = '', status = '', order = '') {
+    @param('q', Types.String, true)
+    async get(domainId: string, page = 1, mine = false, types = '', status = '', order = '', q = '') {
         const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
         const selectedTypes = String(types || '').split(',')
             .map((item) => item.trim())
@@ -32,7 +33,8 @@ export class TicketMainHandler extends Handler {
         if (!isAdmin) conditions.push({ $or: [{ type: { $ne: 'contest' } }, { owner: this.user._id }] });
         const filter: any = conditions.length ? { $and: conditions } : {};
         const timeOrder = order === 'asc' ? 'asc' : 'desc';
-        const { docs, count } = await TicketModel.list(filter, page, TICKET_PAGE_SIZE, timeOrder);
+        const keyword = String(q || '').trim().slice(0, 120);
+        const { docs, count } = await TicketModel.list(filter, page, TICKET_PAGE_SIZE, timeOrder, keyword);
         const udict = await UserModel.getList(domainId, docs.map((doc) => doc.owner));
         this.response.template = 'ticket_main.html';
         this.response.body = {
@@ -46,6 +48,7 @@ export class TicketMainHandler extends Handler {
             types: selectedTypes,
             status: selectedStatus,
             order: timeOrder,
+            q: keyword,
         };
     }
 }

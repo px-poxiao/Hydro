@@ -109,8 +109,8 @@ export default function DefaultLayout({ children }: React.PropsWithChildren) {
                 <Link
                   to="ticket_notifications"
                   className="hx-top-link hx-top-bell"
-                  title="工单通知"
-                  aria-label={`工单通知${ticketUnread > 0 ? `，${ticketUnread} 条未读` : ''}`}
+                  title="通知"
+                  aria-label={`通知${ticketUnread > 0 ? `，${ticketUnread} 条未读` : ''}`}
                 >
                   <BellIcon className="hx-top-link-icon" />
                   {ticketUnread > 0 ? (

@@ -91,6 +91,8 @@ export const CONTEST_KIND_META: Record<ContestKind, { label: string }> = {
 };
 export const OFFICIAL_CONTEST_KINDS: ContestKind[] = ['official', 'provincial'];
 export const CONTEST_DIVS = ['Div.1', 'Div.2', 'Div.3', 'Div.4'] as const;
+export const PROVINCIAL_CONTEST_DIV = '省选模拟赛';
+export const CONTEST_DIV_OPTIONS = [...CONTEST_DIVS, PROVINCIAL_CONTEST_DIV];
 
 export const DIFFICULTY_LABELS = [
     '暂无评定', '入门', '普及−', '普及', '普及+/提高−', '提高', '提高+/省选−', '省选/NOI−', 'NOI/NOI+/CTS',
@@ -108,7 +110,7 @@ export const CONTEST_STEPS: { key: string, label: string, desc: string }[] = [
 
 /* User appeal permission items. */
 export const USER_PERMISSION_ITEMS: { key: string, label: string }[] = [
-    { key: 'dedicated', label: '使用专用' },
+    { key: 'dedicated', label: '使用专栏' },
     { key: 'column_recommend', label: '全站推荐专栏' },
     { key: 'column_unrecommend', label: '发布撤销全站推荐专栏' },
     { key: 'discuss_post', label: '讨论区发言' },

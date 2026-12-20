@@ -151,9 +151,20 @@ export class TicketModel {
         return coll.findOne({ _id: id });
     }
 
-    static async list(filter: any, page: number, limit: number, order: 'asc' | 'desc' = 'desc') {
+    static async list(filter: any, page: number, limit: number, order: 'asc' | 'desc' = 'desc', keyword = '') {
         const direction = order === 'asc' ? 1 : -1;
         let docs = await coll.find(filter).sort({ pinned: -1, updatedAt: direction, _id: direction }).toArray();
+        const needle = String(keyword || '').trim().toLowerCase();
+        if (needle) {
+            const codeNeedle = needle.replace(/^#/, '');
+            docs = docs.filter((doc) => {
+                const id = String(doc._id);
+                return doc.title.toLowerCase().includes(needle)
+                    || (doc.content || '').toLowerCase().includes(needle)
+                    || (codeNeedle.length > 0 && (id.toLowerCase().includes(codeNeedle)
+                        || id.slice(-8).toLowerCase().includes(codeNeedle)));
+            });
+        }
         const count = docs.length;
         const staleBefore = Date.now() - 3 * 24 * 60 * 60 * 1000;
         const isStaleUnhandled = (doc: TicketDoc) => {
@@ -324,7 +335,7 @@ export class TicketModel {
         await Promise.all(tickets.filter((ticket) => !ticket.reminded).map(async (ticket) => {
             await TicketModel.update(ticket._id, { reminded: true });
             await TicketModel.notifyManagers(
-                `比赛工单 [${ticket._id}](/ticket/${ticket._id}) 关联的比赛《${tdoc.title}》有修改，已自动标记提醒管理。`,
+                `比赛工单 [${ticket.title}](/ticket/${ticket._id}) 关联的比赛《${tdoc.title}》有修改，已自动标记提醒管理。`,
                 undefined,
                 ticket._id,
             );

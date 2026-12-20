@@ -4,8 +4,8 @@ import {
     Empty, Link, Pagination, useBuildUrl, useDocumentTitle, usePageData,
 } from '@hydrooj/ui-next';
 import {
-    CATEGORY_META, CONTEST_STATUS_META, CONTEST_STATUSES, GENERAL_STATUS_META,
-    GENERAL_STATUSES, statusMeta, TICKET_TYPE_META, TICKET_TYPES, TicketType,
+    CATEGORY_META, CONTEST_KIND_META, CONTEST_STATUS_META, CONTEST_STATUSES, DIFFICULTY_LABELS,
+    GENERAL_STATUS_META, GENERAL_STATUSES, statusMeta, TICKET_TYPE_META, TICKET_TYPES, TicketCategory, TicketType,
 } from '../../shared';
 
 interface TicketItem {
@@ -18,6 +18,12 @@ interface TicketItem {
     reminded?: boolean;
     createdAt?: string;
     updatedAt?: string;
+    contest?: {
+        kind?: keyof typeof CONTEST_KIND_META;
+        div?: string;
+        difficultyMin?: number;
+        difficultyMax?: number;
+    };
 }
 
 interface TicketListArgs {
@@ -31,197 +37,323 @@ interface TicketListArgs {
     types?: string[];
     status?: string;
     order?: string;
+    q?: string;
 }
 
-function formatTime(value?: string) {
+const TICKET_TYPE_GROUPS = (Object.keys(CATEGORY_META) as TicketCategory[])
+    .map((category) => ({
+        category,
+        label: CATEGORY_META[category].label,
+        color: CATEGORY_META[category].color,
+        types: TICKET_TYPES.filter((type) => TICKET_TYPE_META[type].category === category),
+    }))
+    .filter((group) => group.types.length > 0);
+
+function formatDateTime(value?: string) {
     if (!value) return '';
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return '';
-    return date.toLocaleString('zh-CN', { hour12: false });
+    const pad = (part: number) => String(part).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} `
+        + `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function filterQuery(types: string[], mine: boolean, status = '', order = 'desc') {
+function ticketTypeLabel(ticket: TicketItem) {
+    const typeMeta = TICKET_TYPE_META[ticket.type];
+    const categoryMeta = CATEGORY_META[typeMeta.category];
+    if (ticket.type === 'contest' && ticket.contest?.kind) {
+        const kind = CONTEST_KIND_META[ticket.contest.kind];
+        if (kind) {
+            let extra = '';
+            if (ticket.contest.div) {
+                extra = ` · ${ticket.contest.div}`;
+            } else if (typeof ticket.contest.difficultyMin === 'number'
+                && typeof ticket.contest.difficultyMax === 'number') {
+                extra = ` · ${DIFFICULTY_LABELS[ticket.contest.difficultyMin]} ~ `
+                    + `${DIFFICULTY_LABELS[ticket.contest.difficultyMax]}`;
+            }
+            return `${categoryMeta.label} - ${kind.label}${extra}`;
+        }
+    }
+    return categoryMeta.label === typeMeta.label
+        ? typeMeta.label
+        : `${categoryMeta.label} - ${typeMeta.label}`;
+}
+
+function filterQuery(types: string[], mine: boolean, status = '', order = 'desc', q = '') {
     const query: Record<string, string | undefined> = {
         mine: mine ? '1' : undefined,
         types: types.length ? types.join(',') : undefined,
         status: status || undefined,
+        q: q || undefined,
     };
     if (order === 'asc') query.order = 'asc';
     return query;
+}
+
+function SearchIcon() {
+    return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+            <path d="M15.5 15.5 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+    );
+}
+
+function ClockIcon() {
+    return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" strokeWidth="1.7" />
+            <path d="M12 7.5V12l3.1 1.9" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+        </svg>
+    );
+}
+
+function TicketRow({ ticket, owner }: {
+    ticket: TicketItem;
+    owner?: { uname?: string, displayName?: string };
+}) {
+    const stMeta = statusMeta(ticket.type, ticket.status);
+    const ownerName = owner?.displayName || owner?.uname || `#${ticket.owner}`;
+    return (
+        <Link
+            to="ticket_detail"
+            params={{ tid: String(ticket._id) }}
+            className="hx-ticket-row"
+            style={{ backgroundColor: stMeta.bg }}
+            title={stMeta.label}
+        >
+            <span className="hx-ticket-row-body">
+                <span className="hx-ticket-row-main">
+                    <span className="hx-ticket-row-title-line">
+                        <span className="hx-ticket-title-wrap">
+                            <span className="hx-ticket-row-title">{ticket.title}</span>
+                            {ticket.reminded ? (
+                                <span className="hx-ticket-title-dot" title="已提醒管理" />
+                            ) : null}
+                        </span>
+                        {ticket.pinned ? <span className="hx-ticket-pin">置顶</span> : null}
+                    </span>
+                    <span className="hx-ticket-row-category">{ticketTypeLabel(ticket)}</span>
+                </span>
+                <span className="hx-ticket-row-side">
+                    <span className="hx-ticket-row-meta">
+                        <span className="hx-ticket-row-owner">{ownerName}</span>
+                        <ClockIcon />
+                        <span>申请时间 {formatDateTime(ticket.createdAt || ticket.updatedAt)}</span>
+                    </span>
+                </span>
+            </span>
+        </Link>
+    );
 }
 
 export default function TicketMain() {
     const { args } = usePageData();
     const {
         docs = [], count = 0, page = 1, pageCount = 1, udict = {},
-        mine = false, types = [], status = '', order = 'desc',
+        mine = false, types = [], status = '', order = 'desc', q = '',
     } = args as TicketListArgs;
     const buildUrl = useBuildUrl();
     useDocumentTitle('工单列表');
+    const activeFilterCount = types.length + (status ? 1 : 0) + (order === 'asc' ? 1 : 0);
+    const hasFilters = activeFilterCount > 0;
+    const emptyText = (mine || hasFilters || q) ? '暂无符合条件的工单。' : '还没有工单。';
 
     return (
         <div className="hx-page hx-ticket-main-page">
-            <section className="hx-card">
-                <div className="hx-ticket-page-head">
-                    <div>
-                        <h1 className="hx-page-title">工单列表</h1>
-                        <p className="hx-page-subtitle">共 {count} 张工单</p>
-                    </div>
-                    <Link to="ticket_create" className="hx-btn hx-btn--primary">创建工单</Link>
-                </div>
-
-                <div className="hx-ticket-filters">
-                    <div className="hx-ticket-filter-row">
-                        <span className="hx-ticket-filter-label">筛选工单</span>
-                        <Link
-                            to="ticket_main"
-                            query={filterQuery(types, !mine, status, order)}
-                            className={`hx-ticket-chip${mine ? ' is-active' : ''}`}
+            <section className="hx-card hx-ticket-list-header">
+                <div className="hx-ticket-list-toolbar">
+                    <h1 className="hx-page-title hx-ticket-list-title">工单列表</h1>
+                    <div className="hx-ticket-list-actions">
+                        <form
+                            method="get"
+                            action={buildUrl('ticket_main')}
+                            className="hx-ticket-list-filter"
                         >
-                            我的工单
-                        </Link>
-                        {TICKET_TYPES.map((type) => {
-                            const active = types.includes(type);
-                            const nextTypes = active ? types.filter((item) => item !== type) : [...types, type];
-                            return (
-                                <Link
-                                    key={type}
-                                    to="ticket_main"
-                                    query={filterQuery(nextTypes, mine, status, order)}
-                                    className={`hx-ticket-chip${active ? ' is-active' : ''}`}
-                                >
-                                    {TICKET_TYPE_META[type].label}
-                                </Link>
-                            );
-                        })}
-                        {mine || types.length || status || order === 'asc' ? (
-                            <Link to="ticket_main" className="hx-ticket-clear">清除筛选</Link>
-                        ) : null}
-                    </div>
-                    <form method="get" action={buildUrl('ticket_main')} className="hx-ticket-filter-form">
-                        {mine ? <input type="hidden" name="mine" value="1" /> : null}
-                        {types.length ? <input type="hidden" name="types" value={types.join(',')} /> : null}
-                        <label>
-                            <span>状态</span>
-                            <select
-                                key={`status-${status}`}
-                                name="status"
-                                className="hx-select hx-select--sm"
-                                defaultValue={status}
-                            >
-                                <option value="">全部状态</option>
-                                <optgroup label="普通 / 文章 / 申诉工单">
-                                    {GENERAL_STATUSES.map((item) => (
-                                        <option key={`general:${item}`} value={`general:${item}`}>
-                                            {GENERAL_STATUS_META[item].label}
-                                        </option>
-                                    ))}
-                                </optgroup>
-                                <optgroup label="比赛工单">
-                                    {CONTEST_STATUSES.map((item) => (
-                                        <option key={`contest:${item}`} value={`contest:${item}`}>
-                                            {CONTEST_STATUS_META[item].label}
-                                        </option>
-                                    ))}
-                                </optgroup>
-                            </select>
-                        </label>
-                        <label>
-                            <span>更新时间</span>
-                            <select
-                                key={`order-${order}`}
-                                name="order"
-                                className="hx-select hx-select--sm"
-                                defaultValue={order}
-                            >
-                                <option value="desc">从新到旧</option>
-                                <option value="asc">从旧到新</option>
-                            </select>
-                        </label>
-                        <button type="submit" className="hx-btn hx-btn--ghost hx-btn--sm">应用</button>
-                        {status || order === 'asc' ? (
-                            <Link
-                                to="ticket_main"
-                                query={filterQuery(types, mine, '', 'desc')}
-                                className="hx-ticket-clear"
-                            >
-                                重置状态 / 时间
-                            </Link>
-                        ) : null}
-                    </form>
-                    <p className="hx-ticket-filter-hint">
-                        可同时多选类型；不选「我的工单」时显示所有人的工单。列表按挂起置顶、最近更新时间排序；超过 3 天未处理的工单会排在正常工单之后（从第 10 位起）。
-                    </p>
-                </div>
-
-                {docs.length === 0 ? (
-                    <Empty>还没有工单。</Empty>
-                ) : (
-                    <div className="hx-table-scroll">
-                        <table className="hx-table hx-ticket-table">
-                            <thead>
-                                <tr>
-                                    <th>标题</th>
-                                    <th>类型</th>
-                                    <th>分类</th>
-                                    <th>状态</th>
-                                    <th>发起人</th>
-                                    <th>更新时间</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {docs.map((ticket) => {
-                                    const typeMeta = TICKET_TYPE_META[ticket.type];
-                                    const categoryMeta = CATEGORY_META[typeMeta.category];
-                                    const stMeta = statusMeta(ticket.type, ticket.status);
-                                    const owner = udict[String(ticket.owner)];
-                                    return (
-                                        <tr key={String(ticket._id)}>
-                                            <td>
-                                                <span className="hx-ticket-title-wrap">
-                                                    <Link
-                                                        to="ticket_detail"
-                                                        params={{ tid: String(ticket._id) }}
-                                                        className="hx-ticket-title-link"
+                            {mine ? <input type="hidden" name="mine" value="1" /> : null}
+                            {types.length ? <input type="hidden" name="types" value={types.join(',')} /> : null}
+                            <div className="hx-ticket-search">
+                                <input
+                                    name="q"
+                                    className="hx-ticket-search-input"
+                                    defaultValue={q}
+                                    placeholder="搜索工单标题"
+                                    aria-label="搜索工单标题"
+                                />
+                                <button type="submit" className="hx-ticket-search-btn" aria-label="搜索">
+                                    <SearchIcon />
+                                </button>
+                            </div>
+                            <details className={`hx-ticket-menu${hasFilters ? ' is-active' : ''}`}>
+                                <summary className="hx-ticket-menu-trigger" title="筛选与排序">
+                                    <span className="hx-ticket-menu-dot" />
+                                    {hasFilters ? '已筛选' : '全部'}
+                                    <span className="hx-ticket-caret" />
+                                </summary>
+                                <div className="hx-ticket-menu-panel">
+                                    <div className="hx-ticket-menu-section">
+                                        <span className="hx-ticket-menu-label">类型</span>
+                                        <div className="hx-ticket-menu-types">
+                                            {TICKET_TYPE_GROUPS.map((group) => (
+                                                <div key={group.category} className="hx-ticket-menu-type-group">
+                                                    <span
+                                                        className="hx-ticket-menu-type-label"
+                                                        style={{ color: group.color }}
                                                     >
-                                                        {ticket.title}
-                                                    </Link>
-                                                    {ticket.reminded ? (
-                                                        <span className="hx-ticket-title-dot" title="已提醒管理" />
-                                                    ) : null}
-                                                </span>
-                                                {ticket.pinned ? <span className="hx-ticket-pin">置顶</span> : null}
-                                            </td>
-                                            <td>{typeMeta.label}</td>
-                                            <td>
-                                                <span className="hx-tag" style={{ color: categoryMeta.color, background: categoryMeta.bg }}>
-                                                    {categoryMeta.label}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <span className="hx-tag" style={{ color: stMeta.color, background: stMeta.bg }}>
-                                                    {stMeta.label}
-                                                </span>
+                                                        {group.label}
+                                                    </span>
+                                                    <div className="hx-ticket-menu-chips">
+                                                        {group.types.map((type) => {
+                                                            const active = types.includes(type);
+                                                            const nextTypes = active
+                                                                ? types.filter((item) => item !== type)
+                                                                : [...types, type];
+                                                            return (
+                                                                <Link
+                                                                    key={type}
+                                                                    to="ticket_main"
+                                                                    query={filterQuery(nextTypes, mine, status, order, q)}
+                                                                    className={`hx-ticket-chip${active ? ' is-active' : ''}`}
+                                                                >
+                                                                    {TICKET_TYPE_META[type].label}
+                                                                </Link>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <div className="hx-ticket-menu-fields">
+                                        <label>
+                                            <span>状态</span>
+                                            <select
+                                                key={`status-${status}`}
+                                                name="status"
+                                                className="hx-select hx-select--sm"
+                                                defaultValue={status}
+                                                onChange={(event) => event.currentTarget.form?.requestSubmit()}
+                                            >
+                                                <option value="">全部状态</option>
+                                                <optgroup label="普通 / 文章 / 申诉工单">
+                                                    {GENERAL_STATUSES.map((item) => (
+                                                        <option
+                                                            key={`general:${item}`}
+                                                            value={`general:${item}`}
+                                                            style={{
+                                                                color: GENERAL_STATUS_META[item].color,
+                                                                backgroundColor: GENERAL_STATUS_META[item].bg,
+                                                            }}
+                                                        >
+                                                            {GENERAL_STATUS_META[item].label}
+                                                        </option>
+                                                    ))}
+                                                </optgroup>
+                                                <optgroup label="比赛工单">
+                                                    {CONTEST_STATUSES.map((item) => (
+                                                        <option
+                                                            key={`contest:${item}`}
+                                                            value={`contest:${item}`}
+                                                            style={{
+                                                                color: CONTEST_STATUS_META[item].color,
+                                                                backgroundColor: CONTEST_STATUS_META[item].bg,
+                                                            }}
+                                                        >
+                                                            {CONTEST_STATUS_META[item].label}
+                                                        </option>
+                                                    ))}
+                                                </optgroup>
+                                            </select>
+                                        </label>
+                                        <label>
+                                            <span>时间排序</span>
+                                            <select
+                                                key={`order-${order}`}
+                                                name="order"
+                                                className="hx-select hx-select--sm"
+                                                defaultValue={order}
+                                                onChange={(event) => event.currentTarget.form?.requestSubmit()}
+                                            >
+                                                <option value="desc">从新到旧</option>
+                                                <option value="asc">从旧到新</option>
+                                            </select>
+                                        </label>
+                                    </div>
+                                    <p className="hx-ticket-menu-note">
+                                        可同时多选类型；列表按挂起置顶、最近更新时间排序；超过 3 天未处理的工单会排在正常工单之后（从第 10 位起）。
+                                    </p>
+                                    {hasFilters ? (
+                                        <div className="hx-ticket-menu-actions">
+                                            <Link
+                                                to="ticket_main"
+                                                query={filterQuery([], mine, '', 'desc', q)}
+                                                className="hx-ticket-clear"
+                                            >
+                                                清除筛选
+                                            </Link>
+                                        </div>
+                                    ) : null}
+                                </div>
+                            </details>
+                        </form>
+                        <details className={`hx-ticket-menu hx-ticket-scope-menu${mine ? ' is-active' : ''}`}>
+                            <summary className="hx-ticket-menu-trigger" title="筛选创建者">
+                                <span className="hx-ticket-menu-square" />
+                                {mine ? '我创建的' : '全部工单'}
+                                <span className="hx-ticket-caret" />
+                            </summary>
+                            <div className="hx-ticket-menu-panel hx-ticket-scope-panel">
+                                <Link
+                                    to="ticket_main"
+                                    query={filterQuery(types, false, status, order, q)}
+                                    className={`hx-ticket-menu-link${mine ? '' : ' is-active'}`}
+                                >
+                                    全部工单
+                                </Link>
+                                <Link
+                                    to="ticket_main"
+                                    query={filterQuery(types, true, status, order, q)}
+                                    className={`hx-ticket-menu-link${mine ? ' is-active' : ''}`}
+                                >
+                                    我创建的
+                                </Link>
+                            </div>
+                        </details>
+                        <Link to="ticket_create" className="hx-btn hx-btn--primary hx-ticket-new-btn">+ 新的工单</Link>
+                    </div>
+                </div>
+            </section>
 
-                                            </td>
-                                            <td>{owner?.displayName || owner?.uname || `#${ticket.owner}`}</td>
-                                            <td>{formatTime(ticket.updatedAt || ticket.createdAt)}</td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
+            <section className="hx-card hx-ticket-list-card">
+                {docs.length === 0 ? (
+                    <div className="hx-ticket-list-empty">
+                        <Empty>{emptyText}</Empty>
+                    </div>
+                ) : (
+                    <div className="hx-ticket-list">
+                        {docs.map((ticket) => (
+                            <TicketRow
+                                key={String(ticket._id)}
+                                ticket={ticket}
+                                owner={udict[String(ticket.owner)]}
+                            />
+                        ))}
                     </div>
                 )}
-
-                {pageCount > 1 ? (
-                    <Pagination
-                        current={page}
-                        total={pageCount}
-                        to="ticket_main"
-                        query={filterQuery(types, mine, status, order)}
-                    />
-                ) : null}
+                <div className="hx-ticket-list-footer">
+                    <span className="hx-ticket-list-count">
+                        共 {count} 张工单{q ? `，搜索「${q}」` : ''}
+                    </span>
+                    {pageCount > 1 ? (
+                        <Pagination
+                            current={page}
+                            total={pageCount}
+                            to="ticket_main"
+                            query={filterQuery(types, mine, status, order, q)}
+                        />
+                    ) : null}
+                </div>
             </section>
         </div>
     );

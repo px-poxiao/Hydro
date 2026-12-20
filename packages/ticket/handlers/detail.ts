@@ -2,7 +2,10 @@ import {
     avatar, ForbiddenError, Handler, NotFoundError, ObjectId, param, PRIV, Types, UserModel, ValidationError,
 } from 'hydrooj';
 import { TicketModel } from '../model';
-import { CONTEST_STEPS, statusMeta } from '../shared';
+import {
+    CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, CONTEST_STEPS, statusMeta,
+    TICKET_TYPE_META,
+    TICKET_TYPES, USER_PERMISSION_ITEMS } from '../shared';
 import { applyTicketCompletion } from './completion';
 
 export class TicketDetailHandler extends Handler {
@@ -96,18 +99,12 @@ export class TicketDetailHandler extends Handler {
         const link = `/ticket/${tdoc._id}`;
         const statusPart = nextStatus ? `，状态：${statusMeta(tdoc.type, nextStatus).label}` : '';
         const replyMessage = text
-            ? `你的工单 [${tdoc._id}](${link}) 有新的管理员回复${statusPart}。`
-            : `管理员已将你的工单 [${tdoc._id}](${link}) 的状态更改为「${statusMeta(tdoc.type, nextStatus).label}」。`;
+            ? `你的工单 [${tdoc.title}](${link}) 有新的管理员回复${statusPart}。`
+            : `管理员已将你的工单 [${tdoc.title}](${link}) 的状态更改为「${statusMeta(tdoc.type, nextStatus).label}」。`;
         if (isAdmin && !isOwner) {
-            if (!silentValue) await TicketModel.notifyUser(tdoc.owner, replyMessage, tdoc._id);
-        } else if (isAdmin && isOwner && !silentValue) {
             await TicketModel.notifyUser(tdoc.owner, replyMessage, tdoc._id);
-        } else if (isOwner && !isAdmin) {
-            await TicketModel.notifyManagers(
-                `工单 [${tdoc._id}](${link})（${TicketModel.typeLabel(tdoc.type)}）有新的用户回复${statusPart}。`,
-                tdoc.owner,
-                tdoc._id,
-            );
+        } else if (isAdmin && isOwner) {
+            await TicketModel.notifyUser(tdoc.owner, replyMessage, tdoc._id);
         }
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
     }
@@ -120,19 +117,108 @@ export class TicketDetailHandler extends Handler {
 
     @param('title', Types.String, true)
     @param('content', Types.Content, true)
-    async postEdit(domainId: string, title?: string, content?: string) {
+    @param('type', Types.String, true)
+    @param('targetUname', Types.String, true)
+    @param('permissionKeys', Types.Any, true)
+    @param('contestKind', Types.String, true)
+    @param('contestDiv', Types.String, true)
+    @param('difficultyMin', Types.Int, true)
+    @param('difficultyMax', Types.Int, true)
+    @param('contactWx', Types.String, true)
+    @param('contactQq', Types.String, true)
+    @param('domainPosition', Types.String, true)
+    @param('domainPositionText', Types.String, true)
+    async postEdit(
+        domainId: string, title?: string, content?: string, type?: string,
+        targetUname?: string, permissionKeys?: string[],
+        contestKind?: string, contestDiv?: string, difficultyMin?: number, difficultyMax?: number,
+        contactWx?: string, contactQq?: string,
+        domainPosition?: string, domainPositionText?: string,
+    ) {
+        const revoke: Record<string, number> = {};
+        for (const [key, value] of Object.entries((this.args as any) || {})) {
+            if (!key.startsWith('revoke:')) continue;
+            const permKey = key.slice('revoke:'.length);
+            if (!USER_PERMISSION_ITEMS.some((item) => item.key === permKey)) continue;
+            const days = Number(value);
+            if (String(value).trim() !== '' && Number.isFinite(days) && days >= 0) revoke[permKey] = days;
+        }
         if (!this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM)) throw new ForbiddenError('Only administrators can edit tickets.');
         const tdoc = this.tdoc;
         const nextTitle = String(title === undefined ? tdoc.title : title).trim();
         const nextContent = String(content === undefined ? tdoc.content : content);
+        let nextType = tdoc.type;
+        if (type !== undefined && type !== '') {
+            if (!TICKET_TYPES.includes(type as any)) throw new ValidationError('type');
+            const nextTypeMeta = TICKET_TYPE_META[type as keyof typeof TICKET_TYPE_META];
+            const oldTypeMeta = TICKET_TYPE_META[tdoc.type as keyof typeof TICKET_TYPE_META];
+            if (nextTypeMeta.category !== oldTypeMeta.category) {
+                throw new ValidationError('type');
+            }
+            nextType = type as typeof tdoc.type;
+        }
         if (!nextTitle || nextTitle.length > 120) throw new ValidationError('title');
         if (!nextContent.trim()) throw new ValidationError('content');
-        if (nextTitle !== tdoc.title || nextContent !== tdoc.content) {
-            await TicketModel.update(tdoc._id, { title: nextTitle, content: nextContent });
+        const patch: Record<string, any> = { title: nextTitle, content: nextContent };
+        if (nextType !== tdoc.type) patch.type = nextType;
+        if (tdoc.contest) {
+            const nextContest = { ...tdoc.contest };
+            if (contestKind && CONTEST_KIND_META[contestKind as keyof typeof CONTEST_KIND_META]) {
+                nextContest.kind = contestKind;
+            }
+            if (contestDiv && CONTEST_DIV_OPTIONS.includes(contestDiv)) {
+                nextContest.div = contestDiv;
+            }
+            if (difficultyMin !== undefined && CONTEST_DIFFICULTY_CHOICES.includes(difficultyMin)) {
+                nextContest.difficultyMin = difficultyMin;
+            }
+            if (difficultyMax !== undefined && CONTEST_DIFFICULTY_CHOICES.includes(difficultyMax)) {
+                nextContest.difficultyMax = difficultyMax;
+            }
+            if (contactWx !== undefined) nextContest.contactWx = contactWx;
+            if (contactQq !== undefined) nextContest.contactQq = contactQq;
+            if (domainPosition !== undefined) {
+                nextContest.hasDomain = domainPosition === '有';
+                if (domainPosition !== '有') nextContest.domainPosition = '';
+            }
+            if (domainPositionText !== undefined && nextContest.hasDomain) {
+                nextContest.domainPosition = domainPositionText;
+            }
+            if (JSON.stringify(nextContest) !== JSON.stringify(tdoc.contest)) {
+                patch.contest = nextContest;
+            }
+        }
+        if (tdoc.user) {
+            const keys = (Array.isArray(permissionKeys) ? permissionKeys : [permissionKeys].filter(Boolean))
+                .filter((key: any) => USER_PERMISSION_ITEMS.some((item) => item.key === key));
+            const permissions = [
+                ...Object.entries(revoke).map(([key, days]) => ({ key, mode: 'revoke', days })),
+                ...keys.map((key: string) => ({ key, mode: 'add' })),
+            ];
+            let nextTargetUid = tdoc.user.targetUid;
+            let nextTargetUname = tdoc.user.targetUname;
+            if (targetUname && targetUname !== tdoc.user.targetUname) {
+                const resolved = await TicketModel.resolveUserByIdOrName(targetUname);
+                if (!resolved) throw new ValidationError('targetUname');
+                nextTargetUid = resolved.uid;
+                nextTargetUname = resolved.uname;
+            }
+            const userPatch: Record<string, any> = {
+                targetUid: nextTargetUid,
+                targetUname: nextTargetUname,
+                permissions,
+            };
+            patch.user = { ...tdoc.user, ...userPatch };
+        }
+        const changed = nextTitle !== tdoc.title || nextContent !== tdoc.content
+            || nextType !== tdoc.type || JSON.stringify(patch.user) !== JSON.stringify(tdoc.user)
+            || JSON.stringify(patch.contest) !== JSON.stringify(tdoc.contest);
+        if (changed) {
+            await TicketModel.update(tdoc._id, patch);
             if (tdoc.owner !== this.user._id) {
                 await TicketModel.notifyUser(
                     tdoc.owner,
-                    `管理员修改了工单 [${tdoc._id}](/ticket/${tdoc._id}) 的内容。`,
+                    `管理员修改了工单 [${tdoc.title}](/ticket/${tdoc._id}) 的内容。`,
                     tdoc._id,
                 );
             }
@@ -152,7 +238,7 @@ export class TicketDetailHandler extends Handler {
         const steps = { ...(tdoc.contest.steps || {}), [step]: !current };
         await TicketModel.update(tdoc._id, { contest: { ...tdoc.contest, steps } });
         const link = `/ticket/${tdoc._id}`;
-        const message = `比赛工单 [${tdoc._id}](${link}) 的步骤「${stepMeta.label}」已${current ? '取消完成' : '完成'}。`;
+        const message = `比赛工单 [${tdoc.title}](${link}) 的步骤「${stepMeta.label}」已${current ? '取消完成' : '完成'}。`;
         if (isAdmin && !isOwner) await TicketModel.notifyUser(tdoc.owner, message, tdoc._id);
         else if (!isAdmin) await TicketModel.notifyManagers(message, tdoc.owner, tdoc._id);
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
@@ -166,7 +252,7 @@ export class TicketDetailHandler extends Handler {
         if (tdoc.type !== 'contest') throw new ValidationError('type');
         await TicketModel.update(tdoc._id, { reminded: true });
         await TicketModel.notifyManagers(
-            `比赛工单 [${tdoc._id}](/ticket/${tdoc._id}) 已提醒管理，请尽快查看。`,
+            `比赛工单 [${tdoc.title}](/ticket/${tdoc._id}) 已提醒管理，请尽快查看。`,
             this.user._id,
             tdoc._id,
         );
@@ -182,7 +268,7 @@ export class TicketDetailHandler extends Handler {
         }
         await TicketModel.update(tdoc._id, { reminded: false });
         if (tdoc.owner !== this.user._id) {
-            await TicketModel.notifyUser(tdoc.owner, `管理员已取消比赛工单 [${tdoc._id}](/ticket/${tdoc._id}) 的提醒。`, tdoc._id);
+            await TicketModel.notifyUser(tdoc.owner, `管理员已取消比赛工单 [${tdoc.title}](/ticket/${tdoc._id}) 的提醒。`, tdoc._id);
         }
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
     }
@@ -236,7 +322,7 @@ export class TicketDetailHandler extends Handler {
         if (target && target.uid !== this.user._id && target.uid !== tdoc.owner) {
             await TicketModel.notifyUser(
                 target.uid,
-                `你被分配为工单 [${tdoc._id}](/ticket/${tdoc._id}) 的责任人。`,
+                `你被分配为工单 [${tdoc.title}](/ticket/${tdoc._id}) 的责任人。`,
                 tdoc._id,
             );
         }
@@ -244,8 +330,8 @@ export class TicketDetailHandler extends Handler {
             await TicketModel.notifyUser(
                 tdoc.owner,
                 target
-                    ? `你的工单 [${tdoc._id}](/ticket/${tdoc._id}) 已分配责任人：${target.uname}。`
-                    : `你的工单 [${tdoc._id}](/ticket/${tdoc._id}) 已取消责任人。`,
+                    ? `你的工单 [${tdoc.title}](/ticket/${tdoc._id}) 已分配责任人：${target.uname}。`
+                    : `你的工单 [${tdoc.title}](/ticket/${tdoc._id}) 已取消责任人。`,
                 tdoc._id,
             );
         }
@@ -261,7 +347,7 @@ export class TicketDetailHandler extends Handler {
             throw new ForbiddenError('Only reviewed contest tickets can be marked as upcoming.');
         }
         await TicketModel.update(tdoc._id, { status: 'upcoming' });
-        const message = `比赛工单 [${tdoc._id}](/ticket/${tdoc._id}) 已标记为即将举办。`;
+        const message = `比赛工单 [${tdoc.title}](/ticket/${tdoc._id}) 已标记为即将举办。`;
         if (isAdmin && !isOwner) await TicketModel.notifyUser(tdoc.owner, message, tdoc._id);
         else if (!isAdmin) await TicketModel.notifyManagers(message, tdoc.owner, tdoc._id);
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });

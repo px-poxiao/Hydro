@@ -3,6 +3,7 @@ import '../styles.css';
 import {
     Empty, Link, Markdown, useBuildUrl, useDocumentTitle, usePageData,
 } from '@hydrooj/ui-next';
+import { CONTEST_STATUS_META, GENERAL_STATUS_META, TicketType } from '../../shared';
 
 interface TicketNotificationItem {
     _id: string;
@@ -11,6 +12,8 @@ interface TicketNotificationItem {
     ticketId?: string;
     read?: boolean;
     createdAt?: string;
+    ticketStatus?: string;
+    ticketType?: TicketType;
 }
 
 interface TicketNotificationsArgs {
@@ -25,19 +28,32 @@ function formatTime(value?: string) {
     return date.toLocaleString('zh-CN', { hour12: false });
 }
 
+function highlightStatuses(content: string, ticketType?: TicketType) {
+    if (!ticketType) return content;
+    const scope = ticketType === 'contest' ? 'contest' : 'general';
+    const statusMap = ticketType === 'contest' ? CONTEST_STATUS_META : GENERAL_STATUS_META;
+    let result = content;
+    for (const [key, meta] of Object.entries(statusMap)) {
+        const link = `[${meta.label}](#ticket-status-${scope}-${key})`;
+        result = result.split(`「${meta.label}」`).join(`「${link}」`);
+        result = result.split(`状态：${meta.label}`).join(`状态：${link}`);
+    }
+    return result;
+}
+
 export default function TicketNotifications() {
     const { args } = usePageData();
     const { notifications = [], unread = 0 } = args as unknown as TicketNotificationsArgs;
     const buildUrl = useBuildUrl();
     const action = buildUrl('ticket_notifications');
-    useDocumentTitle('工单通知');
+    useDocumentTitle('通知');
 
     return (
         <div className="hx-page hx-ticket-notifications-page">
             <section className="hx-card">
                 <div className="hx-ticket-page-head">
                     <div>
-                        <h1 className="hx-page-title">工单通知</h1>
+                        <h1 className="hx-page-title">通知</h1>
                         <p className="hx-page-subtitle">
                             共 {notifications.length} 条通知
                             {unread > 0 ? `，${unread} 条未读` : ''}
@@ -55,7 +71,7 @@ export default function TicketNotifications() {
                 </div>
 
                 {notifications.length === 0 ? (
-                    <Empty>暂无工单通知。</Empty>
+                    <Empty>暂无通知。</Empty>
                 ) : (
                     <div className="hx-ticket-notification-list">
                         {notifications.map((notification) => (
@@ -68,7 +84,7 @@ export default function TicketNotifications() {
                                 )}
                                 <div className="hx-ticket-notification-body">
                                     <div className="hx-ticket-notification-content">
-                                        <Markdown>{notification.content}</Markdown>
+                                        <Markdown>{highlightStatuses(notification.content, notification.ticketType)}</Markdown>
                                     </div>
                                     <div className="hx-ticket-notification-meta">
                                         <span>{formatTime(notification.createdAt)}</span>

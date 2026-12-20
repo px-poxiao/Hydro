@@ -3,7 +3,7 @@ import {
 } from 'hydrooj';
 import { TicketModel, TicketPermissionChange } from '../model';
 import {
-    CONTEST_DIFFICULTY_CHOICES, CONTEST_DIVS, CONTEST_KIND_META, CONTEST_STEPS, ContestKind,
+    CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, CONTEST_STEPS, ContestKind,
     OFFICIAL_CONTEST_KINDS, TICKET_TYPE_META, TicketType, USER_PERMISSION_ITEMS,
 } from '../shared';
 
@@ -63,7 +63,7 @@ export class TicketCreateHandler extends Handler {
                 steps: Object.fromEntries(CONTEST_STEPS.map((item) => [item.key, false])),
             };
             if (OFFICIAL_CONTEST_KINDS.includes(contestKind as ContestKind)) {
-                if (!CONTEST_DIVS.includes(div as any)) throw new ValidationError('div');
+                if (!CONTEST_DIV_OPTIONS.includes(div as any)) throw new ValidationError('div');
                 info.div = div;
             } else {
                 if (!CONTEST_DIFFICULTY_CHOICES.includes(difficultyMin as number)
@@ -74,7 +74,6 @@ export class TicketCreateHandler extends Handler {
                 info.difficultyMin = difficultyMin;
                 info.difficultyMax = difficultyMax;
             }
-            if (info.hasDomain && !info.domainPosition) throw new ValidationError('domainPosition');
             contest = info;
             status = 'applying';
         }
@@ -150,7 +149,12 @@ export class TicketCreateHandler extends Handler {
             ...(userInfo ? { user: userInfo } : {}),
         });
         if (userInfo && !isAdmin) await TicketModel.clearNextAppealAt(this.user._id);
-        await TicketModel.notifyUser(this.user._id, `工单 [${tid}](/ticket/${tid}) 已提交，请等待管理员处理。`, tid);
+        await TicketModel.notifyUser(this.user._id, `工单 [${ticketTitle}](/ticket/${tid}) 已提交，请等待管理员处理。`, tid);
+        await TicketModel.notifyManagers(
+            `新的工单 [${ticketTitle}](/ticket/${tid})（${meta.label}）已提交。`,
+            this.user._id,
+            tid,
+        );
         this.response.redirect = this.url('ticket_detail', { tid });
     }
 }

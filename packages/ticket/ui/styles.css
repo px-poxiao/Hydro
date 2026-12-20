@@ -1643,3 +1643,29 @@
 .hx-ticket-status-menu {
     font-size: 14px;
 }
+
+@media (min-width: 981px) {
+    .hx-ticket-detail-grid {
+        grid-template-columns: minmax(0, 1fr) 360px;
+        gap: 22px;
+    }
+}
+
+.hx-ticket-detail-page .hx-ticket-sidebar {
+    padding: 28px 30px;
+}
+
+.hx-ticket-sidebar-list {
+    gap: 20px;
+}
+
+.hx-ticket-sidebar-list dt,
+.hx-ticket-sidebar-list dd {
+    font-size: 16px;
+}
+
+.hx-ticket-sidebar-status,
+.hx-ticket-sidebar-status-sep {
+    font-size: inherit;
+    font-weight: inherit;
+}

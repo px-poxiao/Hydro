@@ -101,9 +101,17 @@ export class TicketDetailHandler extends Handler {
             nextStatuses = ['pending', ...currentStatuses.filter((item) => item !== 'replied' && item !== 'pending')];
         }
         const silentValue = silent === undefined ? (isAdmin && isOwner) : !!silent;
-        await TicketModel.addReply(tdoc._id, this.user._id, text, nextStatus, silentValue, nextStatuses);
-        if (isAdmin && tdoc.reminded) {
-            await TicketModel.update(tdoc._id, { reminded: false });
+        if (text) {
+            await TicketModel.addReply(tdoc._id, this.user._id, text, nextStatus, silentValue, nextStatuses);
+            if (isAdmin && tdoc.reminded) {
+                await TicketModel.update(tdoc._id, { reminded: false });
+            }
+        } else {
+            await TicketModel.update(tdoc._id, {
+                ...(nextStatus ? { status: nextStatus } : {}),
+                ...(nextStatuses ? { statuses: nextStatuses } : {}),
+                ...(isAdmin && tdoc.reminded ? { reminded: false } : {}),
+            });
         }
         if (isAdmin && statusChanged && nextStatuses?.includes('completed')) {
             await applyTicketCompletion(tdoc, 'completed', this.user._id);

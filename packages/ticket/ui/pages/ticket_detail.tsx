@@ -123,6 +123,7 @@ export default function TicketDetail() {
     const contestFieldsLocked = isContestOwner && !isAdmin && !['applying', 'waiting'].includes(tdoc.status);
     const categoryMeta = CATEGORY_META[typeMeta.category];
     const currentStatuses = tdoc.statuses?.length ? tdoc.statuses : [tdoc.status];
+    const visibleReplies = (tdoc.replies || []).filter((reply) => String(reply.content || '').trim());
     const owner = udict[String(tdoc.owner)];
     const ownerName = owner?.displayName || owner?.uname || `#${tdoc.owner}`;
     const assignee = tdoc.assignee ? udict[String(tdoc.assignee)] : null;
@@ -613,9 +614,9 @@ export default function TicketDetail() {
                         </div>
                     </section>
 
-                    {(tdoc.replies || []).length > 0 ? (
+                    {visibleReplies.length > 0 ? (
                         <div className="hx-ticket-reply-list">
-                            {tdoc.replies!.map((reply) => {
+                            {visibleReplies.map((reply) => {
                                 const author = udict[String(reply.uid)];
                                 return (
                                     <article key={String(reply._id)} className="hx-card hx-ticket-reply-card">
@@ -739,7 +740,7 @@ export default function TicketDetail() {
                                 ) : null}
                                 {isAdmin ? (
                                     <p className="hx-ticket-hint hx-ticket-reply-hint">
-                                        除「等待更新」外状态只能单选，「等待更新」可与其他状态同时选中；只改变状态时可不填内容，点击「提交回复」生效。管理员回复或改变状态后会自动取消工单的「提醒管理」。
+                                        除「等待更新」外状态只能单选，「等待更新」可与其他状态同时选中；只改变状态时可不填内容，且不会生成回复记录。管理员回复或改变状态后会自动取消工单的「提醒管理」。
                                     </p>
                                 ) : null}
                                 <div className="hx-ticket-reply-submit">

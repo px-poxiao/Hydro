@@ -138,7 +138,7 @@ function TicketRow({ ticket, owner }: {
             className="hx-ticket-row"
             style={{
                 backgroundColor: '#fff',
-                boxShadow: `inset 4px 0 0 ${stMeta.color}`,
+                boxShadow: `inset 4px 0 0 ${stMeta.bg}`,
             }}
             title={statuses.map((status) => statusMeta(ticket.type, status).label).join('、')}
         >

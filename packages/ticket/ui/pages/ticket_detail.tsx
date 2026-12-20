@@ -403,10 +403,16 @@ export default function TicketDetail() {
                                 </button>
                             </form>
                         ) : null}
-                        {isAdmin && (tdoc.reminded || tdoc.contestChanged) ? (
+                        {isAdmin && tdoc.reminded ? (
                             <form method="post" action={action}>
                                 <input type="hidden" name="operation" value="cancel_remind" />
                                 <button type="submit" className="hx-btn hx-btn--ghost hx-btn--sm">取消提醒</button>
+                            </form>
+                        ) : null}
+                        {isAdmin && tdoc.contestChanged ? (
+                            <form method="post" action={action}>
+                                <input type="hidden" name="operation" value="cancel_change" />
+                                <button type="submit" className="hx-btn hx-btn--ghost hx-btn--sm">取消改动</button>
                             </form>
                         ) : null}
                         {isAdmin ? (

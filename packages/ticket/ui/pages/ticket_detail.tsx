@@ -5,7 +5,8 @@ import {
     Avatar, Empty, Link, Markdown, React, useBuildUrl, useDocumentTitle, usePageData,
 } from '@hydrooj/ui-next';
 import {
-    CATEGORY_META, CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_META, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, ContestKind,
+    CATEGORY_META, CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_META, CONTEST_DIV_OPTIONS, CONTEST_KIND_META,
+    CONTEST_KIND_OPTIONS, ContestKind,
     COOLDOWN_OPTIONS, DIFFICULTY_LABELS, OFFICIAL_CONTEST_KINDS, statusesFor, statusMeta,
     TICKET_TYPE_META, TICKET_TYPES, TicketType, USER_PERMISSION_ITEMS } from '../../shared';
 
@@ -144,6 +145,10 @@ export default function TicketDetail() {
     const contestKindMeta = tdoc.type === 'contest' && tdoc.contest?.kind
         ? CONTEST_KIND_META[tdoc.contest.kind as ContestKind]
         : null;
+    const contestKindOptions = tdoc.type === 'contest' && tdoc.contest?.kind
+        && !CONTEST_KIND_OPTIONS.includes(tdoc.contest.kind as ContestKind)
+        ? [tdoc.contest.kind as ContestKind, ...CONTEST_KIND_OPTIONS]
+        : CONTEST_KIND_OPTIONS;
     const contestDivMeta = tdoc.type === 'contest' && tdoc.contest?.div
         ? CONTEST_DIV_META[tdoc.contest.div]
         : null;
@@ -335,7 +340,7 @@ export default function TicketDetail() {
                                                     style={{ color: CONTEST_KIND_META[editContestKind]?.color }}
                                                     onChange={(event) => setEditContestKind(event.target.value as ContestKind)}
                                                 >
-                                                    {(Object.keys(CONTEST_KIND_META) as Array<keyof typeof CONTEST_KIND_META>).map((kind) => (
+                                                    {contestKindOptions.map((kind) => (
                                                         <option
                                                             key={kind}
                                                             value={kind}
@@ -405,8 +410,6 @@ export default function TicketDetail() {
                                                     </div>
                                                 </>
                                             )}
-                                        </div>
-                                        <div className="hx-ticket-perm-grid">
                                             <div className="hx-ticket-perm-group">
                                                 <label htmlFor="ticket-edit-contest-wx">微信</label>
                                                 <input
@@ -427,8 +430,6 @@ export default function TicketDetail() {
                                                     maxLength={120}
                                                 />
                                             </div>
-                                        </div>
-                                        <div className="hx-ticket-perm-grid">
                                             <div className="hx-ticket-perm-group">
                                                 <label htmlFor="ticket-edit-contest-domain">已有域的位置（可空）</label>
                                                 <select
@@ -521,7 +522,7 @@ export default function TicketDetail() {
                                         id="ticket-edit-content"
                                         name="content"
                                         className="hx-textarea"
-                                        rows={7}
+                                        rows={4}
                                         required
                                         defaultValue={tdoc.content}
                                     />

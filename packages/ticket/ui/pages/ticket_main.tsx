@@ -4,7 +4,7 @@ import {
     Empty, Link, Pagination, useBuildUrl, useDocumentTitle, usePageData,
 } from '@hydrooj/ui-next';
 import {
-    CATEGORY_META, CONTEST_KIND_META, CONTEST_STATUS_META, CONTEST_STATUSES, DIFFICULTY_LABELS,
+    CATEGORY_META, CONTEST_DIV_META, CONTEST_KIND_META, CONTEST_STATUS_META, CONTEST_STATUSES, DIFFICULTY_LABELS,
     GENERAL_STATUS_META, GENERAL_STATUSES, statusMeta, TICKET_TYPE_META, TICKET_TYPES, TicketCategory, TicketType,
 } from '../../shared';
 
@@ -120,6 +120,12 @@ function TicketRow({ ticket, owner }: {
     const typeColor = ticket.type === 'contest' && ticket.contest?.kind
         ? (CONTEST_KIND_META[ticket.contest.kind]?.color || CATEGORY_META.contest.color)
         : CATEGORY_META[TICKET_TYPE_META[ticket.type].category].color;
+    const typeParts = ticketTypeLabel(ticket).split(' · ');
+    const typeBase = typeParts[0];
+    const typeExtra = typeParts.length > 1 ? typeParts.slice(1).join(' · ') : '';
+    const typeExtraColor = ticket.type === 'contest' && ticket.contest?.div
+        ? (CONTEST_DIV_META[ticket.contest.div]?.color || typeColor)
+        : typeColor;
     const ownerName = owner?.displayName || owner?.uname || `#${ticket.owner}`;
     return (
         <Link
@@ -141,7 +147,10 @@ function TicketRow({ ticket, owner }: {
                         {ticket.pinned ? <span className="hx-ticket-pin">置顶</span> : null}
                     </span>
                     <span className="hx-ticket-row-category" style={{ color: typeColor }}>
-                        {ticketTypeLabel(ticket)}
+                        {typeBase}
+                        {typeExtra ? (
+                            <span style={{ color: typeExtraColor }}> · {typeExtra}</span>
+                        ) : null}
                         {extraStatuses.map((status) => {
                             const meta = statusMeta(ticket.type, status);
                             return (

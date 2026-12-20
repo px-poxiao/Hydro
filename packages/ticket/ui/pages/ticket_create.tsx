@@ -6,7 +6,7 @@ import {
     Link, React, useBuildUrl, useDocumentTitle,
 } from '@hydrooj/ui-next';
 import {
-    CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_META, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, ContestKind,
+    CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_META, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, CONTEST_KIND_OPTIONS, ContestKind,
     DIFFICULTY_LABELS, OFFICIAL_CONTEST_KINDS, TICKET_TYPE_META, TICKET_TYPES, TicketType,
     USER_PERMISSION_ITEMS,
 } from '../../shared';
@@ -170,7 +170,7 @@ export default function TicketCreate() {
                                     style={{ color: CONTEST_KIND_META[contestKind]?.color }}
                                     onChange={(event) => setContestKind(event.target.value as ContestKind)}
                                 >
-                                    {(Object.keys(CONTEST_KIND_META) as ContestKind[]).map((kind) => (
+                                    {CONTEST_KIND_OPTIONS.map((kind) => (
                                         <option
                                             key={kind}
                                             value={kind}

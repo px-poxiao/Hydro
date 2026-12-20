@@ -1910,3 +1910,15 @@
     padding: 4px 8px;
     font-size: 13px;
 }
+
+.hx-ticket-detail-page .hx-ticket-reply-card {
+    padding: 14px 16px 10px;
+}
+
+.hx-ticket-reply-card .hx-ticket-reply-body .hx-markdown > :first-child {
+    margin-top: 0;
+}
+
+.hx-ticket-reply-card .hx-ticket-reply-body .hx-markdown > :last-child {
+    margin-bottom: 0;
+}

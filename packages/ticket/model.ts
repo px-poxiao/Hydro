@@ -81,6 +81,35 @@ export interface TicketDoc {
     user?: UserAppealTicketInfo;
 }
 
+const GENERAL_STATUS_PRIORITY: Record<string, number> = {
+    pending: 0,
+    processing: 1,
+    replied: 2,
+    reviewed: 3,
+    resolved: 4,
+    completed: 5,
+    closed: 6,
+};
+
+const CONTEST_STATUS_PRIORITY: Record<string, number> = {
+    applying: 0,
+    waiting: 1,
+    initial_reviewed: 2,
+    waiting_update: 2,
+    reviewed: 3,
+    upcoming: 4,
+    finished: 5,
+    closed: 6,
+};
+
+function statusPriority(doc: TicketDoc) {
+    const priorityMap = categoryOf(doc.type) === 'contest'
+        ? CONTEST_STATUS_PRIORITY
+        : GENERAL_STATUS_PRIORITY;
+    const statuses = doc.statuses?.length ? doc.statuses : [doc.status];
+    return Math.min(...statuses.map((status) => priorityMap[status] ?? 99));
+}
+
 interface RevokedPermission {
     key: string;
     until?: Date | null;
@@ -180,6 +209,18 @@ export class TicketModel {
                         || id.slice(-8).toLowerCase().includes(codeNeedle)));
             });
         }
+        docs.sort((a, b) => {
+            if (a.pinned !== b.pinned) return Number(b.pinned) - Number(a.pinned);
+            if (!!a.reminded !== !!b.reminded) return Number(!!b.reminded) - Number(!!a.reminded);
+            const rankDiff = statusPriority(a) - statusPriority(b);
+            if (rankDiff) return rankDiff;
+            const timeA = new Date(a.updatedAt || a.createdAt).getTime();
+            const timeB = new Date(b.updatedAt || b.createdAt).getTime();
+            if (timeA !== timeB) return direction === 1 ? timeA - timeB : timeB - timeA;
+            return direction === 1
+                ? String(a._id).localeCompare(String(b._id))
+                : String(b._id).localeCompare(String(a._id));
+        });
         const count = docs.length;
         const staleBefore = Date.now() - 3 * 24 * 60 * 60 * 1000;
         const isStaleUnhandled = (doc: TicketDoc) => {

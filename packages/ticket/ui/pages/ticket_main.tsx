@@ -352,7 +352,7 @@ export default function TicketMain() {
                                         </label>
                                     </div>
                                     <p className="hx-ticket-menu-note">
-                                        可同时多选类型和状态；列表按挂起置顶、最近更新时间排序；超过 3 天未处理的工单会排在正常工单之后（从第 10 位起）。
+                                        可同时多选类型和状态；未完成状态优先，挂起置顶和已提醒管理的工单也会靠前；同优先级按更新时间排序；超过 3 天未处理的工单会排在正常工单之后（从第 10 位起）。
                                     </p>
                                     {hasFilters ? (
                                         <div className="hx-ticket-menu-actions">

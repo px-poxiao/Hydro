@@ -87,6 +87,33 @@
   position: relative;
 }
 
+.hx-top-bell.has-unread .hx-top-link-icon {
+  color: var(--hx-danger);
+}
+
+.hx-top-bell.has-unread:hover {
+  color: var(--hx-danger);
+  background: var(--hx-danger-soft);
+}
+
+.hx-top-badge {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--hx-danger);
+  box-shadow: 0 0 0 2px var(--hx-card);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
 .hx-top-logout {
   color: var(--hx-text-3);
 }

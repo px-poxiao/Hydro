@@ -92,6 +92,7 @@ export default function DefaultLayout({ children }: React.PropsWithChildren) {
   }, [url]);
   const loggedIn = !!user?._id;
   const displayName = user?.displayName || user?.uname || '';
+  const ticketUnread = Number((args as any)?.UiContext?.ticketUnread) || 0;
 
   return (
     <div className="hx-app">
@@ -113,11 +114,14 @@ export default function DefaultLayout({ children }: React.PropsWithChildren) {
             <>
               <Link
                 to="ticket_notifications"
-                className="hx-top-link hx-top-bell"
+                className={`hx-top-link hx-top-bell${ticketUnread > 0 ? ' has-unread' : ''}`}
                 title="通知"
-                aria-label="通知"
+                aria-label={`通知${ticketUnread > 0 ? `，${ticketUnread} 条未读` : ''}`}
               >
                 <BellIcon className="hx-top-link-icon" />
+                {ticketUnread > 0 ? (
+                  <span className="hx-top-badge">{ticketUnread > 99 ? '99+' : ticketUnread}</span>
+                ) : null}
               </Link>
               <Link to="home_messages" className="hx-top-link" title={t('Messages')}>
                 <MessageIcon className="hx-top-link-icon" />消息

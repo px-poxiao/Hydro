@@ -36,6 +36,8 @@ export default function TicketCreate() {
     const [contestKind, setContestKind] = useState<ContestKind>('official');
     const [articleId, setArticleId] = useState('');
     const [articleInfo, setArticleInfo] = useState<ArticleInfo | null>(null);
+    const articleLookup = React.useRef(0);
+    const [submitting, setSubmitting] = useState(false);
     const [articleError, setArticleError] = useState('');
     const [targetUser, setTargetUser] = useState('');
     const [targetInfo, setTargetInfo] = useState<TargetUserInfo | null>(null);
@@ -96,6 +98,7 @@ export default function TicketCreate() {
     };
 
     const lookupArticle = async () => {
+        const lookup = ++articleLookup.current;
         const id = articleId.trim();
         if (!id) {
             setArticleInfo(null);
@@ -106,25 +109,53 @@ export default function TicketCreate() {
             const url = buildUrl('ticket_api_article', { id: encodeURIComponent(id) });
             const res = await fetch(url, { headers: { Accept: 'application/json' } });
             const data = await res.json().catch(() => ({}));
+            if (lookup !== articleLookup.current) return;
             if (res.ok && data?.ok && data.article) {
                 setArticleInfo(data.article);
                 setArticleError('');
             } else {
                 setArticleInfo(null);
-                setArticleError('没有找到这篇文章，或文章没有作者。');
+                setArticleError('未找到已发布的文章，请检查专栏编号。');
             }
         } catch (e) {
+            if (lookup !== articleLookup.current) return;
             setArticleInfo(null);
             setArticleError('文章查询失败，请稍后再试。');
         }
     };
 
-    const handleCreateSubmit = (event: FormEvent<HTMLFormElement>) => {
+    const handleCreateSubmit = async (event: FormEvent<HTMLFormElement>) => {
         if (event.defaultPrevented) return;
         if (event.nativeEvent && (event.nativeEvent as any).submitter && (event.nativeEvent as any).submitter.disabled) return;
         const form = event.currentTarget;
         const invalid = form.querySelector(':invalid');
         if (invalid) return;
+        if (isArticle) {
+            event.preventDefault();
+            if (submitting) return;
+            articleLookup.current++;
+            setSubmitting(true);
+            setArticleError('');
+            try {
+                const res = await fetch(action, { method: 'POST', headers: { Accept: 'application/json' }, body: new FormData(form), redirect: 'error' });
+                const data = await res.json();
+                if (res.ok && data.url) window.location.assign(data.url);
+                else {
+                    const errors: Record<string, string> = {
+                        duplicateArticle: '这篇文章已有待处理的申请。',
+                        articleState: '当前推荐状态与申请类型不符，请检查文章和工单类型。',
+                        articleId: '未找到已发布的文章，请检查专栏编号。',
+                        content: '请填写申请理由。',
+                    };
+                    setArticleError(errors[data.error?.params?.[0]] || '提交失败，请检查填写内容和专栏、工单权限。');
+                }
+            } catch {
+                setArticleError('未确认提交结果，请检查工单列表后重试。');
+            } finally {
+                setSubmitting(false);
+            }
+            return;
+        }
         setToast('已提交工单，正在跳转…');
     };
 
@@ -259,8 +290,11 @@ export default function TicketCreate() {
                                     className="hx-input"
                                     required
                                     value={articleId}
-                                    placeholder="输入文章编号后自动显示作者"
+                                    inputMode="numeric"
+                                    pattern="[1-9][0-9]*"
+                                    placeholder="填写专栏数字编号，例如 123"
                                     onChange={(event) => {
+                                        articleLookup.current++;
                                         setArticleId(event.target.value);
                                         setArticleInfo(null);
                                         setArticleError('');
@@ -277,11 +311,11 @@ export default function TicketCreate() {
                             </div>
                             {type === 'article_recommend' ? (
                                 <div className="hx-ticket-field">
-                                    <label htmlFor="pin-amount">置顶状态</label>
+                                    <label htmlFor="pin-amount">推荐等级</label>
                                     <select id="pin-amount" name="pinAmount" className="hx-select" defaultValue="1">
-                                        <option value="1">1（通过后自动置顶量 10）</option>
-                                        <option value="2">2（通过后自动置顶量 20）</option>
-                                        <option value="3">3（通过后自动置顶量 30）</option>
+                                        <option value="1">1 级</option>
+                                        <option value="2">2 级</option>
+                                        <option value="3">3 级</option>
                                     </select>
                                 </div>
                             ) : null}
@@ -380,7 +414,7 @@ export default function TicketCreate() {
                         />
                     </div>
                     <div className="hx-ticket-form-actions">
-                        <button type="submit" className="hx-btn hx-btn--primary">提交</button>
+                        <button type="submit" disabled={submitting} className="hx-btn hx-btn--primary">提交</button>
                     </div>
                     {toast ? <div className="hx-ticket-toast" role="status">{toast}</div> : null}
                 </form>

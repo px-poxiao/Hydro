@@ -27,7 +27,7 @@ export default function ArticleMain() {
   } = usePageData().args as unknown as ListArgs;
   const tabs = [['all', '全部文章'], ['recommended', '全站推荐']];
   if (loggedIn) tabs.push(['mine', '我的文章'], ['stars', '我的收藏']);
-  if (admin) tabs.push(['review', '待审核'], ['requests', '推荐申请']);
+  if (admin) tabs.push(['review', '待审核']);
   const title = author ? `${authors[author].uname} 的专栏` : '专栏文章';
   useDocumentTitle(title);
   return (

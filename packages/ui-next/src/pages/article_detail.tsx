@@ -23,7 +23,7 @@ function RecommendationLevel({ level }: { level?: number }) {
   return (
     <label className="hx-field">
       推荐等级
-      <select name="value" className="hx-select" defaultValue={level ?? 2}>
+      <select name={level ? 'value' : 'pinAmount'} className="hx-select" defaultValue={level ?? 2}>
         {[1, 2, 3].map((n) => <option key={n} value={n}>{n} 级{level !== undefined && ` · 基础置顶量 ${10 * n}`}</option>)}
       </select>
     </label>
@@ -50,11 +50,9 @@ function Management({ article }: { article: ArticleContent }) {
     <section className="hx-card hx-article-pad hx-article-stack">
       <h2 className="hx-block-title">推荐管理</h2>
       <ArticleForm article={article} className="hx-article-stack">
-        {!!article.requestedLevel && <span>作者申请了 {article.requestedLevel} 级推荐</span>}
-        <RecommendationLevel level={article.requestedLevel || 2} />
+        <RecommendationLevel level={2} />
         <div className="hx-article-actions">
           <button className="hx-btn hx-btn--sm" name="action" value="recommend">全站推荐</button>
-          {!!article.requestedLevel && <button className="hx-btn hx-btn--sm hx-btn--ghost" name="action" value="decline">拒绝申请</button>}
           {article.recommended && <button className="hx-btn hx-btn--sm hx-btn--ghost" name="action" value="withdraw">撤销推荐</button>}
         </div>
       </ArticleForm>
@@ -127,15 +125,25 @@ export default function ArticleDetail() {
           )}
         </article>
         {editable && !admin && <section className="hx-card hx-article-pad">{editActions}</section>}
-        {editable && !admin && published && !article.recommended && (
+        {published && article.ticketId && (
           <section className="hx-card hx-article-pad">
-            <h2 className="hx-block-title">申请全站推荐</h2>
-            {article.requestedLevel ? <p>已申请 {article.requestedLevel} 级推荐，等待管理员审核。</p> : (
-              <ArticleForm article={article} className="hx-article-stack">
-                <RecommendationLevel />
-                <button className="hx-btn hx-btn--sm" name="action" value="request">提交申请</button>
-              </ArticleForm>
-            )}
+            <Link to="ticket_detail" params={{ tid: article.ticketId }}>
+              {article.recommended ? '撤销推荐' : '全站推荐'}申请处理中，查看工单 →
+            </Link>
+          </section>
+        )}
+        {published && article.canApply && (
+          <section className="hx-card hx-article-pad">
+            <h2 className="hx-block-title">{article.recommended ? '申请撤销全站推荐' : '申请全站推荐'}</h2>
+            <ArticleForm article={article} ticket className="hx-article-stack">
+              <input type="hidden" name="operation" value="create" />
+              <input type="hidden" name="type" value={article.recommended ? 'article_unrecommend' : 'article_recommend'} />
+              <input type="hidden" name="articleId" value={article.id} />
+              <input type="hidden" name="title" value={`${article.recommended ? '申请撤销全站推荐' : '申请全站推荐'} · 专栏 #${article.id}`} />
+              {!article.recommended && <RecommendationLevel />}
+              <textarea className="hx-textarea" name="content" required rows={3} placeholder="请填写申请理由，提交后可在工单中查看进度" />
+              <button className="hx-btn hx-btn--sm" type="submit">提交工单</button>
+            </ArticleForm>
           </section>
         )}
         {published && (

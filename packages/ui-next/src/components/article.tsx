@@ -23,7 +23,8 @@ export interface ArticleContent extends Article {
   body: string;
   revision: number;
   base?: number;
-  requestedLevel?: number;
+  ticketId?: string;
+  canApply?: boolean;
   note: string;
   liked: boolean;
   starred: boolean;
@@ -44,17 +45,18 @@ export function Author({ user }: { user: UserDoc }) {
   );
 }
 
-export function ArticleForm({ article, children, editor, className = '' }: {
+export function ArticleForm({ article, children, editor, ticket, className = '' }: {
   article?: ArticleContent;
   children: ReactNode;
   editor?: boolean;
+  ticket?: boolean;
   className?: string;
 }) {
   const build = useBuildUrl();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const route = editor ? (article ? 'article_edit' : 'article_create') : 'article_detail';
-  const action = build(route, article ? { aid: article.id } : {});
+  const action = ticket ? build('ticket_create') : build(route, article ? { aid: article.id } : {});
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -68,13 +70,16 @@ export function ArticleForm({ article, children, editor, className = '' }: {
       const result = await response.json();
       if (result.error || !response.ok) {
         const field = result.error?.params?.[0];
-        if (field === 'pid') setError('请输入主题库中存在且公开的题目编号。');
+        if (field === 'duplicateArticle') setError('这篇文章已有待处理的申请，刷新后可查看工单。');
+        else if (field === 'articleState' || field === 'articleId') setError('文章状态已变化，请刷新后重试。');
+        else if (ticket && field === 'content') setError('请填写申请理由。');
+        else if (field === 'pid') setError('请输入主题库中存在且公开的题目编号。');
         else if (field === 'revision') setError('文章已更新，请保留你的修改并刷新后重试。');
         else if (field === 'content') setError('请填写正文、评论或退回意见，内容不能全为空格。');
         else setError(result.error?.message ? t(result.error.message, ...(result.error.params || [])) : '操作失败，请重试。');
         return;
       }
-      const destination = data.get('action') === 'delete' ? build('article_main')
+      const destination = ticket ? result.url : data.get('action') === 'delete' ? build('article_main')
         : result.id && build('article_detail', { aid: result.id });
       if (!destination || destination === '#') setError('请检查登录状态和权限后再试。');
       else window.location.assign(destination);

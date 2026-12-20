@@ -7,7 +7,7 @@ import {
 import {
     CATEGORY_META, CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_META, CONTEST_DIV_OPTIONS, CONTEST_KIND_META,
     CONTEST_KIND_OPTIONS, ContestKind,
-    COOLDOWN_OPTIONS, DIFFICULTY_LABELS, OFFICIAL_CONTEST_KINDS, parseAssigneeText, statusesFor, statusMeta,
+    COOLDOWN_OPTIONS, DIFFICULTY_LABELS, OFFICIAL_CONTEST_KINDS, OPEN_ARTICLE_STATUSES, parseAssigneeText, statusesFor, statusMeta,
     TICKET_TYPE_META, TICKET_TYPES, TicketType, USER_PERMISSION_ITEMS, userPermissionGroup,
     userPermissionLabel } from '../../shared';
 
@@ -88,7 +88,7 @@ interface TicketDetailArgs {
     avatarUrls?: Record<string, string>;
     isAdmin?: boolean;
     isOwner?: boolean;
-    recommend?: { pin?: number } | null;
+    recommend?: boolean | null;
     targetState?: {
         revoked?: { key: string, until?: string | null }[];
         grants?: string[];
@@ -169,7 +169,8 @@ export default function TicketDetail() {
     const typeMeta = TICKET_TYPE_META[tdoc.type];
     const isContestOwner = isOwner && tdoc.type === 'contest';
     const isArticleOwner = isOwner && typeMeta.category === 'article';
-    const canEditTicket = isAdmin || isContestOwner || isArticleOwner;
+    const articleFinished = !!tdoc.article && !OPEN_ARTICLE_STATUSES.includes(tdoc.status);
+    const canEditTicket = !articleFinished && (isAdmin || isContestOwner || isArticleOwner);
     const contestFieldsLocked = isContestOwner && !isAdmin && !['applying', 'waiting'].includes(tdoc.status);
     const categoryMeta = CATEGORY_META[typeMeta.category];
     const currentStatuses = tdoc.statuses?.length ? tdoc.statuses : [tdoc.status];
@@ -350,7 +351,11 @@ export default function TicketDetail() {
                 <div className="hx-ticket-content-subsection">
                     <dl className="hx-ticket-info-grid">
                         <dt>文章编号</dt>
-                        <dd>{tdoc.article.docId}</dd>
+                        <dd>
+                            {recommend == null ? tdoc.article.docId : (
+                                <Link to="article_detail" params={{ aid: tdoc.article.docId }}>#{tdoc.article.docId}</Link>
+                            )}
+                        </dd>
                         <dt>作者</dt>
                         <dd>
                             <span className={rootUserClass(udict[String(tdoc.article.owner)]).trim() || undefined}>
@@ -369,12 +374,18 @@ export default function TicketDetail() {
                         ) : null}
                         {tdoc.article.pinAmount ? (
                             <>
-                                <dt>申请置顶状态</dt>
-                                <dd>{tdoc.article.pinAmount}（通过后置顶量 {tdoc.article.pinAmount * 10}）</dd>
+                                <dt>申请推荐等级</dt>
+                                <dd>{tdoc.article.pinAmount} 级{isAdmin && `（通过后基础置顶量 ${tdoc.article.pinAmount * 10}）`}</dd>
                             </>
                         ) : null}
+                        {isAdmin && !articleFinished && recommend != null && (
+                            <>
+                                <dt>处理方式</dt>
+                                <dd>设为「已完成」后自动{tdoc.type === 'article_recommend' ? '推荐' : '撤销推荐'}，关闭工单则保持原状。</dd>
+                            </>
+                        )}
                         <dt>当前全站推荐</dt>
-                        <dd>{recommend ? `已推荐（置顶量 ${recommend.pin}）` : '未推荐'}</dd>
+                        <dd>{recommend == null ? '文章不可用' : recommend ? '已推荐' : '未推荐'}</dd>
                     </dl>
                 </div>
             ) : null}
@@ -539,6 +550,7 @@ export default function TicketDetail() {
                                     <label htmlFor="ticket-edit-type">工单类型</label>
                                     <select
                                         id="ticket-edit-type"
+                                        disabled={!!tdoc.article}
                                         name="type"
                                         className="hx-select"
                                         defaultValue={tdoc.type}
@@ -669,35 +681,6 @@ export default function TicketDetail() {
                                             </div>
                                         </div>
                                     </div>
-                                ) : null}
-                                {tdoc.article ? (
-                                    <>
-                                        <div className="hx-ticket-field">
-                                            <label htmlFor="ticket-edit-article-id">关联文章编号</label>
-                                            <input
-                                                id="ticket-edit-article-id"
-                                                name="articleId"
-                                                className="hx-input"
-                                                defaultValue={tdoc.article.docId}
-                                            />
-                                            <p className="hx-ticket-hint">更换编号并保存后，会自动更新文章标题和作者。</p>
-                                        </div>
-                                        {tdoc.type === 'article_recommend' ? (
-                                            <div className="hx-ticket-field">
-                                                <label htmlFor="ticket-edit-pin-amount">置顶量</label>
-                                                <select
-                                                    id="ticket-edit-pin-amount"
-                                                    name="pinAmount"
-                                                    className="hx-select"
-                                                    defaultValue={String(tdoc.article.pinAmount || 1)}
-                                                >
-                                                    <option value="1">1（通过后自动置顶量 10）</option>
-                                                    <option value="2">2（通过后自动置顶量 20）</option>
-                                                    <option value="3">3（通过后自动置顶量 30）</option>
-                                                </select>
-                                            </div>
-                                        ) : null}
-                                    </>
                                 ) : null}
                                 {tdoc.user ? (
                                     <div className="hx-ticket-field">
@@ -881,7 +864,7 @@ export default function TicketDetail() {
                                     required={!isAdmin}
                                     placeholder={isAdmin ? '写下回复内容（支持 Markdown）；仅改变状态时可留空' : '写下回复内容（支持 Markdown）'}
                                 />
-                                {isAdmin ? (
+                                {isAdmin && !articleFinished ? (
                                     <div className="hx-ticket-reply-options">
                                         <span className="hx-ticket-reply-status-label">状态：</span>
                                         <div className="hx-ticket-status-picker" ref={statusPickerRef}>

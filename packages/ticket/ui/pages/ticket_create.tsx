@@ -229,11 +229,11 @@ export default function TicketCreate() {
                             )}
                             <div className="hx-ticket-inline-fields">
                                 <div className="hx-ticket-field">
-                                    <label htmlFor="contest-wx">微信（可选）</label>
+                                    <label htmlFor="contest-wx">微信（选填）</label>
                                     <input id="contest-wx" name="contactWx" className="hx-input" maxLength={120} />
                                 </div>
                                 <div className="hx-ticket-field">
-                                    <label htmlFor="contest-qq">QQ（可选）</label>
+                                    <label htmlFor="contest-qq">QQ（选填）</label>
                                     <input id="contest-qq" name="contactQq" className="hx-input" maxLength={120} />
                                 </div>
                             </div>

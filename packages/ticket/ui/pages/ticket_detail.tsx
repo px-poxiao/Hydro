@@ -442,7 +442,7 @@ export default function TicketDetail() {
                                                 </>
                                             )}
                                             <div className="hx-ticket-perm-group">
-                                                <label htmlFor="ticket-edit-contest-wx">微信</label>
+                                                <label htmlFor="ticket-edit-contest-wx">微信（选填）</label>
                                                 <input
                                                     id="ticket-edit-contest-wx"
                                                     name="contactWx"
@@ -452,7 +452,7 @@ export default function TicketDetail() {
                                                 />
                                             </div>
                                             <div className="hx-ticket-perm-group">
-                                                <label htmlFor="ticket-edit-contest-qq">QQ</label>
+                                                <label htmlFor="ticket-edit-contest-qq">QQ（选填）</label>
                                                 <input
                                                     id="ticket-edit-contest-qq"
                                                     name="contactQq"

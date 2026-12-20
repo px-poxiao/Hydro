@@ -1876,3 +1876,37 @@
     line-height: inherit;
     font-weight: 700;
 }
+
+.hx-ticket-detail-page .hx-ticket-reply-card {
+    padding: 10px 14px;
+}
+
+.hx-ticket-reply-card .hx-ticket-reply-head {
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.hx-ticket-reply-card .hx-ticket-reply-body {
+    line-height: 1.6;
+}
+
+.hx-ticket-reply-list {
+    gap: 10px;
+}
+
+.hx-ticket-contest-edit .hx-ticket-perm-group {
+    padding: 4px 8px;
+}
+
+.hx-ticket-contest-edit .hx-ticket-perm-group > label {
+    margin-bottom: 2px;
+    font-size: 13px;
+}
+
+.hx-ticket-contest-edit .hx-ticket-perm-group .hx-select,
+.hx-ticket-contest-edit .hx-ticket-perm-group .hx-input {
+    height: 34px;
+    min-height: 34px;
+    padding: 4px 8px;
+    font-size: 13px;
+}

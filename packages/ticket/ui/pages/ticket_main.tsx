@@ -136,7 +136,10 @@ function TicketRow({ ticket, owner }: {
             to="ticket_detail"
             params={{ tid: String(ticket._id) }}
             className="hx-ticket-row"
-            style={{ backgroundColor: stMeta.bg }}
+            style={{
+                backgroundColor: '#fff',
+                boxShadow: `inset 4px 0 0 ${stMeta.color}`,
+            }}
             title={statuses.map((status) => statusMeta(ticket.type, status).label).join('、')}
         >
             <span className="hx-ticket-row-body">

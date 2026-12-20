@@ -155,6 +155,22 @@ export function userPermissionLabel(key: string) {
     return userPermissionGroup(key)?.label || key;
 }
 
+export type AssigneeActivityText =
+    | { kind: 'changed', from: string, to: string }
+    | { kind: 'assigned', to: string }
+    | { kind: 'unassigned', from: string };
+
+export function parseAssigneeText(text: string): AssigneeActivityText | null {
+    const value = String(text || '').trim();
+    const changed = value.match(/^将工单责任人从 (.+) 变更为 (.+)。$/);
+    if (changed) return { kind: 'changed', from: changed[1], to: changed[2] };
+    const assigned = value.match(/^将工单责任人设置为 (.+)。$/);
+    if (assigned) return { kind: 'assigned', to: assigned[1] };
+    const unassigned = value.match(/^取消工单责任人（原责任人：(.+)）。$/);
+    if (unassigned) return { kind: 'unassigned', from: unassigned[1] };
+    return null;
+}
+
 export const TICKET_PERMISSION_KEY: Partial<Record<TicketType, string>> = {
     general: 'ticket_post',
     suggestion: 'ticket_post',

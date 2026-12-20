@@ -3,8 +3,8 @@ import {
 } from 'hydrooj';
 import { TicketModel } from '../model';
 import {
-    CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, CONTEST_STEPS, statusMeta,
-    TICKET_TYPE_META,
+    CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, CONTEST_STEPS,
+    parseAssigneeText, statusMeta, TICKET_TYPE_META,
     TICKET_TYPES, userPermissionGroup } from '../shared';
 import { applyTicketCompletion } from './completion';
 
@@ -32,6 +32,27 @@ export class TicketDetailHandler extends Handler {
         if (tdoc.assignee) uids.push(tdoc.assignee);
         if (tdoc.article?.owner) uids.push(tdoc.article.owner);
         if (tdoc.user?.targetUid) uids.push(tdoc.user.targetUid);
+        const assigneeNames = new Set<string>();
+        const collectAssigneeNames = (value?: string) => {
+            const parsed = parseAssigneeText(value || '');
+            if (!parsed) return;
+            if (parsed.kind === 'changed') {
+                assigneeNames.add(parsed.from);
+                assigneeNames.add(parsed.to);
+            } else if (parsed.kind === 'assigned') {
+                assigneeNames.add(parsed.to);
+            } else {
+                assigneeNames.add(parsed.from);
+            }
+        };
+        for (const entry of tdoc.statusHistory || []) collectAssigneeNames(entry.text);
+        for (const reply of tdoc.replies || []) collectAssigneeNames(reply.content);
+        if (assigneeNames.size) {
+            const assigneeUsers = await Promise.all(
+                [...assigneeNames].map((name) => UserModel.getByUname(domainId, name)),
+            );
+            for (const user of assigneeUsers) if (user) uids.push(user._id);
+        }
         const udict = await UserModel.getList(domainId, uids);
         const avatarUrls: Record<number, string> = {};
         for (const [uid, udoc] of Object.entries(udict)) {

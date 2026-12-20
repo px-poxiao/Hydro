@@ -1830,7 +1830,7 @@
 }
 
 .hx-ticket-assignee-name {
-    color: var(--hx-purple);
+    color: var(--hx-brand-dark);
 }
 
 .hx-ticket-status-activity {

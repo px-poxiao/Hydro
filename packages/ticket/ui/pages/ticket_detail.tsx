@@ -7,7 +7,7 @@ import {
 import {
     CATEGORY_META, CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_META, CONTEST_DIV_OPTIONS, CONTEST_KIND_META,
     CONTEST_KIND_OPTIONS, ContestKind,
-    COOLDOWN_OPTIONS, DIFFICULTY_LABELS, OFFICIAL_CONTEST_KINDS, statusesFor, statusMeta,
+    COOLDOWN_OPTIONS, DIFFICULTY_LABELS, OFFICIAL_CONTEST_KINDS, parseAssigneeText, statusesFor, statusMeta,
     TICKET_TYPE_META, TICKET_TYPES, TicketType, USER_PERMISSION_ITEMS, userPermissionGroup,
     userPermissionLabel } from '../../shared';
 
@@ -30,36 +30,35 @@ interface TicketStatusHistoryEntry {
     createdAt?: string;
 }
 
+function rootUserClass(user?: { role?: string } | null) {
+    return user?.role === 'root' ? ' hx-user-root' : '';
+}
+
 function isAssigneeSystemReply(reply: TicketReply) {
-    if (!reply.silent) return false;
-    const text = String(reply.content || '').trim();
-    return text.startsWith('将工单责任人从 ')
-        || text.startsWith('将工单责任人设置为 ')
-        || text.startsWith('取消工单责任人（原责任人：');
+    return !!reply.silent && !!parseAssigneeText(reply.content);
 }
 
-function renderAssigneeName(name: string) {
-    return <span className="hx-ticket-assignee-name">{name}</span>;
+type UserLookup = Record<string, { role?: string }>;
+
+function renderAssigneeName(name: string, users: UserLookup) {
+    const user = users[name.toLowerCase()];
+    return <span className={`hx-ticket-assignee-name${rootUserClass(user)}`}>{name}</span>;
 }
 
-function renderAssigneeText(text: string) {
-    const changed = text.match(/^将工单责任人从 (.+) 变更为 (.+)。$/);
-    if (changed) {
+function renderAssigneeText(text: string, users: UserLookup) {
+    const parsed = parseAssigneeText(text);
+    if (!parsed) return <span>{text}</span>;
+    if (parsed.kind === 'changed') {
         return (
             <span>
-                将工单责任人从 {renderAssigneeName(changed[1])} 变更为 {renderAssigneeName(changed[2])}。
+                将工单责任人从 {renderAssigneeName(parsed.from, users)} 变更为 {renderAssigneeName(parsed.to, users)}。
             </span>
         );
     }
-    const assigned = text.match(/^将工单责任人设置为 (.+)。$/);
-    if (assigned) {
-        return <span>将工单责任人设置为 {renderAssigneeName(assigned[1])}。</span>;
+    if (parsed.kind === 'assigned') {
+        return <span>将工单责任人设置为 {renderAssigneeName(parsed.to, users)}。</span>;
     }
-    const cancelled = text.match(/^取消工单责任人（原责任人：(.+)）。$/);
-    if (cancelled) {
-        return <span>取消工单责任人（原责任人：{renderAssigneeName(cancelled[1])}）。</span>;
-    }
-    return <span>{text}</span>;
+    return <span>取消工单责任人（原责任人：{renderAssigneeName(parsed.from, users)}）。</span>;
 }
 
 interface TicketDetailData {
@@ -81,10 +80,6 @@ interface TicketDetailData {
     contest?: any;
     article?: any;
     user?: any;
-}
-
-function rootUserClass(user?: { role?: string } | null) {
-    return user?.role === 'root' ? ' hx-user-root' : '';
 }
 
 interface TicketDetailArgs {
@@ -151,6 +146,10 @@ export default function TicketDetail() {
     const [replyStatuses, setReplyStatuses] = useState<string[]>([]);
     const [notifyOwner, setNotifyOwner] = useState(!isOwner);
     const statusPickerRef = useRef<HTMLDivElement>(null);
+    const usersByName: UserLookup = {};
+    for (const user of Object.values(udict)) {
+        if (user?.uname) usersByName[user.uname.toLowerCase()] = user;
+    }
     const buildUrl = useBuildUrl();
     useDocumentTitle(`${tdoc.title} - 工单`);
     useEffect(() => {
@@ -813,7 +812,7 @@ export default function TicketDetail() {
                                                     <span className={`hx-ticket-status-activity-actor${rootUserClass(actor)}`}>
                                                         {actorName}
                                                     </span>
-                                                    {entry.text ? renderAssigneeText(entry.text) : (
+                                                    {entry.text ? renderAssigneeText(entry.text, usersByName) : (
                                                         <>
                                                             <span>将工单状态设置为</span>
                                                             {toList.length ? toList.map((status, statusIndex) => {

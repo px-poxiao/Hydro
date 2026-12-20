@@ -391,7 +391,7 @@ export default function TicketMain() {
                                 </Link>
                             </div>
                         </details>
-                        <Link to="ticket_create" className="hx-btn hx-btn--primary hx-ticket-new-btn">+ 新的工单</Link>
+                        <Link to="ticket_create" className="hx-btn hx-btn--primary hx-ticket-new-btn">+ 新建工单</Link>
                     </div>
                 </div>
             </section>

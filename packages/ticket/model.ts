@@ -200,14 +200,7 @@ export class TicketModel {
         let docs = await coll.find(filter).sort({ pinned: -1, updatedAt: direction, _id: direction }).toArray();
         const needle = String(keyword || '').trim().toLowerCase();
         if (needle) {
-            const codeNeedle = needle.replace(/^#/, '');
-            docs = docs.filter((doc) => {
-                const id = String(doc._id);
-                return doc.title.toLowerCase().includes(needle)
-                    || (doc.content || '').toLowerCase().includes(needle)
-                    || (codeNeedle.length > 0 && (id.toLowerCase().includes(codeNeedle)
-                        || id.slice(-8).toLowerCase().includes(codeNeedle)));
-            });
+            docs = docs.filter((doc) => doc.title.toLowerCase().includes(needle));
         }
         docs.sort((a, b) => {
             if (a.pinned !== b.pinned) return Number(b.pinned) - Number(a.pinned);

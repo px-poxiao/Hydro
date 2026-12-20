@@ -2,7 +2,7 @@ import {
     avatar, Context, db, Filter, ForbiddenError, Handler, MessageModel, NotFoundError,
     PERM, PRIV, ProblemModel, UserModel, ValidationError,
 } from 'hydrooj';
-import { initialRanking, rankAt, Ranking } from './weight';
+import { initialRanking, rankAt, Ranking, recommendationRank } from './weight';
 
 const categories = ['个人记录', '算法专栏', '题解', '自己篇章'];
 const pageSize = 15;
@@ -15,6 +15,7 @@ interface Article {
     pid: string;
     state: 'draft' | 'pending' | 'returned' | 'published' | 'deleted';
     revision: number;
+    editRevision?: number;
     updated: Date;
     published?: Date;
     note: string;
@@ -39,16 +40,23 @@ declare module 'hydrooj' {
     }
 }
 
+function recommendationRanking(article: Article, level: number | null, now: Date) {
+    // Old recommended posts have no saved base. Reconstruct category and like points.
+    const fallback = article.recommended
+        ? article.likes.reduce((sum, like) => sum + like.points, article.category === '题解' ? 2 : 20)
+        : rankAt(article.ranking, now).base;
+    return recommendationRank(article.ranking, level, now, fallback);
+}
+
 // Both the article controls and ticket approvals must preserve temporary boosts.
 export async function setRecommendation(article: Article, level: number | null) {
     if (level !== null && ![1, 2, 3].includes(level)) throw new ValidationError('pinAmount');
     const now = new Date();
-    const ranking = rankAt(article.ranking, now);
-    if (level !== null) ranking.base = level * 10;
+    const ranking = recommendationRanking(article, level, now);
     const result = await db.collection('article.posts').updateOne({
         _id: article._id, state: 'published', revision: article.revision, ranking: article.ranking,
     }, {
-        $set: { ranking: rankAt(ranking, now), recommended: level !== null },
+        $set: { ranking, recommended: level !== null, editRevision: article.editRevision ?? article.revision },
         $inc: { revision: 1 },
     });
     if (!result.matchedCount) throw new ValidationError('revision');
@@ -186,12 +194,23 @@ class ArticleEditHandler extends ArticleBaseHandler {
             });
             this.done(seq.value);
         } else {
-            const firstRank = initialRanking(category === '题解' ? 2 : 20, updated);
-            const result = await this.posts.updateOne(
-                { _id: a._id, revision: number(revision, 'revision'), state: { $ne: 'deleted' } },
-                { $set: { ...fields, state, ...(!a.published ? { ranking: firstRank } : {}) }, $inc: { revision: 1 } },
-            );
-            if (!result.matchedCount) throw new ValidationError('revision');
+            const submitted = number(revision, 'revision');
+            // Recommendation changes advance the public revision without changing the text.
+            let current = a;
+            for (let attempt = 0; ; attempt++) {
+                if (submitted < (current.editRevision ?? current.revision) || submitted > current.revision) {
+                    throw new ValidationError('revision');
+                }
+                const ranking = !current.published ? initialRanking(category === '题解' ? 2 : 20, updated)
+                    : current.recommended ? recommendationRanking(current, null, updated) : current.ranking;
+                const result = await this.posts.updateOne(
+                    { _id: current._id, revision: current.revision, ranking: current.ranking, state: { $ne: 'deleted' } },
+                    { $set: { ...fields, state, ranking }, $unset: { editRevision: '' }, $inc: { revision: 1 } },
+                );
+                if (result.matchedCount) break;
+                if (attempt >= 2) throw new ValidationError('revision');
+                current = await this.editable();
+            }
             this.done(a._id);
         }
     }
@@ -261,6 +280,7 @@ class ArticleDetailHandler extends ArticleBaseHandler {
             } else {
                 const now = new Date();
                 const ranking = rankAt(a.ranking, now);
+                const before = ranking.base;
                 const likes = a.likes.filter((l) => l.uid !== uid);
                 if (action === 'like' || action === 'unlike') {
                     const previous = a.likes.find((l) => l.uid === uid);
@@ -278,6 +298,9 @@ class ArticleDetailHandler extends ArticleBaseHandler {
                     else if (action === 'boost' && ['100', '300', '500', '1000'].includes(value)) {
                         ranking.boosts.push({ amount: Number(value), start: now });
                     } else throw new ValidationError('action');
+                }
+                if (ranking.normalBase !== undefined) {
+                    ranking.normalBase = action === 'weight' ? ranking.base : Math.max(0, ranking.normalBase + (ranking.base - before));
                 }
                 const result = await this.posts.updateOne({ ...match, ranking: a.ranking }, {
                     $set: {

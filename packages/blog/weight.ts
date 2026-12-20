@@ -8,6 +8,7 @@ export interface Boost {
 
 export interface Ranking {
     base: number;
+    normalBase?: number;
     nextWeek: Date;
     boosts: Boost[];
     score: number;
@@ -28,10 +29,11 @@ export function initialRanking(base: number, now: Date): Ranking {
 }
 
 export function rankAt(rank: Ranking, now: Date): Ranking {
-    let { base } = rank;
+    let { base, normalBase } = rank;
     let next = rank.nextWeek.getTime();
     while (next <= now.getTime()) {
         base = weekly(base);
+        if (normalBase !== undefined) normalBase = weekly(normalBase);
         next += WEEK;
     }
     const nextWeek = new Date(next);
@@ -47,5 +49,17 @@ export function rankAt(rank: Ranking, now: Date): Ranking {
         score += remaining;
         next = Math.min(next, start + (days + 1) * DAY);
     }
-    return { base, boosts, nextWeek, score: Math.round(score * 100) / 100, nextDecay: new Date(next) };
+    return { base, ...(normalBase !== undefined ? { normalBase } : {}), boosts, nextWeek, score: Math.round(score * 100) / 100, nextDecay: new Date(next) };
+}
+
+export function recommendationRank(rank: Ranking, level: number | null, now: Date, fallback: number) {
+    const next = rankAt(rank, now);
+    if (level === null) {
+        next.base = next.normalBase ?? fallback;
+        delete next.normalBase;
+    } else {
+        next.normalBase ??= fallback;
+        next.base = level * 10;
+    }
+    return rankAt(next, now);
 }

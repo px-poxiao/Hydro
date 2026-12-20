@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { initialRanking, rankAt, weekly } from '../packages/blog/weight';
+import { initialRanking, rankAt, recommendationRank, weekly } from '../packages/blog/weight';
 
 const day = (n: number) => new Date(n * 86400000);
 
@@ -19,4 +19,14 @@ test('boosts decay on independent daily schedules outside weekly weight', () => 
     rank.boosts.push({ amount: 300, start: day(4) });
     assert.equal(rankAt(rank, day(4)).score, 377.53);
     assert.equal(rankAt(rank, day(7)).base, 20);
+});
+
+test('repeat recommendation preserves the independently decaying base and boosts', () => {
+    const rank = initialRanking(40, day(0));
+    rank.boosts.push({ amount: 100, start: day(0) });
+    const first = recommendationRank(rank, 3, day(0), 40);
+    assert.equal(first.score, 130);
+    const second = recommendationRank(first, 1, day(7), 2);
+    assert.equal(second.base, 10);
+    assert.deepEqual(recommendationRank(second, null, day(7), 2), rankAt(rank, day(7)));
 });

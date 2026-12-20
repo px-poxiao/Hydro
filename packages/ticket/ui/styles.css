@@ -1946,3 +1946,11 @@
 .hx-ticket-reply-card .hx-ticket-reply-body {
     margin-left: 36px;
 }
+
+.hx-ticket-reply-author {
+    font-size: 15px;
+}
+
+.hx-ticket-reply-card .hx-ticket-reply-body {
+    margin-left: 40px;
+}

@@ -786,7 +786,7 @@ export default function TicketDetail() {
                                                     ...(author || {}),
                                                     avatarUrl: avatarUrls[String(reply.uid)],
                                                 }}
-                                                size={28}
+                                                size={32}
                                             />
                                             <div className="hx-ticket-reply-meta">
                                                 <b className={`hx-ticket-reply-author${rootUserClass(author)}`}>

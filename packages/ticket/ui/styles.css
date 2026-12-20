@@ -1669,3 +1669,8 @@
     font-size: inherit;
     font-weight: inherit;
 }
+
+.hx-ticket-status-menu.is-up {
+    top: auto;
+    bottom: calc(100% + 4px);
+}

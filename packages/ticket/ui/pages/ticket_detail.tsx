@@ -86,6 +86,8 @@ export default function TicketDetail() {
     const [editContestKind, setEditContestKind] = useState<ContestKind>('official');
     const [toast, setToast] = useState('');
     const [statusPickerOpen, setStatusPickerOpen] = useState(false);
+    const [statusMenuUp, setStatusMenuUp] = useState(false);
+    const [statusMenuMaxHeight, setStatusMenuMaxHeight] = useState(280);
     useEffect(() => {
         const timer = toast ? setTimeout(() => setToast(''), 2500) : null;
         return () => {
@@ -141,6 +143,25 @@ export default function TicketDetail() {
     })();
     const action = buildUrl('ticket_detail', { tid: String(tdoc._id) });
     const allowedStatuses = statusesFor(tdoc.type);
+    const openStatusPicker = () => {
+        if (statusPickerOpen) {
+            setStatusPickerOpen(false);
+            return;
+        }
+        const trigger = statusPickerRef.current?.querySelector(
+            '.hx-ticket-status-picker-trigger',
+        ) as HTMLElement | null;
+        if (trigger) {
+            const rect = trigger.getBoundingClientRect();
+            const spaceAbove = rect.top - 12;
+            const spaceBelow = window.innerHeight - rect.bottom - 12;
+            const preferredHeight = Math.min(280, allowedStatuses.length * 36 + 10);
+            const openUp = spaceBelow < preferredHeight && spaceAbove > spaceBelow;
+            setStatusMenuUp(openUp);
+            setStatusMenuMaxHeight(Math.min(280, Math.max(80, openUp ? spaceAbove : spaceBelow)));
+        }
+        setStatusPickerOpen(true);
+    };
     const toggleReplyStatus = (status: string) => {
         setReplyStatuses((previous) => {
             if (previous.includes(status)) return previous.filter((item) => item !== status);
@@ -686,7 +707,7 @@ export default function TicketDetail() {
                                                 className={`hx-ticket-status-picker-trigger${statusPickerOpen ? ' is-open' : ''}`}
                                                 aria-haspopup="listbox"
                                                 aria-expanded={statusPickerOpen}
-                                                onClick={() => setStatusPickerOpen((value) => !value)}
+                                                onClick={openStatusPicker}
                                             >
                                                 <span className="hx-ticket-status-picker-value">
                                                     {replyStatuses.length ? replyStatuses.map((status, index) => {
@@ -711,7 +732,12 @@ export default function TicketDetail() {
                                                 <span className="hx-ticket-caret" />
                                             </button>
                                             {statusPickerOpen ? (
-                                                <div className="hx-ticket-status-menu" role="listbox" aria-label="选择工单状态">
+                                                <div
+                                                    className={`hx-ticket-status-menu${statusMenuUp ? ' is-up' : ''}`}
+                                                    style={{ maxHeight: statusMenuMaxHeight }}
+                                                    role="listbox"
+                                                    aria-label="选择工单状态"
+                                                >
                                                     {allowedStatuses.map((status) => {
                                                         const meta = statusMeta(tdoc.type, status);
                                                         const active = replyStatuses.includes(status);

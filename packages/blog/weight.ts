@@ -49,7 +49,8 @@ export function rankAt(rank: Ranking, now: Date): Ranking {
         score += remaining;
         next = Math.min(next, start + (days + 1) * DAY);
     }
-    return { base, ...(normalBase !== undefined ? { normalBase } : {}), boosts, nextWeek, score: Math.round(score * 100) / 100, nextDecay: new Date(next) };
+    return { base, ...(normalBase !== undefined ? { normalBase } : {}), boosts, nextWeek,
+        score: Math.round(score * 100) / 100, nextDecay: new Date(next) };
 }
 
 export function recommendationRank(rank: Ranking, level: number | null, now: Date, fallback: number) {

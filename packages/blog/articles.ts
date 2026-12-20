@@ -16,6 +16,7 @@ interface Article {
     state: 'draft' | 'pending' | 'returned' | 'published' | 'deleted';
     revision: number;
     editRevision?: number;
+    lastRecommendationTicket?: string;
     updated: Date;
     published?: Date;
     note: string;
@@ -49,14 +50,17 @@ function recommendationRanking(article: Article, level: number | null, now: Date
 }
 
 // Both the article controls and ticket approvals must preserve temporary boosts.
-export async function setRecommendation(article: Article, level: number | null) {
+export async function setRecommendation(article: Article, level: number | null, ticketId?: string) {
     if (level !== null && ![1, 2, 3].includes(level)) throw new ValidationError('pinAmount');
     const now = new Date();
     const ranking = recommendationRanking(article, level, now);
     const result = await db.collection('article.posts').updateOne({
         _id: article._id, state: 'published', revision: article.revision, ranking: article.ranking,
     }, {
-        $set: { ranking, recommended: level !== null, editRevision: article.editRevision ?? article.revision },
+        $set: {
+            ranking, recommended: level !== null, editRevision: article.editRevision ?? article.revision,
+            ...(ticketId ? { lastRecommendationTicket: ticketId } : {}),
+        },
         $inc: { revision: 1 },
     });
     if (!result.matchedCount) throw new ValidationError('revision');
@@ -197,6 +201,8 @@ class ArticleEditHandler extends ArticleBaseHandler {
             const submitted = number(revision, 'revision');
             // Recommendation changes advance the public revision without changing the text.
             let current = a;
+            // Each retry depends on the revision read after the preceding conflict.
+            /* eslint-disable no-await-in-loop */
             for (let attempt = 0; ; attempt++) {
                 if (submitted < (current.editRevision ?? current.revision) || submitted > current.revision) {
                     throw new ValidationError('revision');
@@ -211,7 +217,9 @@ class ArticleEditHandler extends ArticleBaseHandler {
                 if (attempt >= 2) throw new ValidationError('revision');
                 current = await this.editable();
             }
+            /* eslint-enable no-await-in-loop */
             this.done(a._id);
+            this.response.body.previousRevision = current.revision;
         }
     }
 }

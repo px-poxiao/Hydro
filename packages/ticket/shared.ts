@@ -79,6 +79,7 @@ export function statusMeta(type: TicketType, status: string) {
 }
 
 export function statusesFor(type: TicketType): string[] {
+    if (categoryOf(type) === 'article') return [...OPEN_ARTICLE_STATUSES, 'completed', 'closed'];
     return categoryOf(type) === 'contest' ? [...CONTEST_STATUSES] : [...GENERAL_STATUSES];
 }
 

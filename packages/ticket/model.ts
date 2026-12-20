@@ -4,7 +4,7 @@ import {
 } from 'hydrooj';
 import {
     categoryOf,
-    CONTEST_STATUSES, GENERAL_STATUSES, normalizeUserPermissionKey, OPEN_ARTICLE_STATUSES, TICKET_PERMISSION_KEY, TICKET_TYPE_META,
+    normalizeUserPermissionKey, OPEN_ARTICLE_STATUSES, statusesFor, TICKET_PERMISSION_KEY, TICKET_TYPE_META,
     TicketCategory, TicketType, userPermissionKeys, userPermissionLabel,
 } from './shared';
 
@@ -83,6 +83,7 @@ export interface TicketDoc {
     updatedAt: Date;
     applied?: boolean;
     applying?: boolean;
+    applyingSince?: Date;
     contest?: ContestTicketInfo;
     article?: ArticleTicketInfo;
     user?: UserAppealTicketInfo;
@@ -163,6 +164,13 @@ export const notificationColl = db.collection('ticket.notification');
 
 function dayAfter(days: number) {
     return new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+}
+
+function closeTicket(reason: string, now = new Date(), uid = 1) {
+    return {
+        $set: { status: 'closed', statuses: ['closed'], updatedAt: now },
+        $push: { statusHistory: { _id: new ObjectId(), uid, text: reason, to: ['closed'], createdAt: now } },
+    };
 }
 
 export class TicketModel {
@@ -368,7 +376,7 @@ export class TicketModel {
         if (closeAllTickets) {
             await coll.updateMany(
                 { owner: uid, status: { $ne: 'closed' }, applying: { $ne: true } },
-                { $set: { status: 'closed', statuses: ['closed'], updatedAt: now } },
+                closeTicket('管理员批量关闭了该用户的工单。', now),
             );
         }
         if (nextChanges.some((change) => change.mode === 'revoke' && change.key === 'dedicated')) {
@@ -387,7 +395,7 @@ export class TicketModel {
                     { 'article.owner': uid },
                 ],
             },
-            { $set: { status: 'closed', statuses: ['closed'], updatedAt: now } },
+            closeTicket('专栏权限已被禁用，申请自动关闭。', now),
         );
     }
 
@@ -478,19 +486,56 @@ export class TicketModel {
         };
     }
 
-    static async expireArticle(docId: string, revision: number) {
+    static async expireArticle(docId: string, revision: number, reason = '文章状态已变化') {
         const ticket = await coll.findOneAndUpdate({
             'article.docId': docId, 'article.revision': revision, applying: { $ne: true },
             status: { $in: OPEN_ARTICLE_STATUSES },
-        }, { $set: { status: 'closed', statuses: ['closed'], updatedAt: new Date() } });
+        }, closeTicket(`${reason}，申请自动关闭。`));
         if (ticket) {
             await TicketModel.notifyUser(ticket.owner,
-                `文章状态已变化，工单 [${ticket.title}](/ticket/${ticket._id}) 已关闭。`, ticket._id);
+                `${reason}，工单 [${ticket.title}](/ticket/${ticket._id}) 已关闭。`, ticket._id);
+        }
+    }
+
+    static async withdrawApplication(ticket: TicketDoc, uid: number) {
+        if (!ticket.article || ticket.article.owner !== uid) throw new ValidationError('articleOwner');
+        const result = await coll.updateOne({
+            _id: ticket._id, status: { $in: OPEN_ARTICLE_STATUSES }, applying: { $ne: true },
+        }, closeTicket('作者已撤回申请。', new Date(), uid));
+        if (!result.matchedCount) throw new ValidationError('status');
+        if (ticket.owner !== uid) await TicketModel.notifyUser(ticket.owner, '作者已撤回申请。', ticket._id);
+    }
+
+    // A crash may happen on either side of the article write. Its ticket marker
+    // is committed together with the ranking, so recovery never applies it twice.
+    static async recoverApprovals() {
+        const cutoff = new Date(Date.now() - 120000);
+        const stale = coll.find({
+            applying: true, 'article.revision': { $exists: true },
+            $or: [{ applyingSince: { $lte: cutoff } }, { applyingSince: { $exists: false } }],
+        });
+        for await (const ticket of stale) {
+            const { _id, article } = ticket;
+            const post = await db.collection('article.posts').findOne({ _id: Number(article.docId) });
+            const applied = post?.lastRecommendationTicket === String(_id);
+            const invalid = post?.revision !== article.revision || post?.state !== 'published'
+                || await TicketModel.isRevoked(article.owner, 'dedicated') || await TicketModel.isRevoked(ticket.owner, 'dedicated');
+            const status = applied ? 'completed' : invalid ? 'closed' : ticket.status;
+            const text = applied ? '推荐操作已生效，系统已恢复完成状态。'
+                : invalid ? '文章或权限已变化，申请自动关闭。' : '审核中断，已解除锁定，请重新审核。';
+            const now = new Date();
+            const result = await coll.updateOne({ _id, applying: true, applyingSince: ticket.applyingSince ?? null }, {
+                $unset: { applying: '', applyingSince: '' },
+                $set: { status, statuses: [status], updatedAt: now, applied },
+                $push: { statusHistory: { _id: new ObjectId(), uid: 1, text, to: [status], createdAt: now } },
+            });
+            if (result.matchedCount) await TicketModel.notifyUser(ticket.owner, text, _id);
         }
     }
 
     static async transitionArticle(ticket: TicketDoc, status: string) {
-        if (!OPEN_ARTICLE_STATUSES.includes(ticket.status)) throw new ValidationError('status');
+        if (!OPEN_ARTICLE_STATUSES.includes(ticket.status)
+            && (ticket.status !== 'resolved' || !['completed', 'closed'].includes(status))) throw new ValidationError('status');
         const { _id, article } = ticket;
         const filter = { _id, status: ticket.status, applying: { $ne: true } };
         if (status !== 'completed') {
@@ -499,7 +544,8 @@ export class TicketModel {
             return;
         }
         // Claim the ticket before applying the decision on standalone MongoDB.
-        const claim = await coll.updateOne(filter, { $set: { applying: true } });
+        const applyingSince = new Date();
+        const claim = await coll.updateOne(filter, { $set: { applying: true, applyingSince } });
         if (!claim.matchedCount) throw new ValidationError('status');
         try {
             const withdraw = ticket.type === 'article_unrecommend';
@@ -511,13 +557,19 @@ export class TicketModel {
                 _id: Number(article.docId), revision: article.revision, owner: article.owner, state: 'published', recommended: withdraw,
             });
             if (!post) throw new ValidationError('articleId');
-            await setRecommendation(post, withdraw ? null : article.pinAmount);
+            await setRecommendation(post, withdraw ? null : article.pinAmount, String(_id));
         } catch (err) {
-            await coll.updateOne({ _id }, { $unset: { applying: '' } });
+            // Ambiguous database failures are reconciled by recoverApprovals.
+            if (err instanceof ValidationError) {
+                await coll.updateOne({ _id, applyingSince }, { $unset: { applying: '', applyingSince: '' } });
+                if (err.params[0] === 'articleId' || err.params[0] === 'dedicated') {
+                    await TicketModel.expireArticle(article.docId, article.revision, '文章或权限已变化');
+                }
+            }
             throw err;
         }
-        await coll.updateOne({ _id }, {
-            $set: { status, statuses: [status], applied: true, updatedAt: new Date() }, $unset: { applying: '' },
+        await coll.updateOne({ _id, applyingSince }, {
+            $set: { status, statuses: [status], applied: true, updatedAt: new Date() }, $unset: { applying: '', applyingSince: '' },
         });
     }
 
@@ -584,7 +636,7 @@ export class TicketModel {
     }
 
     static eligibleStatuses(type: TicketType): string[] {
-        return categoryOf(type) === 'contest' ? [...CONTEST_STATUSES] : [...GENERAL_STATUSES];
+        return statusesFor(type);
     }
 
     static permissionKey(type: TicketType) {

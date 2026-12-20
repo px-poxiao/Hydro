@@ -15,6 +15,7 @@ export async function apply(ctx: Context) {
     ctx.Route('ticket_api_user', '/ticket/api/user/:name', TicketApiUserHandler, PRIV.PRIV_USER_PROFILE);
     ctx.Route('ticket_detail', '/ticket/:tid', TicketDetailHandler, PRIV.PRIV_USER_PROFILE);
 
+    ctx.interval(() => TicketModel.recoverApprovals(), 60000);
     ctx.on('handler/after/ArticleDetail#get', async (handler) => {
         const { article, editable, admin } = handler.response.body;
         if (!editable || article?.state !== 'published') return;
@@ -34,12 +35,13 @@ export async function apply(ctx: Context) {
     });
     ctx.on('handler/after/ArticleEdit#post', async (handler) => {
         if (handler.request.params.aid) {
-            await TicketModel.expireArticle(String(handler.request.params.aid), Number(handler.request.body.revision));
+            await TicketModel.expireArticle(String(handler.request.params.aid), handler.response.body.previousRevision, '文章已重新编辑');
         }
     });
     ctx.on('handler/after/ArticleDetail#post', async (handler) => {
         if (['delete', 'recommend', 'withdraw'].includes(handler.request.body.action)) {
-            await TicketModel.expireArticle(String(handler.request.params.aid), Number(handler.request.body.revision));
+            const reason = handler.request.body.action === 'delete' ? '文章已删除' : '管理员已直接调整推荐状态';
+            await TicketModel.expireArticle(String(handler.request.params.aid), Number(handler.request.body.revision), reason);
         }
     });
 

@@ -77,6 +77,7 @@ export class TicketDetailHandler extends Handler {
             avatarUrls,
             isAdmin,
             isOwner,
+            canWithdraw: tdoc.article?.owner === this.user._id && OPEN_ARTICLE_STATUSES.includes(tdoc.status),
             recommend,
             targetState,
             applicantState,
@@ -162,6 +163,11 @@ export class TicketDetailHandler extends Handler {
             await TicketModel.notifyUser(tdoc.owner, replyMessage, tdoc._id);
         }
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
+    }
+
+    async postWithdraw() {
+        await TicketModel.withdrawApplication(this.tdoc, this.user._id);
+        this.response.redirect = this.url('ticket_detail', { tid: this.tdoc._id });
     }
 
     async postPin() {

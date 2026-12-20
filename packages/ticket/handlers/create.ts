@@ -88,6 +88,7 @@ export class TicketCreateHandler extends Handler {
             if (!id) throw new ValidationError('articleId');
             const resolved = await TicketModel.resolveArticle(id);
             if (!resolved || !resolved.owner) throw new ValidationError('articleId');
+            if (!isAdmin && resolved.owner !== this.user._id) throw new ValidationError('articleOwner');
             if (type === 'article_recommend' && ![1, 2, 3].includes(pinAmount as number)) {
                 throw new ValidationError('pinAmount');
             }

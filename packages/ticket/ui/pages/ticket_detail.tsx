@@ -5,9 +5,9 @@ import {
     Avatar, Empty, Link, Markdown, React, useBuildUrl, useDocumentTitle, usePageData,
 } from '@hydrooj/ui-next';
 import {
-    CATEGORY_META, CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, COOLDOWN_OPTIONS,
-    DIFFICULTY_LABELS, OFFICIAL_CONTEST_KINDS, statusesFor, statusMeta, TICKET_TYPE_META, TICKET_TYPES,
-    TicketType, USER_PERMISSION_ITEMS } from '../../shared';
+    CATEGORY_META, CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, ContestKind,
+    COOLDOWN_OPTIONS, DIFFICULTY_LABELS, OFFICIAL_CONTEST_KINDS, statusesFor, statusMeta,
+    TICKET_TYPE_META, TICKET_TYPES, TicketType, USER_PERMISSION_ITEMS } from '../../shared';
 
 interface TicketReply {
     _id: string;
@@ -81,6 +81,7 @@ function formatRelativeTime(value?: string) {
 export default function TicketDetail() {
     const { useState, useEffect } = React;
     const [editing, setEditing] = useState(false);
+    const [editContestKind, setEditContestKind] = useState<ContestKind>('official');
     const [toast, setToast] = useState('');
     useEffect(() => {
         const timer = toast ? setTimeout(() => setToast(''), 2500) : null;
@@ -96,6 +97,10 @@ export default function TicketDetail() {
     const buildUrl = useBuildUrl();
     useDocumentTitle(`${tdoc.title} - 工单`);
     if (!tdoc) return <Empty>工单不存在。</Empty>;
+    const toggleEditing = () => {
+        if (!editing) setEditContestKind((tdoc.contest?.kind as ContestKind) || 'official');
+        setEditing((value) => !value);
+    };
 
     const typeMeta = TICKET_TYPE_META[tdoc.type];
     const categoryMeta = CATEGORY_META[typeMeta.category];
@@ -219,7 +224,7 @@ export default function TicketDetail() {
                                 <button
                                     type="button"
                                     className="hx-ticket-edit-toggle"
-                                    onClick={() => setEditing((value) => !value)}
+                                    onClick={toggleEditing}
                                 >
                                     {editing ? '取消编辑' : '编辑'}
                                 </button>
@@ -277,14 +282,15 @@ export default function TicketDetail() {
                                                     id="ticket-edit-contest-kind"
                                                     name="contestKind"
                                                     className="hx-select"
-                                                    defaultValue={tdoc.contest.kind}
+                                                    value={editContestKind}
+                                                    onChange={(event) => setEditContestKind(event.target.value as ContestKind)}
                                                 >
                                                     {(Object.keys(CONTEST_KIND_META) as Array<keyof typeof CONTEST_KIND_META>).map((kind) => (
                                                         <option key={kind} value={kind}>{CONTEST_KIND_META[kind].label}</option>
                                                     ))}
                                                 </select>
                                             </div>
-                                            {OFFICIAL_CONTEST_KINDS.includes(tdoc.contest.kind) ? (
+                                            {OFFICIAL_CONTEST_KINDS.includes(editContestKind) ? (
                                                 <div className="hx-ticket-perm-group">
                                                     <label htmlFor="ticket-edit-contest-div">难度组别</label>
                                                     <select

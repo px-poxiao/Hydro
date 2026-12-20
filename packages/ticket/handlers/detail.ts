@@ -49,7 +49,6 @@ export class TicketDetailHandler extends Handler {
         const applicantState = tdoc.type === 'user_appeal' && isAdmin
             ? await TicketModel.getUserState(tdoc.owner)
             : null;
-        const canUpcoming = isOwner && tdoc.type === 'contest' && tdoc.status === 'reviewed';
         this.response.template = 'ticket_detail.html';
         this.response.body = {
             tdoc,
@@ -60,7 +59,6 @@ export class TicketDetailHandler extends Handler {
             recommend,
             targetState,
             applicantState,
-            canUpcoming,
         };
     }
 
@@ -407,7 +405,17 @@ export class TicketDetailHandler extends Handler {
             this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
             return;
         }
+        const previousAssignee = tdoc.assignee ? await TicketModel.resolveUser(tdoc.assignee) : null;
+        const previousName = previousAssignee?.uname || (tdoc.assignee ? `#${tdoc.assignee}` : '');
         await TicketModel.update(tdoc._id, { assignee: nextAssignee });
+        const assigneeReply = target
+            ? (previousName
+                ? `将工单责任人从 ${previousName} 变更为 ${target.uname}。`
+                : `将工单责任人设置为 ${target.uname}。`)
+            : (previousName ? `取消工单责任人（原责任人：${previousName}）。` : '');
+        if (assigneeReply) {
+            await TicketModel.addReply(tdoc._id, this.user._id, assigneeReply, undefined, true);
+        }
         if (target && target.uid !== this.user._id && target.uid !== tdoc.owner) {
             await TicketModel.notifyUser(
                 target.uid,
@@ -424,27 +432,6 @@ export class TicketDetailHandler extends Handler {
                 tdoc._id,
             );
         }
-        this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
-    }
-
-    async postUpcoming() {
-        const tdoc = this.tdoc;
-        const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
-        const isOwner = tdoc.owner === this.user._id;
-        if (!isAdmin && !isOwner) throw new ForbiddenError('You cannot change this ticket.');
-        if (tdoc.type !== 'contest' || tdoc.status !== 'reviewed') {
-            throw new ForbiddenError('Only reviewed contest tickets can be marked as upcoming.');
-        }
-        await TicketModel.update(tdoc._id, { status: 'upcoming', statuses: ['upcoming'] });
-        await TicketModel.addStatusHistory(
-            tdoc._id,
-            this.user._id,
-            ['upcoming'],
-            this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM),
-        );
-        const message = `比赛工单 [${tdoc.title}](/ticket/${tdoc._id}) 已标记为即将举办。`;
-        if (isAdmin && !isOwner) await TicketModel.notifyUser(tdoc.owner, message, tdoc._id);
-        else if (!isAdmin) await TicketModel.notifyManagers(message, tdoc.owner, tdoc._id);
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
     }
 }

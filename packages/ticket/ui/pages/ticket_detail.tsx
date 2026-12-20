@@ -68,7 +68,6 @@ interface TicketDetailArgs {
         grants?: string[];
         nextAppealAt?: string | null;
     } | null;
-    canUpcoming?: boolean;
 }
 
 function permissionLabel(key: string) {
@@ -111,7 +110,7 @@ export default function TicketDetail() {
     const { args } = usePageData();
     const {
         tdoc, udict = {}, avatarUrls = {}, isAdmin = false, isOwner = false, recommend, targetState,
-        applicantState, canUpcoming = false,
+        applicantState,
     } = args as unknown as TicketDetailArgs;
     const [replyStatuses, setReplyStatuses] = useState<string[]>([]);
     const [notifyOwner, setNotifyOwner] = useState(!isOwner);
@@ -386,7 +385,7 @@ export default function TicketDetail() {
                         ) : null}
                     </span>
                 </div>
-                {isAdmin || (isOwner && tdoc.type === 'contest' && (!tdoc.reminded || canUpcoming)) ? (
+                {isAdmin || (isOwner && tdoc.type === 'contest' && !tdoc.reminded) ? (
                     <div className="hx-ticket-admin-actions">
                         {isAdmin ? (
                             <form method="post" action={action}>
@@ -428,12 +427,6 @@ export default function TicketDetail() {
                             <form method="post" action={action}>
                                 <input type="hidden" name="operation" value="remind" />
                                 <button type="submit" className="hx-btn hx-btn--primary hx-btn--sm">提醒管理</button>
-                            </form>
-                        ) : null}
-                        {isOwner && canUpcoming ? (
-                            <form method="post" action={action}>
-                                <input type="hidden" name="operation" value="upcoming" />
-                                <button type="submit" className="hx-btn hx-btn--primary hx-btn--sm">标记为即将举办</button>
                             </form>
                         ) : null}
                     </div>

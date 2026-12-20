@@ -397,7 +397,7 @@ export class TicketModel {
         const tickets = await coll.find({
             type: 'contest',
             owner: tdoc.owner,
-            title: tdoc.title,
+            'contest.relatedContestId': String(tdoc._id || ''),
             status: { $nin: ['closed', 'finished'] },
         }).toArray();
         await Promise.all(tickets.filter((ticket) => !ticket.reminded).map(async (ticket) => {

@@ -869,6 +869,16 @@
     margin: 0;
 }
 
+.hx-ticket-notification-content a:not([href^="#ticket-status-"]) {
+    color: var(--hx-brand-dark);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.hx-ticket-notification-content a:not([href^="#ticket-status-"]):hover {
+    text-decoration: underline;
+}
+
 .hx-ticket-notification-meta {
     display: flex;
     flex-wrap: wrap;

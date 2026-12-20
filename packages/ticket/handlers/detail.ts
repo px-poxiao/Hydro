@@ -130,15 +130,14 @@ export class TicketDetailHandler extends Handler {
         }
 
         const link = `/ticket/${tdoc._id}`;
-        const actorName = this.user.displayName || this.user.uname;
         const labels = nextStatuses?.length
             ? nextStatuses.map((item) => statusMeta(tdoc.type, item).label)
             : [];
         const currentLabels = currentStatuses.map((item) => statusMeta(tdoc.type, item).label);
         const statusPart = labels.length ? `，状态：${labels.join('、')}` : '';
         const replyMessage = text
-            ? `管理员 ${actorName} 回复了你的工单 [${tdoc.title}](${link})${statusPart}。`
-            : `管理员 ${actorName} 已将你的工单 [${tdoc.title}](${link}) 的状态从「${currentLabels.join('、')}」更改为「${labels.join('、')}」。`;
+            ? `你的工单 [${tdoc.title}](${link}) 有新的回复${statusPart}。`
+            : `你的工单 [${tdoc.title}](${link}) 的状态从「${currentLabels.join('、')}」更改为「${labels.join('、')}」。`;
         if (notifyOwner) {
             await TicketModel.notifyUser(tdoc.owner, replyMessage, tdoc._id);
         }
@@ -308,7 +307,7 @@ export class TicketDetailHandler extends Handler {
             if (tdoc.owner !== this.user._id) {
                 await TicketModel.notifyUser(
                     tdoc.owner,
-                    `管理员修改了工单 [${tdoc.title}](/ticket/${tdoc._id}) 的内容。`,
+                    `你的工单 [${tdoc.title}](/ticket/${tdoc._id}) 的内容已修改。`,
                     tdoc._id,
                 );
             }
@@ -358,7 +357,7 @@ export class TicketDetailHandler extends Handler {
         }
         await TicketModel.update(tdoc._id, { reminded: false });
         if (tdoc.owner !== this.user._id) {
-            await TicketModel.notifyUser(tdoc.owner, `管理员已取消比赛工单 [${tdoc.title}](/ticket/${tdoc._id}) 的提醒。`, tdoc._id);
+            await TicketModel.notifyUser(tdoc.owner, `你的比赛工单 [${tdoc.title}](/ticket/${tdoc._id}) 的提醒已取消。`, tdoc._id);
         }
         this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
     }
@@ -386,7 +385,7 @@ export class TicketDetailHandler extends Handler {
         if (tdoc.owner !== this.user._id) {
             await TicketModel.notifyUser(
                 tdoc.owner,
-                `管理员已将你下次可提交用户申诉工单的时间设置为 ${when.toISOString()}。`,
+                `你下次可提交用户申诉工单的时间已设置为 ${when.toISOString()}。`,
                 tdoc._id,
             );
         }

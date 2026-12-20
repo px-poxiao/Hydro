@@ -32,7 +32,7 @@ export async function applyTicketCompletion(tdoc: any, status?: string, actorUid
         await TicketModel.markApplied(tdoc._id);
         await notifyRelated(
             tdoc.user.targetUid,
-            `用户申诉工单 [${tdoc.title}](/ticket/${tdoc._id}) 已完成，管理员已处理你的权限状态。`,
+            `你的用户申诉工单 [${tdoc.title}](/ticket/${tdoc._id}) 已完成，权限状态已处理。`,
         );
     }
 }

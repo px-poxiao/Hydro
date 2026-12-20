@@ -71,6 +71,7 @@ export interface TicketDoc {
     statuses?: string[];
     pinned: boolean;
     reminded: boolean;
+    contestChanged?: boolean;
     assignee?: number | null;
     replies: TicketReply[];
     statusHistory?: TicketStatusHistory[];
@@ -180,6 +181,7 @@ export class TicketModel {
             _id: new ObjectId(),
             pinned: false,
             reminded: false,
+            contestChanged: false,
             replies: [],
             statusHistory: [],
             createdAt: now,
@@ -205,7 +207,9 @@ export class TicketModel {
         }
         docs.sort((a, b) => {
             if (a.pinned !== b.pinned) return Number(b.pinned) - Number(a.pinned);
-            if (!!a.reminded !== !!b.reminded) return Number(!!b.reminded) - Number(!!a.reminded);
+            const aReminded = !!(a.reminded || a.contestChanged);
+            const bReminded = !!(b.reminded || b.contestChanged);
+            if (aReminded !== bReminded) return Number(bReminded) - Number(aReminded);
             const rankDiff = statusPriority(a) - statusPriority(b);
             if (rankDiff) return rankDiff;
             const timeA = new Date(a.updatedAt || a.createdAt).getTime();
@@ -399,10 +403,10 @@ export class TicketModel {
             owner: tdoc.owner,
             'contest.relatedContestId': String(tdoc._id || ''),
         }).toArray();
-        await Promise.all(tickets.filter((ticket) => !ticket.reminded).map(async (ticket) => {
-            await TicketModel.update(ticket._id, { reminded: true });
+        await Promise.all(tickets.filter((ticket) => !ticket.contestChanged).map(async (ticket) => {
+            await TicketModel.update(ticket._id, { contestChanged: true });
             await TicketModel.notifyManagers(
-                `比赛工单 [${ticket.title}](/ticket/${ticket._id}) 关联的比赛《${tdoc.title}》有修改，已自动标记提醒管理。`,
+                `比赛工单 [${ticket.title}](/ticket/${ticket._id}) 关联的比赛「${tdoc.title}」有修改，已自动标记提醒管理。`,
                 undefined,
                 ticket._id,
             );

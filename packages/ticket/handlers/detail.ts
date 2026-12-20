@@ -349,11 +349,11 @@ export class TicketDetailHandler extends Handler {
     async postCancelRemind() {
         const tdoc = this.tdoc;
         if (!this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM)) throw new ForbiddenError('Only administrators can cancel reminders.');
-        if (!tdoc.reminded) {
+        if (!tdoc.reminded && !tdoc.contestChanged) {
             this.response.redirect = this.url('ticket_detail', { tid: tdoc._id });
             return;
         }
-        await TicketModel.update(tdoc._id, { reminded: false });
+        await TicketModel.update(tdoc._id, { reminded: false, contestChanged: false });
         if (tdoc.owner !== this.user._id) {
             await TicketModel.notifyUser(tdoc.owner, `你的比赛工单 [${tdoc.title}](/ticket/${tdoc._id}) 的提醒已取消。`, tdoc._id);
         }

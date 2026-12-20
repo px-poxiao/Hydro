@@ -29,6 +29,10 @@
     box-shadow: 0 0 0 2px var(--hx-card, #fff);
 }
 
+.hx-ticket-change-dot {
+    background: var(--hx-brand);
+}
+
 .hx-ticket-table .hx-ticket-title-link:hover {
     color: var(--hx-brand);
 }

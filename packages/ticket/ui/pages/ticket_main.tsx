@@ -17,6 +17,7 @@ interface TicketItem {
     statuses?: string[];
     pinned: boolean;
     reminded?: boolean;
+    contestChanged?: boolean;
     createdAt?: string;
     updatedAt?: string;
     contest?: {
@@ -149,6 +150,13 @@ function TicketRow({ ticket, owner }: {
                             <span className="hx-ticket-row-title">{ticket.title}</span>
                             {ticket.reminded ? (
                                 <span className="hx-ticket-title-dot" title="已提醒管理" />
+                            ) : null}
+                            {ticket.contestChanged ? (
+                                <span
+                                    className="hx-ticket-title-dot hx-ticket-change-dot"
+                                    style={{ right: ticket.reminded ? '-20px' : '-9px' }}
+                                    title="有改动"
+                                />
                             ) : null}
                         </span>
                         {ticket.pinned ? <span className="hx-ticket-pin">置顶</span> : null}

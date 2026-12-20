@@ -1719,3 +1719,7 @@
     min-height: 38px;
     font-size: 14px;
 }
+
+.hx-ticket-content-subsection + .hx-ticket-content-body {
+    margin-top: 20px;
+}

@@ -317,12 +317,36 @@ const allPriv = Math.sum(Object.values(Priv));
 
 const userPageSize = 30;
 
-class SystemUserPrivHandler extends SystemHandler {
+class UserManagementHandler extends SystemHandler {
     async prepare() {
         await super.prepare();
         if (this.request.method === 'post') this.checkSameOrigin();
     }
+}
 
+class SystemUserRenameHandler extends UserManagementHandler {
+    @requireSudo
+    @post('uid', Types.PositiveInt)
+    @post('uname', Types.Username)
+    async post(domainId: string, uid: number, uname: string) {
+        if (uid <= 1 || uid === this.user._id) throw new ValidationError('uid');
+        const target = await user.coll.findOne({ _id: uid });
+        if (!target) throw new UserNotFoundError(uid);
+        if (target.priv === PRIV.PRIV_ALL) throw new CannotEditSuperAdminError();
+        const existing = await user.getByUname(domainId, uname);
+        if (existing && existing._id !== uid) throw new ValidationError('uname');
+        try {
+            await user.setUname(uid, uname);
+        } catch (err) {
+            if (err.code === 11000) throw new ValidationError('uname');
+            throw err;
+        }
+        await oplog.log(this, 'user.rename', { uid, previous: target.uname, uname });
+        this.back();
+    }
+}
+
+class SystemUserPrivHandler extends UserManagementHandler {
     @requireSudo
     @param('extraIgnore', Types.NumericArray, true)
     @param('page', Types.PositiveInt, true)
@@ -363,26 +387,6 @@ class SystemUserPrivHandler extends SystemHandler {
         };
         this.response.pjax = 'partials/manage_user_priv.html';
         this.response.template = 'manage_user_priv.html';
-    }
-
-    @requireSudo
-    @post('uid', Types.PositiveInt)
-    @post('uname', Types.Username)
-    async postRename(domainId: string, uid: number, uname: string) {
-        if (uid <= 1 || uid === this.user._id) throw new ValidationError('uid');
-        const target = await user.coll.findOne({ _id: uid });
-        if (!target) throw new UserNotFoundError(uid);
-        if (target.priv === PRIV.PRIV_ALL) throw new CannotEditSuperAdminError();
-        const existing = await user.getByUname(domainId, uname);
-        if (existing && existing._id !== uid) throw new ValidationError('uname');
-        try {
-            await user.setUname(uid, uname);
-        } catch (err) {
-            if (err.code === 11000) throw new ValidationError('uname');
-            throw err;
-        }
-        await oplog.log(this, 'user.rename', { uid, previous: target.uname, uname });
-        this.back();
     }
 
     @requireSudo
@@ -436,6 +440,7 @@ export async function apply(ctx) {
     ctx.Route('manage_setting', '/manage/setting', SystemSettingHandler);
     ctx.Route('manage_config', '/manage/config', SystemConfigHandler);
     ctx.Route('manage_user_import', '/manage/userimport', SystemUserImportHandler);
+    ctx.Route('manage_user_rename', '/manage/userpriv/rename', SystemUserRenameHandler);
     ctx.Route('manage_user_priv', '/manage/userpriv', SystemUserPrivHandler);
     ctx.Connection('manage_check', '/manage/check-conn', SystemCheckConnHandler);
 }

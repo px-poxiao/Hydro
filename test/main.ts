@@ -82,6 +82,31 @@ describe('App', () => {
         assert(!('ip' in body.drdocs[0]));
     });
 
+    it('renames users separately from privilege changes and rejects duplicate names', async () => {
+        const { httpServer, UserModel, PRIV } = require('hydrooj');
+        const admin = supertest.agent(httpServer);
+        const credentials = { uname: 'siteadmin', password: 'test123456' };
+        const { headers } = await admin.post('/register').send({ mail: 'admin@example.com' }).expect(302);
+        await admin.post(headers.location).send({ ...credentials, verifyPassword: credentials.password }).expect(302);
+        const operator = await UserModel.getByUname('system', credentials.uname);
+        await UserModel.setPriv(operator._id, PRIV.PRIV_ALL);
+        await admin.post('/login').send(credentials).expect(302);
+        const rename = (client, uname: string) => client.post('/manage/userpriv/rename')
+            .set('Host', 'localhost').set('Origin', 'http://localhost').set('Accept', 'application/json')
+            .send({ uid: 2, uname });
+        await rename(agent, 'denied').expect(403);
+        const { body } = await admin.get('/manage/userpriv').set('Accept', 'application/json').expect(200);
+        if (body.url === '/user/sudo') {
+            await admin.post(body.url).set('Accept', 'application/json').send({ password: credentials.password }).expect(200);
+        }
+        const beforeRename = await UserModel.getById('system', 2);
+        await rename(admin, 'SiteAdmin').expect(403);
+        await rename(admin, 'updateduser').expect(200);
+        const renamed = await UserModel.getById('system', 2);
+        assert.equal(renamed.uname, 'updateduser');
+        assert.equal(renamed.priv, beforeRename.priv);
+    });
+
     const results: Record<string, autocannon.Result> = {};
     if (process.env.BENCHMARK) {
         for (const route of routes) {

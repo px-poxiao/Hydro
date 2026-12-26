@@ -102,19 +102,23 @@ function UserList({
           </div>
           {active.priv !== -1 && (
             <>
-              <form key={active._id} className="hx-user-priv-actions" method="post" action={action}
+              <form
+                key={active._id}
+                className="hx-user-priv-actions"
+                method="post"
+                action={buildUrl('manage_user_rename')}
                 onSubmit={async (event) => {
                   event.preventDefault();
                   setRenameError('');
                   try {
-                    const response = await fetch(action, { method: 'POST', body: new FormData(event.currentTarget),
+                    const response = await fetch(event.currentTarget.action, { method: 'POST', body: new FormData(event.currentTarget),
                       headers: { Accept: 'application/json' }, redirect: 'error' });
                     const result = await response.json();
                     if (!response.ok || result.error) setRenameError('改名失败，请检查用户名是否可用和管理权限。');
+                    else if (result.url === buildUrl('user_sudo')) window.location.assign(result.url);
                     else window.location.reload();
                   } catch { setRenameError('提交未确认，请刷新后核对用户名。'); }
                 }}>
-                <input type="hidden" name="operation" value="rename" />
                 <input type="hidden" name="uid" value={active._id} />
                 <input className="hx-input" aria-label="新用户名" name="uname" required defaultValue={active.uname} />
                 <button className="hx-btn hx-btn--sm">修改用户名</button>
@@ -122,7 +126,9 @@ function UserList({
               </form>
               <div className="hx-user-priv-actions">
                 <button className="hx-btn hx-btn--sm" onClick={() => setPriv(defaultPriv)}>默认用户</button>
-                <button className="hx-btn hx-btn--sm" onClick={() => setPriv(defaultPriv | Priv.PRIV_REJUDGE | Priv.PRIV_VIEW_JUDGE_STATISTICS)}>评测管理</button>
+                <button
+                  className="hx-btn hx-btn--sm"
+                  onClick={() => setPriv(defaultPriv | Priv.PRIV_REJUDGE | Priv.PRIV_VIEW_JUDGE_STATISTICS)}>评测管理</button>
                 <button className="hx-btn hx-btn--sm" onClick={() => setPriv(defaultPriv | Priv.PRIV_CREATE_DOMAIN)}>域创建者</button>
                 <button className="hx-btn hx-btn--sm" onClick={() => setPriv(priv ^ Priv.PRIV_SEND_MESSAGE)}>切换私信权限</button>
               </div>

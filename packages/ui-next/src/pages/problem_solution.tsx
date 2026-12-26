@@ -91,6 +91,17 @@ function VotePill({ solution, canVote, active, action }: {
   );
 }
 
+function PendingReview({ post, author, template }: { post: ArticleContent, author: UserDoc, template: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>{post.title} · {author.uname}</summary>
+      <ReviewActions article={post} template={template} stay />
+      {open && <Markdown>{post.body}</Markdown>}
+    </details>
+  );
+}
+
 export default function ProblemSolution() {
   const args = usePageData().args as unknown as ProblemSolutionArgs;
   const {
@@ -260,11 +271,7 @@ export default function ProblemSolution() {
                   }} />
               )}
               {columns.pendingPosts.map((post) => (
-                <details key={post.id}>
-                  <summary>{post.title} · {columns.authors[post.owner].uname}</summary>
-                  <ReviewActions article={post} template={template} stay />
-                  <Markdown>{post.body}</Markdown>
-                </details>
+                <PendingReview key={post.id} post={post} author={columns.authors[post.owner]} template={template} />
               ))}
             </>
           )}
@@ -303,7 +310,9 @@ export default function ProblemSolution() {
                     </div>
                     <div className="hx-sl-meta">
                       {udict[solution.owner] ? (
-                        <Link className={rootUserClass(udict[solution.owner])} to="user_detail"
+                        <Link
+                          className={rootUserClass(udict[solution.owner])}
+                          to="user_detail"
                           params={{ uid: udict[solution.owner]._id || solution.owner }}>
                           {authorName(solution)}
                         </Link>
@@ -400,7 +409,9 @@ export default function ProblemSolution() {
           <div className="hx-sl-article-meta">
             <span className="hx-sl-article-pid">{pid}</span>
             {udict[currentEntry.solution.owner] ? (
-              <Link className={rootUserClass(udict[currentEntry.solution.owner])} to="user_detail"
+              <Link
+                className={rootUserClass(udict[currentEntry.solution.owner])}
+                to="user_detail"
                 params={{ uid: udict[currentEntry.solution.owner]._id || currentEntry.solution.owner }}>
                 {authorName(currentEntry.solution)}
               </Link>

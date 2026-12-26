@@ -1303,7 +1303,7 @@
 }
 
 .hx-ticket-row-owner {
-    color: #d99a00;
+    color: inherit;
     font-weight: 600;
 }
 

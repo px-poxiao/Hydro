@@ -3,6 +3,7 @@ import '../styles.css';
 
 import {
     Link, React, useBuildUrl, useDocumentTitle,
+    rootUserClass,
 } from '@hydrooj/ui-next';
 import {
     CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_META, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, CONTEST_KIND_OPTIONS, ContestKind,
@@ -26,9 +27,7 @@ interface ArticleInfo {
     title?: string;
 }
 
-function rootUserClass(user?: { role?: string } | null) {
-    return user?.role === 'root' ? ' hx-user-root' : '';
-}
+
 
 export default function TicketCreate() {
     const { useState } = React;

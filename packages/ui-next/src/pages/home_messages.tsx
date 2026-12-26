@@ -1,3 +1,4 @@
+import { rootUserClass } from '../utils/user';
 import { useMemo, useState } from 'react';
 import { SendIcon } from '../components/icons';
 import { Markdown } from '../components/markdown';
@@ -105,7 +106,7 @@ function Inbox({ args, target }: { args: HomeMessagesArgs, target: string | null
               >
                 <Avatar user={conversation.udoc} size={40} />
                 <div className="hx-message-conversation-main">
-                  <div className="hx-message-conversation-name">
+                  <div className={`hx-message-conversation-name${rootUserClass(conversation.udoc)}`}>
                     {conversation.udoc?.displayName || conversation.udoc?.uname || `#${conversation._id}`}
                   </div>
                   <div className="hx-message-conversation-preview">
@@ -122,7 +123,7 @@ function Inbox({ args, target }: { args: HomeMessagesArgs, target: string | null
           <div className="hx-message-thread-head">
             <Avatar user={current.udoc} size={38} />
             <div>
-              <b>{current.udoc?.displayName || current.udoc?.uname || `#${current._id}`}</b>
+              <b className={rootUserClass(current.udoc)}>{current.udoc?.displayName || current.udoc?.uname || `#${current._id}`}</b>
               <span>{t('Private conversation')}</span>
             </div>
           </div>

@@ -1,3 +1,4 @@
+import { rootUserClass } from '../utils/user';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { DiscussionIcon, EditIcon } from '../components/icons';
 import { Link } from '../components/link';
@@ -58,8 +59,8 @@ interface DiscussionData {
 function Person({ user }: { user?: UserDoc }) {
   if (!user) return <span>未知用户</span>;
   return (
-    <Link to="user_detail" params={{ uid: user._id }} className="hx-article-author">
-      <Avatar user={user} size={22} />{user.uname}
+    <Link to="user_detail" params={{ uid: user._id }} className={`hx-article-author${rootUserClass(user)}`}>
+      <Avatar user={user} size={22} />{user.displayName || user.uname}
     </Link>
   );
 }
@@ -170,7 +171,7 @@ function ArticleInfo({ info }: { info: Reference }) {
   return (
     <div className="hx-article-meta hx-discussion-ref">
       <Link to="article_detail" params={{ aid: info.id }}>专栏 #{info.id} · {info.title}</Link>
-      <Link to="user_detail" params={{ uid: info.author._id }}>{info.author.uname}</Link>UID {info.author._id}
+      <Link to="user_detail" params={{ uid: info.author._id }} className={rootUserClass(info.author)}>{info.author.displayName || info.author.uname}</Link>UID {info.author._id}
     </div>
   );
 }

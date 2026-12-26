@@ -1,3 +1,4 @@
+import { rootUserClass } from '../utils/user';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useBuildUrl } from '../hooks/use-build-url';
 import { t } from '../i18n';
@@ -40,8 +41,8 @@ export function ArticleStatus({ article }: { article: Article }) {
 
 export function Author({ user }: { user: UserDoc }) {
   return (
-    <Link className="hx-article-author" to="article_main" query={{ owner: user._id }}>
-      <Avatar user={user} size={22} />{user.uname}
+    <Link className={`hx-article-author${rootUserClass(user)}`} to="article_main" query={{ owner: user._id }}>
+      <Avatar user={user} size={22} />{user.displayName || user.uname}
     </Link>
   );
 }

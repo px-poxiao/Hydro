@@ -2,6 +2,7 @@ import '../styles.css';
 
 import {
     Empty, Link, Pagination, useBuildUrl, useDocumentTitle, usePageData,
+    rootUserClass,
 } from '@hydrooj/ui-next';
 import {
     CATEGORY_META, CONTEST_DIV_META, CONTEST_KIND_META, CONTEST_STATUS_META, CONTEST_STATUSES, DIFFICULTY_LABELS,
@@ -28,9 +29,7 @@ interface TicketItem {
     };
 }
 
-function rootUserClass(user?: { role?: string } | null) {
-    return user?.role === 'root' ? ' hx-user-root' : '';
-}
+
 
 interface TicketListArgs {
     docs?: TicketItem[];

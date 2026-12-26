@@ -729,3 +729,6 @@
 }
 
 .hx-markdown pre, .hx-markdown pre code { tab-size: 2; }
+
+.hx-user-normal, .hx-user-normal:visited { color: var(--hx-brand-dark) !important; }
+.hx-user-bold { font-weight: 600; }

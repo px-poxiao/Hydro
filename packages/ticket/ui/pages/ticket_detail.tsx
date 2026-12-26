@@ -2,6 +2,7 @@ import '../styles.css';
 
 import {
     Avatar, Empty, Link, Markdown, React, useBuildUrl, useDocumentTitle, usePageData,
+    rootUserClass,
 } from '@hydrooj/ui-next';
 import {
     CATEGORY_META, CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_META, CONTEST_DIV_OPTIONS, CONTEST_KIND_META,
@@ -30,9 +31,7 @@ interface TicketStatusHistoryEntry {
     createdAt?: string;
 }
 
-function rootUserClass(user?: { role?: string } | null) {
-    return user?.role === 'root' ? ' hx-user-root' : '';
-}
+
 
 function isAssigneeSystemReply(reply: TicketReply) {
     return !!reply.silent && !!parseAssigneeText(reply.content);

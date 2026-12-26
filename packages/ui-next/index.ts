@@ -334,6 +334,7 @@ function buildUiHints(handler: any, template: string, body: Record<string, any>)
         hints.canDiscuss = isLoggedIn && handler.user.hasPerm(PERM.PERM_CREATE_DISCUSSION)
             && handler.user.hasPerm(PERM.PERM_VIEW_DISCUSSION);
         hints.canReply = isLoggedIn && handler.user.hasPerm(PERM.PERM_REPLY_DISCUSSION);
+        if (body.ddoc?.lock && !handler.user.hasPerm(PERM.PERM_LOCK_DISCUSSION)) hints.canReply = false;
         hints.canPinDiscussion = handler.user.hasPerm(PERM.PERM_PIN_DISCUSSION);
         hints.canHighlightDiscussion = handler.user.hasPerm(PERM.PERM_HIGHLIGHT_DISCUSSION);
         if (body.ddoc) {

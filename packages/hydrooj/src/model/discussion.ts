@@ -21,7 +21,7 @@ export type Field = keyof DiscussionDoc;
 
 export const PROJECTION_LIST: Field[] = [
     '_id', 'domainId', 'docType', 'docId', 'highlight',
-    'nReply', 'views', 'pin', 'updateAt', 'owner',
+    'nReply', 'views', 'pin', 'pinWeight', 'updateAt', 'owner',
     'parentId', 'parentType', 'title', 'hidden', 'serial', 'articleId',
 ];
 export const PROJECTION_PUBLIC: Field[] = [
@@ -44,7 +44,7 @@ export const coll = db.collection('discussion.history');
 export async function add(
     domainId: string, parentType: number, parentId: ObjectId | number | string,
     owner: number, title: string, content: string,
-    ip: string | null = null, highlight: boolean, pin: boolean, hidden = false, articleId?: number,
+    ip: string | null = null, highlight: boolean, pin: boolean, hidden = false, articleId?: number, pinWeight = 1,
 ): Promise<ObjectId> {
     const time = new Date();
     const payload: Partial<DiscussionDoc> = {
@@ -59,6 +59,7 @@ export async function add(
         nReply: 0,
         highlight,
         pin,
+        ...(pin ? { pinWeight } : {}),
         updateAt: time,
         views: 0,
         sort: 100,
@@ -127,7 +128,7 @@ export function count(domainId: string, query: Filter<DiscussionDoc>) {
 
 export function getMulti(domainId: string, query: Filter<DiscussionDoc> = {}, projection = PROJECTION_LIST) {
     return document.getMulti(domainId, document.TYPE_DISCUSSION, query)
-        .sort({ pin: -1, docId: -1 })
+        .sort({ pin: -1, pinWeight: -1, docId: -1 })
         .project<DiscussionDoc>(buildProjection(projection));
 }
 

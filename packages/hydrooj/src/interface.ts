@@ -351,6 +351,7 @@ declare module './model/discussion' {
         content: string;
         ip: string;
         pin: boolean;
+        pinWeight?: number;
         highlight: boolean;
         updateAt: Date;
         nReply: number;

@@ -144,9 +144,10 @@ class DiscussionCreateHandler extends DiscussionHandler {
     @param('highlight', Types.Boolean)
     @param('pin', Types.Boolean)
     @param('articleId', Types.PositiveInt, true)
+    @param('pinWeight', Types.PositiveInt, true)
     async post(
         domainId: string, type: string, title: string,
-        content: string, highlight = false, pin = false, articleId?: number,
+        content: string, highlight = false, pin = false, articleId?: number, pinWeight = 1,
     ) {
         await this.limitRate('add_discussion', 3600, 60);
         if (highlight) this.checkPerm(PERM.PERM_HIGHLIGHT_DISCUSSION);
@@ -154,7 +155,7 @@ class DiscussionCreateHandler extends DiscussionHandler {
         const hidden = this.vnode.hidden ?? false;
         const did = await discussion.add(
             domainId, typeMapper[type], this.vnode.id, this.user._id,
-            title, content, this.request.ip, highlight, pin, hidden, articleId,
+            title, content, this.request.ip, highlight, pin, hidden, articleId, pinWeight,
         );
         this.response.body = { did };
         this.response.redirect = this.url('discussion_detail', { did });
@@ -234,7 +235,7 @@ class DiscussionDetailHandler extends DiscussionHandler {
     @param('content', Types.Content)
     async postReply(domainId: string, did: ObjectId, content: string) {
         this.checkPerm(PERM.PERM_REPLY_DISCUSSION);
-        if (this.ddoc.lock) throw new DiscussionLockedError(domainId, did);
+        if (this.ddoc.lock && !this.user.hasPerm(PERM.PERM_LOCK_DISCUSSION)) throw new DiscussionLockedError(domainId, did);
         await this.limitRate('add_discussion', 3600, 60);
         const targets = new Set(Array.from(content.matchAll(/@\[\]\(\/user\/(\d+)\)/g)).map((i) => +i[1]));
         const uids = Object.keys(await user.getList(domainId, Array.from(targets))).map((i) => +i);
@@ -251,7 +252,7 @@ class DiscussionDetailHandler extends DiscussionHandler {
     @param('content', Types.Content)
     async postTailReply(domainId: string, drid: ObjectId, content: string) {
         this.checkPerm(PERM.PERM_REPLY_DISCUSSION);
-        if (this.ddoc.lock) throw new DiscussionLockedError(domainId, this.ddoc.docId);
+        if (this.ddoc.lock && !this.user.hasPerm(PERM.PERM_LOCK_DISCUSSION)) throw new DiscussionLockedError(domainId, this.ddoc.docId);
         await this.limitRate('add_discussion', 3600, 60);
         const targets = new Set(Array.from(content.matchAll(/@\[\]\(\/user\/(\d+)\)/g)).map((i) => +i[1]));
         const uids = Object.keys(await user.getList(domainId, Array.from(targets))).map((i) => +i);
@@ -381,18 +382,22 @@ class DiscussionEditHandler extends DiscussionHandler {
     @param('content', Types.Content)
     @param('highlight', Types.Boolean)
     @param('pin', Types.Boolean)
+    @param('pinWeight', Types.PositiveInt, true)
     async postUpdate(
         domainId: string, did: ObjectId, title: string, content: string,
-        highlight = false, pin = false,
+        highlight = false, pin = false, pinWeight?: number,
     ) {
         if (!this.user.own(this.ddoc)) this.checkPerm(PERM.PERM_EDIT_DISCUSSION);
         else this.checkPerm(PERM.PERM_EDIT_DISCUSSION_SELF);
         if (!this.user.hasPerm(PERM.PERM_HIGHLIGHT_DISCUSSION)) highlight = this.ddoc.highlight;
-        if (!this.user.hasPerm(PERM.PERM_PIN_DISCUSSION)) pin = this.ddoc.pin;
+        if (!this.user.hasPerm(PERM.PERM_PIN_DISCUSSION)) {
+            pin = this.ddoc.pin;
+            pinWeight = this.ddoc.pinWeight;
+        }
         const hidden = this.vnode.hidden ?? false;
         await Promise.all([
             discussion.edit(domainId, did, {
-                title, highlight, pin, content, editor: this.user._id, edited: true, hidden,
+                title, highlight, pin, pinWeight: pin ? pinWeight || this.ddoc.pinWeight || 1 : null, content, editor: this.user._id, edited: true, hidden,
             }),
             oplog.log(this, 'discussion.edit', this.ddoc),
         ]);

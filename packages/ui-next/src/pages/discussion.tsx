@@ -26,6 +26,7 @@ interface Post {
   views: number;
   nReply: number;
   pin: boolean;
+  pinWeight?: number;
   highlight: boolean;
   lock?: boolean;
   articleId?: number;
@@ -279,7 +280,9 @@ function Editor({ data }: { data: DiscussionData }) {
         </div>
         <div className="hx-article-between">
           <div className="hx-article-actions">
-            {hints?.canPinDiscussion && <label><input type="checkbox" name="pin" value="1" defaultChecked={ddoc?.pin} /> 置顶</label>}
+            {hints?.canPinDiscussion && <label><input type="checkbox" name="pin" value="1" defaultChecked={ddoc?.pin} /> 置顶
+              <input className="hx-input" type="number" min={1} max={999999} aria-label="置顶量" name="pinWeight" defaultValue={ddoc?.pinWeight || 1} />
+            </label>}
             {hints?.canHighlightDiscussion && (
               <label><input type="checkbox" name="highlight" value="1" defaultChecked={ddoc?.highlight} /> 精选</label>
             )}
@@ -310,6 +313,7 @@ function Detail({ data }: { data: DiscussionData }) {
   const build = useBuildUrl();
   const params = { did: post.docId };
   const action = build('discussion_detail', params);
+  const [answer, setAnswer] = useState<string>();
   useDocumentTitle(post.title);
   return (
     <div className="hx-page hx-articles">
@@ -339,7 +343,9 @@ function Detail({ data }: { data: DiscussionData }) {
             )}
           </div>
         </div>
-        <h1 className="hx-article-title">{post.title}</h1>
+        <h1 className="hx-article-title">
+          {post.pin && <span className="hx-article-label recommended">📌 置顶</span>} {post.title}
+        </h1>
         <div className="hx-article-meta">
           <Person user={udict[post.owner]} />
           <time>最近活动 {formatDateTime(post.updateAt)}</time>
@@ -350,12 +356,19 @@ function Detail({ data }: { data: DiscussionData }) {
       </article>
       <section className="hx-card hx-article-pad">
         <h2 className="hx-block-title">回复 · {post.nReply}</h2>
-        {post.lock ? <p className="hx-muted">讨论已锁定</p> : hints?.canReply ? <ReplyForm action={action} />
+        {post.lock && <p className="hx-muted">讨论已锁定</p>}
+        {hints?.canReply ? <ReplyForm action={action} />
           : !hints?.isLoggedIn && <Link to="user_login">登录后回复</Link>}
         {drdocs.map((reply) => (
           <div key={reply._id} className="hx-article-reply" id={reply._id}>
             <div className="hx-article-meta">
               <Person user={udict[reply.owner]} />
+              {hints?.canReply && (
+                <button className="hx-link-btn hx-answer-toggle" aria-expanded={answer === reply._id}
+                  onClick={() => setAnswer(answer === reply._id ? undefined : reply._id)}>
+                  {answer === reply._id ? '取消回复' : '回复'}
+                </button>
+              )}
               {reply.owner === post.owner && <span className="hx-article-label pending">楼主</span>}
             </div>
             <Markdown>{reply.content}</Markdown>
@@ -365,12 +378,7 @@ function Detail({ data }: { data: DiscussionData }) {
                 <Markdown>{child.content}</Markdown>
               </div>
             ))}
-            {!post.lock && hints?.canReply && (
-              <details className="hx-discussion-answer">
-                <summary>回复</summary>
-                <ReplyForm action={action} parent={reply._id} />
-              </details>
-            )}
+            {answer === reply._id && <ReplyForm action={action} parent={reply._id} />}
           </div>
         ))}
         <Pagination current={page} total={pcount} to="discussion_detail" params={params} />

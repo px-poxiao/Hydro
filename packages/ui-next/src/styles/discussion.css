@@ -1,8 +1,8 @@
-.hx-discussion-grid { display: grid; grid-template-columns: 196px minmax(0, 1fr); align-items: start; gap: 20px; }
+.hx-discussion-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 20px; }
 .hx-discussion-grid header { border-bottom: 1px solid var(--hx-line); }
 .hx-discussion-grid section { min-width: 0; }
-.hx-boards { display: flex; flex-direction: column; gap: 4px; padding: 10px; }
-.hx-boards a { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 8px; white-space: nowrap; }
+.hx-boards { display: flex; overflow-x: auto; scroll-snap-type: x proximity; gap: 4px; padding: 10px; }
+.hx-boards a { scroll-snap-align: start; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 8px; white-space: nowrap; }
 .hx-boards a:hover, .hx-boards a.active, .hx-article-categories button:hover { background: var(--hx-brand-soft); color: var(--hx-brand-dark); }
 .hx-boards a.active { font-weight: 600; }
 .hx-board { display: inline-flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
@@ -13,11 +13,12 @@
 .hx-boards .hx-board { gap: 14px; padding-left: 3px; }
 .hx-discussion-ref { margin-top: 14px; padding: 12px 16px; background: var(--hx-line-soft); border-radius: 8px; overflow-wrap: anywhere; }
 .hx-discussion-ref > a:first-child, .hx-discussion-answer summary { color: var(--hx-brand-dark); }
-.hx-discussion-answer summary { cursor: pointer; margin: 12px 0; }
+.hx-answer-toggle { margin-left: auto; order: 1; }
+.hx-articles input[name="pinWeight"] { width: 85px; margin-left: 6px; }
 @media (max-width: 850px) {
   .hx-discussion-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .hx-boards { flex-direction: row; flex-wrap: wrap; padding: 7px; }
-  .hx-boards a { flex: 1; justify-content: center; gap: 4px; padding: 9px 5px; font-size: 13px; }
+  .hx-boards { flex-direction: row; flex-wrap: nowrap; padding: 7px; }
+  .hx-boards a { flex: none; justify-content: center; gap: 4px; padding: 9px 5px; font-size: 13px; }
   .hx-boards .hx-board { gap: 5px; padding-left: 0; }
 }
 .hx-article-categories button { border: 0; cursor: pointer; }

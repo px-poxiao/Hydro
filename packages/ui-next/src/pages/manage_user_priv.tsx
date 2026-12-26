@@ -34,6 +34,7 @@ function UserList({
   const action = buildUrl('manage_user_priv');
   const [selected, setSelected] = useState<number[]>([]);
   const [active, setActive] = useState<UserDoc>();
+  const [renameError, setRenameError] = useState('');
   const [priv, setPriv] = useState(0);
   const protectedUser = (u: UserDoc) => u._id <= 1 || u._id === operatorId;
   const eligible = udocs.filter((u) => !protectedUser(u) && u.priv !== -1);
@@ -99,6 +100,34 @@ function UserList({
             <h3 className="hx-block-title">{active.uname} · UID {active._id}</h3>
             <button type="button" className="hx-link-btn" onClick={() => setActive(undefined)}>{t('Close')}</button>
           </div>
+          {active.priv !== -1 && (
+            <>
+              <form key={active._id} className="hx-user-priv-actions" method="post" action={action}
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  setRenameError('');
+                  try {
+                    const response = await fetch(action, { method: 'POST', body: new FormData(event.currentTarget),
+                      headers: { Accept: 'application/json' }, redirect: 'error' });
+                    const result = await response.json();
+                    if (!response.ok || result.error) setRenameError('改名失败，请检查用户名是否可用和管理权限。');
+                    else window.location.reload();
+                  } catch { setRenameError('提交未确认，请刷新后核对用户名。'); }
+                }}>
+                <input type="hidden" name="operation" value="rename" />
+                <input type="hidden" name="uid" value={active._id} />
+                <input className="hx-input" aria-label="新用户名" name="uname" required defaultValue={active.uname} />
+                <button className="hx-btn hx-btn--sm">修改用户名</button>
+                {renameError && <span role="alert">{renameError}</span>}
+              </form>
+              <div className="hx-user-priv-actions">
+                <button className="hx-btn hx-btn--sm" onClick={() => setPriv(defaultPriv)}>默认用户</button>
+                <button className="hx-btn hx-btn--sm" onClick={() => setPriv(defaultPriv | Priv.PRIV_REJUDGE | Priv.PRIV_VIEW_JUDGE_STATISTICS)}>评测管理</button>
+                <button className="hx-btn hx-btn--sm" onClick={() => setPriv(defaultPriv | Priv.PRIV_CREATE_DOMAIN)}>域创建者</button>
+                <button className="hx-btn hx-btn--sm" onClick={() => setPriv(priv ^ Priv.PRIV_SEND_MESSAGE)}>切换私信权限</button>
+              </div>
+            </>
+          )}
           {active.priv !== -1 && (
             <div className="hx-user-priv-grid">
               {Object.entries(Priv).map(([name, value]) => (
@@ -216,6 +245,7 @@ function UserList({
                           className="hx-btn hx-btn--ghost hx-btn--xs"
                           onClick={() => {
                             setActive(u);
+                            setRenameError('');
                             setPriv(u.priv);
                             requestAnimationFrame(() => document.querySelector('.hx-user-priv-editor')?.scrollIntoView({ block: 'center' }));
                           }}>{t('Edit')}</button>

@@ -366,6 +366,26 @@ class SystemUserPrivHandler extends SystemHandler {
     }
 
     @requireSudo
+    @post('uid', Types.PositiveInt)
+    @post('uname', Types.Username)
+    async postRename(domainId: string, uid: number, uname: string) {
+        if (uid <= 1 || uid === this.user._id) throw new ValidationError('uid');
+        const target = await user.coll.findOne({ _id: uid });
+        if (!target) throw new UserNotFoundError(uid);
+        if (target.priv === PRIV.PRIV_ALL) throw new CannotEditSuperAdminError();
+        const existing = await user.getByUname(domainId, uname);
+        if (existing && existing._id !== uid) throw new ValidationError('uname');
+        try {
+            await user.setUname(uid, uname);
+        } catch (err) {
+            if (err.code === 11000) throw new ValidationError('uname');
+            throw err;
+        }
+        await oplog.log(this, 'user.rename', { uid, previous: target.uname, uname });
+        this.back();
+    }
+
+    @requireSudo
     @post('uid', Types.NumericArray)
     @post('priv', Types.UnsignedInt)
     @post('system', Types.Boolean)

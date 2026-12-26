@@ -1,4 +1,3 @@
-import { rootUserClass } from '../utils/user';
 import { useMemo, useState } from 'react';
 import { SendIcon } from '../components/icons';
 import { Markdown } from '../components/markdown';
@@ -9,6 +8,7 @@ import { useDocumentTitle } from '../hooks/use-document-title';
 import { t } from '../i18n';
 import type { UserDoc } from '../types/hydro';
 import { formatDateTime, objectIdDate } from '../utils/contest';
+import { rootUserClass } from '../utils/user';
 
 interface MessageDoc {
   _id: string;

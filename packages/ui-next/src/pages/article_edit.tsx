@@ -48,13 +48,21 @@ function Editor({ article, categories, fullPid }: EditorArgs) {
           </label>
           <label className="hx-field">
             关联题目（选填）
-            <input className="hx-input" name="pid" value={pid} onChange={(event) => setPid(event.target.value)}
-              placeholder="主题库编号，如 P1001" maxLength={64} />
+            <input
+              className="hx-input"
+              name="pid"
+              value={pid}
+              onChange={(event) => setPid(event.target.value)}
+              placeholder="主题库编号，如 P1001"
+              maxLength={64} />
           </label>
         </div>
         <div className="hx-article-actions">
           <label className="hx-field">审核后可见性
-            <select className="hx-select" name="visibility" onChange={(event) => setHidden(event.target.value === 'hidden')}
+            <select
+              className="hx-select"
+              name="visibility"
+              onChange={(event) => setHidden(event.target.value === 'hidden')}
               defaultValue={article?.hidden ? 'hidden' : 'public'}>
               <option value="public">公开</option><option value="hidden">隐藏</option>
             </select>

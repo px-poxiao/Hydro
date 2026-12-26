@@ -1,8 +1,8 @@
 import '../styles.css';
 
 import {
-    Empty, Link, Pagination, useBuildUrl, useDocumentTitle, usePageData,
-    rootUserClass,
+    Empty, Link, Pagination, rootUserClass,
+    useBuildUrl, useDocumentTitle, usePageData,
 } from '@hydrooj/ui-next';
 import {
     CATEGORY_META, CONTEST_DIV_META, CONTEST_KIND_META, CONTEST_STATUS_META, CONTEST_STATUSES, DIFFICULTY_LABELS,
@@ -28,8 +28,6 @@ interface TicketItem {
         difficultyMax?: number;
     };
 }
-
-
 
 interface TicketListArgs {
     docs?: TicketItem[];

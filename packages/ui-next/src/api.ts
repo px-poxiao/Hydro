@@ -24,9 +24,9 @@ export type {
 } from './registry';
 export { defineSlot } from './registry';
 
+export { rootUserClass } from './utils/user';
 // Shared dependencies
 export { default as React } from 'react';
 export { default as ReactDOM } from 'react-dom/client';
-export { default as jsxRuntime } from 'react/jsx-runtime';
 
-export { rootUserClass } from './utils/user';
+export { default as jsxRuntime } from 'react/jsx-runtime';

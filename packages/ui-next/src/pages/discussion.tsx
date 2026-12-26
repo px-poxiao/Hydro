@@ -1,4 +1,3 @@
-import { rootUserClass } from '../utils/user';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { DiscussionIcon, EditIcon } from '../components/icons';
 import { Link } from '../components/link';
@@ -10,6 +9,7 @@ import { useDocumentTitle } from '../hooks/use-document-title';
 import { t } from '../i18n';
 import type { UserDoc } from '../types/hydro';
 import { formatDateTime } from '../utils/contest';
+import { rootUserClass } from '../utils/user';
 
 const boards = ['讨论版', '主题讨论', '文章讨论'];
 const node = (name: string) => ({ type: 'node', name });
@@ -172,7 +172,9 @@ function ArticleInfo({ info }: { info: Reference }) {
   return (
     <div className="hx-article-meta hx-discussion-ref">
       <Link to="article_detail" params={{ aid: info.id }}>专栏 #{info.id} · {info.title}</Link>
-      <Link to="user_detail" params={{ uid: info.author._id }} className={rootUserClass(info.author)}>{info.author.displayName || info.author.uname}</Link>UID {info.author._id}
+      <Link to="user_detail" params={{ uid: info.author._id }} className={rootUserClass(info.author)}>
+        {info.author.displayName || info.author.uname}
+      </Link>UID {info.author._id}
     </div>
   );
 }
@@ -364,7 +366,9 @@ function Detail({ data }: { data: DiscussionData }) {
             <div className="hx-article-meta">
               <Person user={udict[reply.owner]} />
               {hints?.canReply && (
-                <button className="hx-link-btn hx-answer-toggle" aria-expanded={answer === reply._id}
+                <button
+                  className="hx-link-btn hx-answer-toggle"
+                  aria-expanded={answer === reply._id}
                   onClick={() => setAnswer(answer === reply._id ? undefined : reply._id)}>
                   {answer === reply._id ? '取消回复' : '回复'}
                 </button>

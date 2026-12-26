@@ -554,7 +554,8 @@ export class TicketModel {
                 throw new ValidationError('dedicated');
             }
             const post = await db.collection('article.posts').findOne({
-                _id: Number(article.docId), revision: article.revision, owner: article.owner, state: 'published', hidden: { $ne: true }, recommended: withdraw,
+                _id: Number(article.docId), revision: article.revision, owner: article.owner,
+                state: 'published', hidden: { $ne: true }, recommended: withdraw,
             });
             if (!post) throw new ValidationError('articleId');
             await setRecommendation(post, withdraw ? null : article.pinAmount, String(_id));

@@ -2,8 +2,8 @@
 import '../styles.css';
 
 import {
-    Link, React, useBuildUrl, useDocumentTitle,
-    rootUserClass,
+    Link, React, rootUserClass,
+    useBuildUrl, useDocumentTitle,
 } from '@hydrooj/ui-next';
 import {
     CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_META, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, CONTEST_KIND_OPTIONS, ContestKind,
@@ -26,8 +26,6 @@ interface ArticleInfo {
     docId: string;
     title?: string;
 }
-
-
 
 export default function TicketCreate() {
     const { useState } = React;

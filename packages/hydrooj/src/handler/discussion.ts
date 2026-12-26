@@ -397,7 +397,8 @@ class DiscussionEditHandler extends DiscussionHandler {
         const hidden = this.vnode.hidden ?? false;
         await Promise.all([
             discussion.edit(domainId, did, {
-                title, highlight, pin, pinWeight: pin ? pinWeight || this.ddoc.pinWeight || 1 : null, content, editor: this.user._id, edited: true, hidden,
+                title, highlight, pin, pinWeight: pin ? pinWeight || this.ddoc.pinWeight || 1 : null,
+                content, editor: this.user._id, edited: true, hidden,
             }),
             oplog.log(this, 'discussion.edit', this.ddoc),
         ]);

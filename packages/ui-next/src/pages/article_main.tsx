@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Markdown } from '../components/markdown';
 import { type ArticleContent, ArticleForm, ArticleStatus, Author, ReviewActions } from '../components/article';
 import { DiscussionIcon, EditIcon, ThumbUpIcon } from '../components/icons';
 import { Link } from '../components/link';
+import { Markdown } from '../components/markdown';
 import { Empty, Pagination } from '../components/ui';
 import { usePageData } from '../context/page-data';
 import { useDocumentTitle } from '../hooks/use-document-title';
@@ -58,14 +58,20 @@ export default function ArticleMain() {
               className={category === item ? 'active' : ''}
             >{item || '全部分类'}</Link>
           ))}
-          {view === 'review' && <Link to="article_main" query={{ view, category: 'other' }} className={category === 'other' ? 'active' : ''}>非题解</Link>}
+          {view === 'review' && (
+            <Link to="article_main" query={{ view, category: 'other' }} className={category === 'other' ? 'active' : ''}>非题解</Link>
+          )}
         </nav>
         {view === 'review' && (
           <label className="hx-field">默认退回意见（仅保存在本机）
-            <input className="hx-input" value={template} maxLength={1000} onChange={(event) => {
-              setTemplate(event.target.value);
-              localStorage.setItem('review-template', event.target.value);
-            }} />
+            <input
+              className="hx-input"
+              value={template}
+              maxLength={1000}
+              onChange={(event) => {
+                setTemplate(event.target.value);
+                localStorage.setItem('review-template', event.target.value);
+              }} />
           </label>
         )}
       </section>
@@ -76,7 +82,9 @@ export default function ArticleMain() {
             <div className="hx-article-row-main">
               <div className="hx-article-titleline">
                 {view === 'review' && (
-                  <button className="hx-link-btn" aria-expanded={article.id === expanded}
+                  <button
+                    className="hx-link-btn"
+                    aria-expanded={article.id === expanded}
                     onClick={() => setExpanded(article.id === expanded ? undefined : article.id)}>
                     {expanded === article.id ? '▾ 收起' : '▸ 展开审核'}
                   </button>

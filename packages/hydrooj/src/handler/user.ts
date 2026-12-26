@@ -345,11 +345,11 @@ class UserRegisterWithCodeHandler extends Handler {
         const randomEmail = `${randomstring(12)}@invalid.local`; // some random email to remove in the future
         const uid = await user.create(this.tdoc.mail || randomEmail, uname, password, undefined, this.request.ip);
         await token.del(code, token.TYPE_REGISTRATION);
-        const [id, mailDomain] = this.tdoc.mail.split('@');
+        const [mailId, mailDomain] = this.tdoc.mail.split('@');
         const $set: any = this.tdoc.set || {};
-        if (mailDomain === 'qq.com' && !Number.isNaN(+id)) {
-            $set.avatar = `qq:${id}`;
-            $set.qq = `${id}`;
+        if (mailDomain === 'qq.com' && !Number.isNaN(+mailId)) {
+            $set.avatar = `qq:${mailId}`;
+            $set.qq = mailId;
         }
         $set.viewLang ??= 'zh_CN';
         const cpp14 = Object.keys(langs).find((id) => {

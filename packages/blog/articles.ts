@@ -1,5 +1,5 @@
 import {
-    avatar, Context, db, Filter, ForbiddenError, Handler, MessageModel, NotFoundError,
+    avatar, Context, db, Filter, ForbiddenError, Handler, MessageModel, NotFoundError, ObjectId,
     PERM, PRIV, ProblemModel, UserModel, ValidationError,
 } from 'hydrooj';
 import { initialRanking, rankAt, Ranking, recommendationRank } from './weight';
@@ -30,6 +30,7 @@ interface Article {
     comments: number;
 }
 interface Comment {
+    pinned?: boolean;
     aid: number;
     owner: number;
     content: string;
@@ -241,7 +242,7 @@ class ArticleDetailHandler extends ArticleBaseHandler {
         const privateView = this.admin || this.user._id === a.owner;
         const page = number(this.request.query.page || '1', 'page');
         const replies = await this.ctx.db.collection('article.comments').find({ aid: a._id })
-            .sort({ _id: -1 }).skip((page - 1) * pageSize).limit(pageSize).toArray();
+            .sort({ pinned: -1, _id: -1 }).skip((page - 1) * pageSize).limit(pageSize).toArray();
         this.response.template = 'article_detail.html';
         this.response.body = {
             article: {
@@ -252,7 +253,10 @@ class ArticleDetailHandler extends ArticleBaseHandler {
                 base: this.admin ? Math.round(a.ranking.base * 100) / 100 : undefined,
                 liked: a.likes.some((l) => l.uid === this.user._id), starred: a.stars.includes(this.user._id),
             },
-            replies, page, pages: Math.ceil(a.comments / pageSize),
+            replies: replies.map((reply) => ({
+                ...reply, canDelete: this.admin || (this.user._id === reply.owner && Date.now() - reply.created.getTime() < 180000),
+            })),
+            page, pages: Math.ceil(a.comments / pageSize),
             authors: await authors([a.owner, ...replies.map((r) => r.owner)]),
             admin: this.admin, editable: privateView, loggedIn: this.loggedIn,
         };
@@ -302,6 +306,21 @@ class ArticleDetailHandler extends ArticleBaseHandler {
                 if (a.hidden && action === 'recommend') throw new ValidationError('visibility');
                 await setRecommendation(a, action === 'recommend' ? Number(value) : null);
                 notice = action === 'recommend' ? '已获得全站推荐' : '已撤销全站推荐';
+            } else if (['deleteComment', 'pinComment', 'unpinComment'].includes(action)) {
+                const { commentId } = this.request.body;
+                if (!ObjectId.isValid(commentId)) throw new ValidationError('commentId');
+                const comments = this.ctx.db.collection('article.comments');
+                const query = { _id: new ObjectId(commentId), aid: a._id };
+                if (action === 'deleteComment') {
+                    const removed = await comments.deleteOne({
+                        ...query, ...this.admin ? {} : { owner: uid, created: { $gt: new Date(Date.now() - 180000) } },
+                    });
+                    if (!removed.deletedCount) throw new ValidationError('commentId');
+                    await this.posts.updateOne({ _id: a._id }, { $inc: { comments: -1 } });
+                } else {
+                    this.checkPriv(PRIV.PRIV_EDIT_SYSTEM);
+                    await comments.updateOne(query, action === 'pinComment' ? { $set: { pinned: true } } : { $unset: { pinned: '' } });
+                }
             } else if (action === 'comment') {
                 const text = field(content, 'content', 4000);
                 await this.limitRate('article_comment', 60, 15);
@@ -378,7 +397,7 @@ export async function registerArticles(ctx: Context) {
         posts.createIndex({ state: 1, 'ranking.score': -1, _id: -1 }),
         posts.createIndex({ state: 1, recommended: -1, 'ranking.score': -1, _id: -1 }),
         posts.createIndex({ owner: 1, updated: -1 }), posts.createIndex({ 'ranking.nextDecay': 1 }),
-        ctx.db.collection('article.comments').createIndex({ aid: 1, _id: -1 }),
+        ctx.db.collection('article.comments').createIndex({ aid: 1, pinned: -1, _id: -1 }),
     ]);
     ctx.Route('article_reference', '/article/:aid/reference', ArticleReferenceHandler, PERM.PERM_VIEW_DISCUSSION);
     ctx.on('discussion/before-add', async (post) => {

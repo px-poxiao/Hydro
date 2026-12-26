@@ -16,7 +16,7 @@ interface DetailArgs {
   authors: Record<number, UserDoc>;
   page: number;
   pages: number;
-  replies: { _id: string, owner: number, content: string, created: string }[];
+  replies: { _id: string, owner: number, content: string, created: string, pinned?: boolean, canDelete: boolean }[];
 }
 
 function RecommendationLevel({ level }: { level?: number }) {
@@ -157,7 +157,21 @@ export default function ArticleDetail() {
             ) : <Link to="user_login">登录后发表评论</Link>}
             {replies.map((reply) => (
               <div className="hx-article-reply" key={reply._id}>
-                <div className="hx-article-meta"><Author user={authors[reply.owner]} />{formatDateTime(reply.created)}</div>
+                <div className="hx-article-meta">
+                  {reply.pinned && <span className="hx-article-label recommended">置顶</span>}
+                  <Author user={authors[reply.owner]} />{formatDateTime(reply.created)}
+                  {(reply.canDelete || admin) && (
+                    <ArticleForm article={article} stay className="hx-article-actions">
+                      <input type="hidden" name="commentId" value={reply._id} />
+                      {admin && (
+                        <button name="action" className="hx-link-btn" value={reply.pinned ? 'unpinComment' : 'pinComment'}>
+                          {reply.pinned ? '取消置顶' : '置顶'}
+                        </button>
+                      )}
+                      <button className="hx-link-btn hx-link-btn--danger" name="action" value="deleteComment">删除评论</button>
+                    </ArticleForm>
+                  )}
+                </div>
                 <Markdown>{reply.content}</Markdown>
               </div>
             ))}

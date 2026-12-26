@@ -68,6 +68,8 @@ export function ArticleForm({ article, children, editor, ticket, stay, className
     const data = new FormData(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter);
     // eslint-disable-next-line no-alert
     if (data.get('action') === 'delete' && !window.confirm('确认删除这篇文章？')) return;
+    // eslint-disable-next-line no-alert
+    if (data.get('action') === 'deleteComment' && !window.confirm('确认删除这条评论？')) return;
     setError('');
     setBusy(true);
     try {
@@ -75,7 +77,8 @@ export function ArticleForm({ article, children, editor, ticket, stay, className
       const result = await response.json();
       if (result.error || !response.ok) {
         const field = result.error?.params?.[0];
-        if (field === 'autoLevel') setError('隐藏文章不能申请全站推荐，请调整可见性或取消申请。');
+        if (field === 'commentId') setError('评论已删除或已超过三分钟的删除期限。');
+        else if (field === 'autoLevel') setError('隐藏文章不能申请全站推荐，请调整可见性或取消申请。');
         else if (field === 'solutionLimit') setError('本题投稿名额已满，请先保存题解，或改为仅申请全站推荐。');
         else if (field === 'solutionBusy') setError('正在处理同题的其他投稿，请稍后再试。');
         else if (field === 'duplicateArticle') setError('这篇文章已有待处理的申请，刷新后可查看工单。');

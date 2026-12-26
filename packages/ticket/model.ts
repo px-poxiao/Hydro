@@ -477,7 +477,7 @@ export class TicketModel {
 
     static async resolveArticle(docId: string) {
         if (!/^[1-9]\d*$/.test(docId) || !Number.isSafeInteger(Number(docId))) return null;
-        const doc = await db.collection('article.posts').findOne({ _id: Number(docId), state: 'published' });
+        const doc = await db.collection('article.posts').findOne({ _id: Number(docId), state: 'published', hidden: { $ne: true } });
         if (!doc) return null;
         const udoc = await UserModel.getById('system', doc.owner);
         return {
@@ -554,7 +554,7 @@ export class TicketModel {
                 throw new ValidationError('dedicated');
             }
             const post = await db.collection('article.posts').findOne({
-                _id: Number(article.docId), revision: article.revision, owner: article.owner, state: 'published', recommended: withdraw,
+                _id: Number(article.docId), revision: article.revision, owner: article.owner, state: 'published', hidden: { $ne: true }, recommended: withdraw,
             });
             if (!post) throw new ValidationError('articleId');
             await setRecommendation(post, withdraw ? null : article.pinAmount, String(_id));

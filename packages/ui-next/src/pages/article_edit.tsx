@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { type ArticleContent, ArticleForm } from '../components/article';
+import { type ArticleContent, ArticleForm, ReviewNote } from '../components/article';
 import { Link } from '../components/link';
 import { Markdown } from '../components/markdown';
 import { usePageData } from '../context/page-data';
@@ -26,7 +26,7 @@ function Editor({ article, categories }: EditorArgs) {
           <h1>{title}</h1>
           <Link to="article_main" query={{ view: 'mine' }}>我的文章</Link>
         </div>
-        {article?.note && <blockquote className="hx-blockquote">退回意见：{article.note}</blockquote>}
+        <ReviewNote note={article?.note} />
         {article?.state === 'published' && <blockquote className="hx-blockquote">保存后文章会暂时下架，重新通过审核后公开。</blockquote>}
         <div className="hx-article-editor-head">
           <label className="hx-field">
@@ -40,6 +40,19 @@ function Editor({ article, categories }: EditorArgs) {
           </label>
           <label className="hx-field">
             关联题目（选填）<input className="hx-input" name="pid" defaultValue={article?.pid} placeholder="主题库编号，如 P1001" maxLength={64} />
+          </label>
+        </div>
+        <div className="hx-article-actions">
+          <label className="hx-field">审核后可见性
+            <select className="hx-select" name="visibility" defaultValue={article?.hidden ? 'hidden' : 'public'}>
+              <option value="public">公开</option><option value="hidden">隐藏</option>
+            </select>
+          </label>
+          <label className="hx-field">全站推荐
+            <select className="hx-select" name="autoLevel" defaultValue="">
+              <option value="">不申请</option>
+              {[1, 2, 3].map((n) => <option key={n} value={n}>审核通过后自动申请 {n} 级推荐</option>)}
+            </select>
           </label>
         </div>
         <div className="hx-sl-editor-split">
@@ -64,7 +77,7 @@ function Editor({ article, categories }: EditorArgs) {
         <div className="hx-article-between">
           <span className="hx-muted">{text.length} / 65535</span>
           <div className="hx-article-actions">
-            <button name="intent" value="draft" className="hx-btn hx-btn--ghost">保存草稿</button>
+            <button name="intent" value="draft" className="hx-btn hx-btn--ghost">保存文章</button>
             <button name="intent" value="submit" className="hx-btn">提交审核</button>
           </div>
         </div>

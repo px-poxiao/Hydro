@@ -1,4 +1,4 @@
-import { type ArticleContent, ArticleForm, ArticleStatus, Author } from '../components/article';
+import { type ArticleContent, ArticleForm, ArticleStatus, Author, ReviewActions, ReviewNote } from '../components/article';
 import { EditIcon, StarIcon, ThumbUpIcon } from '../components/icons';
 import { Link } from '../components/link';
 import { Markdown } from '../components/markdown';
@@ -35,13 +35,7 @@ function Management({ article }: { article: ArticleContent }) {
     return (
       <section className="hx-card hx-article-pad">
         <h2 className="hx-block-title">文章审核</h2>
-        <ArticleForm article={article} className="hx-article-stack">
-          <textarea className="hx-textarea" name="content" rows={4} maxLength={1000} placeholder="退回时请填写修改意见" required />
-          <div className="hx-article-actions">
-            <button name="action" value="return" className="hx-btn hx-btn--ghost hx-btn--sm">退回修改</button>
-            <button name="action" value="approve" formNoValidate className="hx-btn hx-btn--sm">审核通过</button>
-          </div>
-        </ArticleForm>
+        <ReviewActions article={article} />
       </section>
     );
   }
@@ -52,7 +46,7 @@ function Management({ article }: { article: ArticleContent }) {
       <ArticleForm article={article} className="hx-article-stack">
         <RecommendationLevel level={article.recommendLevel ?? 2} />
         <div className="hx-article-actions">
-          <button className="hx-btn hx-btn--sm" name="action" value="recommend">全站推荐</button>
+          <button className="hx-btn hx-btn--sm" name="action" value="recommend" disabled={article.hidden}>全站推荐</button>
           {article.recommended && <button className="hx-btn hx-btn--sm hx-btn--ghost" name="action" value="withdraw">撤销推荐</button>}
         </div>
       </ArticleForm>
@@ -86,6 +80,12 @@ export default function ArticleDetail() {
       <Link className="hx-btn hx-btn--sm hx-btn--ghost" to="article_edit" params={{ aid: article.id }}>
         <EditIcon className="hx-icon-sm" />编辑
       </Link>
+      {['draft', 'returned'].includes(article.state) && <button className="hx-btn hx-btn--sm" name="action" value="submit">提交审核</button>}
+      {published && (
+        <button name="action" value={article.hidden ? 'show' : 'hide'} className="hx-btn hx-btn--sm hx-btn--ghost">
+          {article.hidden ? '公开' : '隐藏'}
+        </button>
+      )}
       <button name="action" value="delete" className="hx-link-btn hx-link-btn--danger">删除文章</button>
     </ArticleForm>
   );
@@ -102,7 +102,7 @@ export default function ArticleDetail() {
             <Author user={authors[article.owner]} /><time>{formatDateTime(article.updated)}</time>
             {article.pid && <Link to="problem_detail" params={{ pid: article.pid, domainId: 'system' }}>关联题目 {article.pid}</Link>}
           </div>
-          {article.note && <blockquote className="hx-blockquote">退回意见：{article.note}</blockquote>}
+          <ReviewNote note={article.note} />
           <Markdown className="hx-article-body">{article.body}</Markdown>
           {loggedIn && published && (
             <ArticleForm article={article} className="hx-article-actions">

@@ -14,6 +14,7 @@ export interface Article {
   pid: string;
   updated: string;
   recommended: boolean;
+  hidden?: boolean;
   score?: number;
   likes: number;
   comments: number;
@@ -34,6 +35,7 @@ export interface ArticleContent extends Article {
 
 export function ArticleStatus({ article }: { article: Article }) {
   const labels = { draft: '草稿', pending: '待审核', returned: '退回修改', published: '已发布' };
+  if (article.hidden && article.state === 'published') return <span className="hx-article-label">已隐藏</span>;
   if (article.recommended) return <span className="hx-article-label recommended">全站推荐</span>;
   if (article.state === 'published') return null;
   return <span className={`hx-article-label ${article.state}`}>{labels[article.state]}</span>;
@@ -47,10 +49,11 @@ export function Author({ user }: { user: UserDoc }) {
   );
 }
 
-export function ArticleForm({ article, children, editor, ticket, className = '' }: {
+export function ArticleForm({ article, children, editor, ticket, stay, className = '' }: {
   article?: ArticleContent;
   children: ReactNode;
   editor?: boolean;
+  stay?: boolean;
   ticket?: boolean;
   className?: string;
 }) {
@@ -72,13 +75,20 @@ export function ArticleForm({ article, children, editor, ticket, className = '' 
       const result = await response.json();
       if (result.error || !response.ok) {
         const field = result.error?.params?.[0];
-        if (field === 'duplicateArticle') setError('这篇文章已有待处理的申请，刷新后可查看工单。');
+        if (field === 'autoLevel') setError('隐藏文章不能申请全站推荐，请调整可见性或取消申请。');
+        else if (field === 'solutionLimit') setError('本题投稿名额已满，请先保存题解，或改为仅申请全站推荐。');
+        else if (field === 'solutionBusy') setError('正在处理同题的其他投稿，请稍后再试。');
+        else if (field === 'duplicateArticle') setError('这篇文章已有待处理的申请，刷新后可查看工单。');
         else if (field === 'articleState' || field === 'articleId') setError('文章状态已变化，请刷新后重试。');
         else if (ticket && field === 'content') setError('请填写申请理由。');
         else if (field === 'pid') setError('请输入主题库中存在且公开的题目编号。');
         else if (field === 'revision') setError('文章已更新，请保留你的修改并刷新后重试。');
         else if (field === 'content') setError('请填写正文、评论或退回意见，内容不能全为空格。');
         else setError(result.error?.message ? t(result.error.message, ...(result.error.params || [])) : '操作失败，请重试。');
+        return;
+      }
+      if (stay) {
+        window.location.reload();
         return;
       }
       const destination = ticket ? result.url : data.get('action') === 'delete' ? build('article_main')
@@ -97,5 +107,30 @@ export function ArticleForm({ article, children, editor, ticket, className = '' 
       <fieldset disabled={busy} className={`hx-article-fields ${className}`}>{children}</fieldset>
       {error && <p role="alert" className="hx-article-error">{error}</p>}
     </form>
+  );
+}
+
+export function ReviewNote({ note }: { note?: string }) {
+  const [open, setOpen] = useState(false);
+  if (!note) return null;
+  return (
+    <div className="hx-review-note">
+      <button type="button" className="hx-link-btn" aria-expanded={open} onClick={() => setOpen(!open)}>ⓘ 退回意见</button>
+      <p hidden={!open}>{note}</p>
+    </div>
+  );
+}
+
+export function ReviewActions({ article, template = '', stay }: { article: ArticleContent, template?: string, stay?: boolean }) {
+  const [note, setNote] = useState<string>();
+  return (
+    <ArticleForm article={article} stay={stay} className="hx-article-stack">
+      <textarea className="hx-textarea" name="content" rows={2} maxLength={1000} placeholder="退回意见（选填）"
+        value={note ?? template} onChange={(event) => setNote(event.target.value)} />
+      <div className="hx-article-actions">
+        <button name="action" value="return" className="hx-btn hx-btn--ghost hx-btn--sm">退回修改</button>
+        <button name="action" value="approve" className="hx-btn hx-btn--sm">审核通过</button>
+      </div>
+    </ArticleForm>
   );
 }

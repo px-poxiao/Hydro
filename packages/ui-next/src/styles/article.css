@@ -54,3 +54,7 @@
   .hx-article-tabs { gap: 4px 16px; }
   .hx-article-row, .hx-article-filter, .hx-article-pad { padding: 16px; }
 }
+
+.hx-review-note p { padding: 12px; border-radius: 8px; background: var(--hx-line-soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (hover: hover) { .hx-review-note:hover p { display: block; } }
+.hx-article-row-main .hx-article-stack { margin-top: 12px; }

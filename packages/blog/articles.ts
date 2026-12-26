@@ -20,6 +20,8 @@ interface Article {
     updated: Date;
     published?: Date;
     note: string;
+    hidden?: boolean;
+    autoLevel?: number;
     recommended: boolean;
     recommendLevel?: number;
     ranking: Ranking;
@@ -81,7 +83,7 @@ function number(value: unknown, key: string) {
 function summary(a: Article) {
     return {
         id: a._id, title: a.title, category: a.category, owner: a.owner, pid: a.pid,
-        state: a.state, updated: a.updated, recommended: a.recommended,
+        state: a.state, hidden: !!a.hidden, updated: a.updated, recommended: a.recommended,
         likes: a.likes.length, comments: a.comments,
     };
 }
@@ -102,7 +104,7 @@ class ArticleBaseHandler extends Handler {
         const aid = number(this.request.params.aid, 'aid');
         const article = await this.posts.findOne({ _id: aid });
         if (!article || article.state === 'deleted'
-            || (article.state !== 'published' && !this.admin && this.user._id !== article.owner)) throw new NotFoundError(aid);
+            || ((article.state !== 'published' || article.hidden) && !this.admin && this.user._id !== article.owner)) throw new NotFoundError(aid);
         return article;
     }
 
@@ -141,10 +143,11 @@ class ArticleListHandler extends ArticleBaseHandler {
             filter.stars = this.user._id;
         } else if (view === 'recommended') filter.recommended = true;
         else if (view !== 'all') throw new ValidationError('view');
+        if (filter.state === 'published') filter.hidden = { $ne: true };
         const author = owner && view === 'all' ? number(owner, 'owner') : undefined;
         if (author) filter.owner = author;
         const current = number(page, 'page');
-        const cursor = this.posts.find(filter).project<Article>({ body: 0, stars: 0, note: 0 });
+        const cursor = this.posts.find(filter).project<Article>({ ...(view !== 'review' ? { body: 0 } : {}), stars: 0, note: 0 });
         if (view === 'mine' || view === 'review') cursor.sort({ updated: -1, _id: -1 });
         else cursor.sort({ 'ranking.score': -1, _id: -1 });
         const [rows, total] = await Promise.all([
@@ -153,7 +156,10 @@ class ArticleListHandler extends ArticleBaseHandler {
         this.response.template = 'article_main.html';
         this.response.body = {
             categories, view, category, author, current, total, pages: Math.ceil(total / pageSize),
-            articles: rows.map((a) => ({ ...summary(a), score: this.admin ? a.ranking.score : undefined })),
+            articles: rows.map((a) => ({
+                ...summary(a), score: this.admin ? a.ranking.score : undefined, revision: a.revision,
+                liked: a.likes.some((l) => l.uid === this.user._id), body: view === 'review' ? a.body : undefined,
+            })),
             authors: await authors(rows.map((a) => a.owner).concat(author ? [author] : [])),
             admin: this.admin, loggedIn: this.loggedIn,
         };
@@ -179,12 +185,15 @@ class ArticleEditHandler extends ArticleBaseHandler {
 
     async post() {
         const a = await this.editable();
-        const { title, category, content, pid, intent, revision } = this.request.body;
+        const { title, category, content, pid, intent, revision, visibility, autoLevel } = this.request.body;
         if (!categories.includes(category)) throw new ValidationError('category');
         if (!['submit', 'draft'].includes(intent)) throw new ValidationError('intent');
         const state = intent === 'submit' ? 'pending' : 'draft';
         const updated = new Date();
+        const hidden = visibility === undefined ? !!a?.hidden : visibility === 'hidden';
+        if (autoLevel && (hidden || !['1', '2', '3'].includes(autoLevel))) throw new ValidationError('autoLevel');
         const fields = {
+            hidden, autoLevel: Number(autoLevel || 0),
             title: field(title, 'title', 100), body: field(content, 'content', 65535),
             category, pid: field(pid, 'pid', 64, true), updated, recommended: false, note: '',
         };
@@ -256,13 +265,24 @@ class ArticleDetailHandler extends ArticleBaseHandler {
         const uid = this.user._id;
         const match = { _id: a._id, revision: a.revision };
         let notice = '';
-        if (['approve', 'return', 'delete'].includes(action)) {
+        if (['submit', 'hide', 'show'].includes(action)) {
+            if (uid !== a.owner && !this.admin) throw new ForbiddenError();
+            if (number(revision, 'revision') !== a.revision) throw new ValidationError('revision');
+            const submit = action === 'submit';
+            if (submit ? !['draft', 'returned'].includes(a.state) : a.state !== 'published') throw new ValidationError('state');
+            if (submit || action === 'show') await this.checkProblem(a.pid);
+            const result = await this.posts.updateOne(match, {
+                $set: submit ? { state: 'pending', note: '', updated: new Date() } : { hidden: action === 'hide' },
+                $inc: { revision: 1 }, $unset: { editRevision: '' },
+            });
+            if (!result.matchedCount) throw new ValidationError('revision');
+        } else if (['approve', 'return', 'delete'].includes(action)) {
             if (action !== 'delete' || uid !== a.owner) this.checkPriv(PRIV.PRIV_EDIT_SYSTEM);
             if (number(revision, 'revision') !== a.revision) throw new ValidationError('revision');
             if (action !== 'delete' && a.state !== 'pending') throw new ValidationError('state');
             if (action === 'approve') await this.checkProblem(a.pid);
             const state = action === 'delete' ? 'deleted' : action === 'approve' ? 'published' : 'returned';
-            const note = action === 'return' ? field(content, 'content', 1000) : '';
+            const note = action === 'return' ? field(content, 'content', 1000, true) : '';
             const updated = new Date();
             const result = await this.posts.updateOne(match, {
                 $set: { state, note, updated, recommended: false, ...(state === 'published' ? { published: updated } : {}) },
@@ -273,12 +293,13 @@ class ArticleDetailHandler extends ArticleBaseHandler {
                 this.done();
                 return;
             }
-            notice = action === 'approve' ? '已通过审核' : '已退回修改，请查看审核意见';
+            notice = action === 'approve' ? '已通过审核' : '已退回修改';
         } else {
             if (a.state !== 'published') throw new ForbiddenError();
             if (action === 'recommend' || action === 'withdraw') {
                 this.checkPriv(PRIV.PRIV_EDIT_SYSTEM);
                 if (number(revision, 'revision') !== a.revision) throw new ValidationError('revision');
+                if (a.hidden && action === 'recommend') throw new ValidationError('visibility');
                 await setRecommendation(a, action === 'recommend' ? Number(value) : null);
                 notice = action === 'recommend' ? '已获得全站推荐' : '已撤销全站推荐';
             } else if (action === 'comment') {
@@ -324,6 +345,9 @@ class ArticleDetailHandler extends ArticleBaseHandler {
             }
         }
         this.done(a._id);
+        if (['approve', 'return'].includes(action)) {
+            this.response.body.review = { owner: a.owner, notice, autoLevel: action === 'approve' && !a.hidden ? a.autoLevel : 0 };
+        }
         if (notice && uid !== a.owner) {
             await MessageModel.send(1, a.owner, `[专栏文章 #${a._id}](${this.response.redirect})${notice}。`)
                 .catch((err) => console.warn('Article notification failed', err));
@@ -333,7 +357,7 @@ class ArticleDetailHandler extends ArticleBaseHandler {
 
 async function articleReference(ctx: Context, id: number) {
     const post = await ctx.db.collection('article.posts').findOne(
-        { _id: id, state: 'published' }, { projection: { title: 1, owner: 1 } },
+        { _id: id, state: 'published', hidden: { $ne: true } }, { projection: { title: 1, owner: 1 } },
     );
     if (!post) return null;
     const users = await authors([post.owner]);
@@ -359,7 +383,7 @@ export async function registerArticles(ctx: Context) {
     ctx.Route('article_reference', '/article/:aid/reference', ArticleReferenceHandler, PERM.PERM_VIEW_DISCUSSION);
     ctx.on('discussion/before-add', async (post) => {
         if (post.parentId !== '文章讨论') return;
-        if (!post.articleId || !await posts.findOne({ _id: post.articleId, state: 'published' }, { projection: { _id: 1 } })) {
+        if (!post.articleId || !await posts.findOne({ _id: post.articleId, state: 'published', hidden: { $ne: true } }, { projection: { _id: 1 } })) {
             throw new ValidationError('articleId');
         }
     });
@@ -382,7 +406,7 @@ export async function registerArticles(ctx: Context) {
     ctx.interval(decay, 60000);
     await decay();
     ctx.on('handler/after/Home', async (h) => {
-        const rows = await posts.find({ state: 'published', recommended: true }).sort({ recommended: -1, 'ranking.score': -1, _id: -1 })
+        const rows = await posts.find({ state: 'published', recommended: true, hidden: { $ne: true } }).sort({ recommended: -1, 'ranking.score': -1, _id: -1 })
             .project<Article>({ body: 0, stars: 0, note: 0 }).limit(5).toArray();
         h.response.body.articles = rows.map(summary);
     });

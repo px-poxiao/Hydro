@@ -18,7 +18,7 @@ export async function apply(ctx: Context) {
     ctx.interval(() => TicketModel.recoverApprovals(), 60000);
     ctx.on('handler/after/ArticleDetail#get', async (handler) => {
         const { article, editable, admin } = handler.response.body;
-        if (!editable || article?.state !== 'published') return;
+        if (!editable || article?.hidden || article?.state !== 'published') return;
         const pending = await TicketModel.coll.findOne({
             'article.docId': String(article.id), 'article.revision': article.revision, status: { $in: OPEN_ARTICLE_STATUSES },
         }, { projection: { _id: 1 } });
@@ -33,14 +33,36 @@ export async function apply(ctx: Context) {
             throw new ForbiddenError('你已被禁止使用专栏。');
         }
     });
+    ctx.on('handler/before/ArticleDetail#post', async (handler) => {
+        if (handler.request.body.action === 'submit' && await TicketModel.isRevoked(handler.user._id, 'dedicated')) {
+            throw new ForbiddenError('你已被禁止使用专栏。');
+        }
+    });
     ctx.on('handler/after/ArticleEdit#post', async (handler) => {
         if (handler.request.params.aid) {
             await TicketModel.expireArticle(String(handler.request.params.aid), handler.response.body.previousRevision, '文章已重新编辑');
         }
     });
     ctx.on('handler/after/ArticleDetail#post', async (handler) => {
-        if (['delete', 'recommend', 'withdraw'].includes(handler.request.body.action)) {
-            const reason = handler.request.body.action === 'delete' ? '文章已删除' : '管理员已直接调整推荐状态';
+        const { review, id } = handler.response.body;
+        if (review) {
+            const link = `[专栏文章 #${id}](/article/${id})`;
+            await TicketModel.notifyUser(review.owner, `${link}${review.notice}。`);
+            if (review.autoLevel && !await TicketModel.isRevoked(review.owner, 'ticket_post')
+                && !await TicketModel.isRevoked(review.owner, 'dedicated')) {
+                const article = await TicketModel.resolveArticle(String(id));
+                if (article && article.revision === Number(handler.request.body.revision) + 1) {
+                    const tid = await TicketModel.add({
+                        type: 'article_recommend', title: `申请全站推荐 · 专栏 #${id}`, content: '作者投稿时申请全站推荐。',
+                        status: 'pending', owner: review.owner, article: { ...article, pinAmount: review.autoLevel },
+                    });
+                    await TicketModel.notifyUser(review.owner, `${link}已提交[推荐申请](/ticket/${tid})。`, tid);
+                }
+            }
+        }
+        if (['delete', 'recommend', 'withdraw', 'hide'].includes(handler.request.body.action)) {
+            const reason = handler.request.body.action === 'delete' ? '文章已删除'
+                : handler.request.body.action === 'hide' ? '文章已隐藏' : '管理员已直接调整推荐状态';
             await TicketModel.expireArticle(String(handler.request.params.aid), Number(handler.request.body.revision), reason);
         }
     });

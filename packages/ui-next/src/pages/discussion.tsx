@@ -273,7 +273,7 @@ function Editor({ data }: { data: DiscussionData }) {
           </div>
           <div className="hx-sl-editor-pane">
             <div className="hx-sl-editor-bar">预览</div>
-            <div className="hx-sl-editor-preview-body"><Markdown placeholder="在这里预览讨论内容">{preview}</Markdown></div>
+            <div className="hx-sl-editor-preview-body"><Markdown preview placeholder="在这里预览讨论内容">{preview}</Markdown></div>
           </div>
         </div>
         <div className="hx-article-between">

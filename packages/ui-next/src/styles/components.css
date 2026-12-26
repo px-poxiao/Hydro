@@ -727,3 +727,5 @@
 .hx-blockquote--inline {
   margin: 0 0 12px;
 }
+
+.hx-markdown pre, .hx-markdown pre code { tab-size: 2; }

@@ -48,7 +48,7 @@ export function SolutionEditor({
           <div className="hx-sl-editor-bar">{t('Preview')}</div>
           <div className="hx-sl-editor-preview-body">
             {content.trim()
-              ? <Markdown>{preview}</Markdown>
+              ? <Markdown preview>{preview}</Markdown>
               : <p className="hx-sl-editor-placeholder">{t('Preview will appear here.')}</p>}
           </div>
         </div>

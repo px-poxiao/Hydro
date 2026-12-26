@@ -25,6 +25,7 @@ async function renderMarkdown(source: string, endpoint: string, signal: AbortSig
 }
 
 export interface MarkdownProps {
+  preview?: boolean;
   children?: string | null;
   className?: string;
   placeholder?: string;
@@ -35,7 +36,7 @@ export interface MarkdownProps {
  * which keeps math, tables, media and the XSS protection identical to the
  * legacy templates.
  */
-export function Markdown({ children, className, placeholder }: MarkdownProps) {
+export function Markdown({ preview, children, className, placeholder }: MarkdownProps) {
   const source = children || '';
   const builtEndpoint = useBuildUrl()('markdown');
   const endpoint = !builtEndpoint || builtEndpoint === '#' ? '/markdown' : builtEndpoint;
@@ -50,7 +51,7 @@ export function Markdown({ children, className, placeholder }: MarkdownProps) {
     return () => controller.abort();
   }, [source, endpoint]);
 
-  const html = state.source === source ? state.html : '';
+  const html = preview || state.source === source ? state.html : '';
 
   if (!source) {
     return placeholder ? <p className="hx-muted">{placeholder}</p> : null;

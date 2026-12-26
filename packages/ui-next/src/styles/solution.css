@@ -329,7 +329,10 @@
 }
 
 .hx-sl-editor-preview-body {
-  flex: 1;
+  flex: none;
+  height: 360px;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
   min-height: 360px;
   max-height: 520px;
   padding: 14px 16px;

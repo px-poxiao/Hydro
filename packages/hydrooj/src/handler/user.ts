@@ -22,6 +22,7 @@ import domain from '../model/domain';
 import * as oplog from '../model/oplog';
 import problem, { ProblemDoc } from '../model/problem';
 import ScheduleModel from '../model/schedule';
+import { langs } from '../model/setting';
 import SolutionModel from '../model/solution';
 import system from '../model/system';
 import token from '../model/token';
@@ -350,12 +351,18 @@ class UserRegisterWithCodeHandler extends Handler {
             $set.avatar = `qq:${id}`;
             $set.qq = `${id}`;
         }
-        if (this.session.viewLang) $set.viewLang = this.session.viewLang;
+        $set.viewLang ??= 'zh_CN';
+        const cpp14 = Object.keys(langs).find((id) => {
+            const display = langs[id].display || '';
+            return !langs[id].hidden && !langs[id].remote && /C\+\+\s*14/i.test(display) && /9\.2/.test(display) && /O2/i.test(display);
+        });
+        const preferred = cpp14 || ['cc.cc14o2', 'cc.cc14'].find((id) => langs[id] && !langs[id].hidden && !langs[id].remote);
+        if (preferred) $set.codeLang ??= preferred;
         if (Object.keys($set).length) await user.setById(uid, $set);
         if (Object.keys(this.tdoc.setInDomain || {}).length) await domain.setUserInDomain(domainId, uid, this.tdoc.setInDomain);
         await this.ctx.oauth.set(this.tdoc.identity.platform, this.tdoc.identity.id, uid);
         await successfulAuth.call(this, await user.getById(domainId, uid));
-        this.response.redirect = this.tdoc.redirect || this.url('home_settings', { category: 'preference' });
+        this.response.redirect = this.tdoc.redirect || this.url('homepage');
     }
 }
 

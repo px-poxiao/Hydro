@@ -50,7 +50,7 @@ function Management({ article }: { article: ArticleContent }) {
     <section className="hx-card hx-article-pad hx-article-stack">
       <h2 className="hx-block-title">推荐管理</h2>
       <ArticleForm article={article} className="hx-article-stack">
-        <RecommendationLevel level={2} />
+        <RecommendationLevel level={article.recommendLevel ?? 2} />
         <div className="hx-article-actions">
           <button className="hx-btn hx-btn--sm" name="action" value="recommend">全站推荐</button>
           {article.recommended && <button className="hx-btn hx-btn--sm hx-btn--ghost" name="action" value="withdraw">撤销推荐</button>}

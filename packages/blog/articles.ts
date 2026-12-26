@@ -21,6 +21,7 @@ interface Article {
     published?: Date;
     note: string;
     recommended: boolean;
+    recommendLevel?: number;
     ranking: Ranking;
     likes: { uid: number, points: number }[];
     stars: number[];
@@ -58,7 +59,7 @@ export async function setRecommendation(article: Article, level: number | null, 
         _id: article._id, state: 'published', revision: article.revision, ranking: article.ranking,
     }, {
         $set: {
-            ranking, recommended: level !== null, editRevision: article.editRevision ?? article.revision,
+            ranking, recommended: level !== null, recommendLevel: level ?? 0, editRevision: article.editRevision ?? article.revision,
             ...(ticketId ? { lastRecommendationTicket: ticketId } : {}),
         },
         $inc: { revision: 1 },
@@ -236,6 +237,8 @@ class ArticleDetailHandler extends ArticleBaseHandler {
             article: {
                 ...summary(a), body: a.body, revision: a.revision, note: privateView ? a.note : '',
                 score: this.admin ? a.ranking.score : undefined,
+                recommendLevel: this.admin && a.recommended
+                    ? a.recommendLevel || Math.min(3, Math.max(1, Math.round(a.ranking.base / 10))) : undefined,
                 base: this.admin ? Math.round(a.ranking.base * 100) / 100 : undefined,
                 liked: a.likes.some((l) => l.uid === this.user._id), starred: a.stars.includes(this.user._id),
             },
@@ -378,7 +381,7 @@ export async function registerArticles(ctx: Context) {
     ctx.interval(decay, 60000);
     await decay();
     ctx.on('handler/after/Home', async (h) => {
-        const rows = await posts.find({ state: 'published' }).sort({ recommended: -1, 'ranking.score': -1, _id: -1 })
+        const rows = await posts.find({ state: 'published', recommended: true }).sort({ recommended: -1, 'ranking.score': -1, _id: -1 })
             .project<Article>({ body: 0, stars: 0, note: 0 }).limit(5).toArray();
         h.response.body.articles = rows.map(summary);
     });

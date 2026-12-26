@@ -913,6 +913,15 @@ export class ProblemSolutionHandler extends ProblemDetailHandler {
     @param('content', Types.Content)
     async postSubmit(domainId: string, content: string) {
         this.checkPerm(PERM.PERM_CREATE_PROBLEM_SOLUTION);
+        const payload = {
+            domainId, pid: this.pdoc.docId, owner: this.user._id, content, hidden: !!this.pdoc.hidden, articleId: undefined as number,
+        };
+        await this.ctx.serial('solution/submit', payload);
+        if (payload.articleId) {
+            this.response.body = { articleId: payload.articleId };
+            this.response.redirect = this.url('article_detail', { aid: payload.articleId });
+            return;
+        }
         const psid = await solution.add(domainId, this.pdoc.docId, this.user._id, content);
         this.back({ psid });
     }

@@ -28,6 +28,9 @@ export async function apply(ctx: Context) {
                 && !await TicketModel.isRevoked(article.owner, 'ticket_post');
         }
     });
+    ctx.on('solution/submit', async (payload) => {
+        if (await TicketModel.isRevoked(payload.owner, 'dedicated')) throw new ForbiddenError('专栏权限已被禁用。');
+    }, true);
     ctx.on('handler/before/ArticleEdit#post', async (handler) => {
         if (!handler.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM) && await TicketModel.isRevoked(handler.user._id, 'dedicated')) {
             throw new ForbiddenError('你已被禁止使用专栏。');

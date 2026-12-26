@@ -1,8 +1,8 @@
-import { rootUserClass } from '../utils/user';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useBuildUrl } from '../hooks/use-build-url';
 import { t } from '../i18n';
 import type { UserDoc } from '../types/hydro';
+import { rootUserClass } from '../utils/user';
 import { Link } from './link';
 import { Avatar } from './ui';
 
@@ -24,6 +24,7 @@ export interface Article {
 export interface ArticleContent extends Article {
   body: string;
   revision: number;
+  autoLevel?: number;
   base?: number;
   recommendLevel?: number;
   ticketId?: string;
@@ -49,11 +50,12 @@ export function Author({ user }: { user: UserDoc }) {
   );
 }
 
-export function ArticleForm({ article, children, editor, ticket, stay, className = '' }: {
+export function ArticleForm({ article, children, editor, ticket, stay, onLimit, className = '' }: {
   article?: ArticleContent;
   children: ReactNode;
   editor?: boolean;
   stay?: boolean;
+  onLimit?: () => void;
   ticket?: boolean;
   className?: string;
 }) {
@@ -77,6 +79,7 @@ export function ArticleForm({ article, children, editor, ticket, stay, className
       const result = await response.json();
       if (result.error || !response.ok) {
         const field = result.error?.params?.[0];
+        if (field === 'solutionLimit') onLimit?.();
         if (field === 'commentId') setError('评论已删除或已超过三分钟的删除期限。');
         else if (field === 'autoLevel') setError('隐藏文章不能申请全站推荐，请调整可见性或取消申请。');
         else if (field === 'solutionLimit') setError('本题投稿名额已满，请先保存题解，或改为仅申请全站推荐。');
@@ -128,8 +131,14 @@ export function ReviewActions({ article, template = '', stay }: { article: Artic
   const [note, setNote] = useState<string>();
   return (
     <ArticleForm article={article} stay={stay} className="hx-article-stack">
-      <textarea className="hx-textarea" name="content" rows={2} maxLength={1000} placeholder="退回意见（选填）"
-        value={note ?? template} onChange={(event) => setNote(event.target.value)} />
+      <textarea
+        className="hx-textarea"
+        name="content"
+        rows={2}
+        maxLength={1000}
+        placeholder="退回意见（选填）"
+        value={note ?? template}
+        onChange={(event) => setNote(event.target.value)} />
       <div className="hx-article-actions">
         <button name="action" value="return" className="hx-btn hx-btn--ghost hx-btn--sm">退回修改</button>
         <button name="action" value="approve" className="hx-btn hx-btn--sm">审核通过</button>

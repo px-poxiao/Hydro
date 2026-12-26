@@ -63,6 +63,9 @@ export interface EventMap {
         $set: any, $unset: OnlyFieldsOfType<DocType[T], any, true | '' | 1>,
     ) => VoidReturn;
 
+    'solution/submit': (payload: {
+        domainId: string; pid: number; owner: number; content: string; hidden: boolean; articleId?: number;
+    }) => VoidReturn;
     'discussion/before-add': (payload: Partial<DiscussionDoc>) => VoidReturn;
     'discussion/add': (payload: Partial<DiscussionDoc>) => VoidReturn;
 

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { type Article, type ArticleContent, ArticleStatus, Author, ReviewActions } from '../components/article';
 import {
   ChevronDownIcon, ThumbUpIcon,
 } from '../components/icons';
@@ -14,6 +15,7 @@ import type {
   Pdoc, UiHints, UserDoc,
 } from '../types/hydro';
 import { formatDateTime, objectIdDate } from '../utils/contest';
+import { rootUserClass } from '../utils/user';
 
 interface SolutionReply {
   _id: string;
@@ -34,6 +36,17 @@ interface ProblemSolutionArgs {
   psdocs?: SolutionDoc[];
   pcount?: number;
   pscount?: number;
+  columns?: {
+    approved: number;
+    submitted: number;
+    pending: number;
+    maxApproved: number;
+    maxSubmitted: number;
+    admin: boolean;
+    posts: Article[];
+    pendingPosts: ArticleContent[];
+    authors: Record<number, UserDoc>;
+  };
   page?: number;
   sid?: string;
   udict?: Record<string, UserDoc>;
@@ -89,6 +102,9 @@ export default function ProblemSolution() {
   const buildUrl = useBuildUrl();
   const pid = String(pdoc.pid || pdoc.docId);
   const action = buildUrl('problem_solution', { pid });
+  const { columns } = args;
+  const [limitError, setLimitError] = useState('');
+  const [template, setTemplate] = useState(() => localStorage.getItem('review-template') || '');
   const [search, setSearch] = useState('');
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -120,6 +136,11 @@ export default function ProblemSolution() {
     });
   }, [entries, search, udict]);
 
+  const visiblePosts = columns?.posts.filter((post) => {
+    const author = columns.authors[post.owner];
+    return [post.title, author.displayName, author.uname].some((v) => v?.toLowerCase().includes(search.trim().toLowerCase()));
+  });
+  const full = columns && (columns.approved >= columns.maxApproved || columns.submitted >= columns.maxSubmitted);
   const toggleCollapsed = (id: string) => {
     setCollapsed((previous) => {
       const next = new Set(previous);
@@ -151,7 +172,7 @@ export default function ProblemSolution() {
           <h1 className="hx-sl-title">
             {isDetail || isCreating ? pageTitle : `${t('Solutions')} · ${pid}`}
           </h1>
-          {!isDetail && !isCreating ? <span className="hx-sl-count">{t('Total {0} solutions', pscount)}</span> : null}
+          {!isDetail && !isCreating ? <span className="hx-sl-count">{t('Total {0} solutions', pscount + (columns?.posts.length || 0))}</span> : null}
         </div>
         <div className="hx-sl-actions">
           {isCreating ? (
@@ -174,7 +195,11 @@ export default function ProblemSolution() {
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder={t('Search articles / authors')}
               />
-              {hints?.canCreate ? (
+              {hints?.canCreate && columns ? (
+                <Link to="article_create" query={{ pid, category: '题解' }} className="hx-btn hx-btn--primary hx-btn--sm">
+                  {full ? '保存题解' : '写题解'}
+                </Link>
+              ) : hints?.canCreate ? (
                 <button
                   type="button"
                   className="hx-btn hx-btn--ghost hx-btn--sm"
@@ -194,11 +219,74 @@ export default function ProblemSolution() {
         </div>
       </section>
 
+      {columns && (
+        <section className="hx-card hx-article-pad hx-articles hx-article-stack">
+          <div className="hx-article-meta">
+            <strong>题解审核</strong>
+            <span>已通过 {columns.approved} / {columns.maxApproved}</span>
+            <span>已投稿 {columns.submitted} / {columns.maxSubmitted}</span>
+            <span>待审核 {columns.pending}</span>
+          </div>
+          {full && <p className="hx-muted">本题投稿名额已满，仍可保存题解或单独申请全站推荐。</p>}
+          {columns.admin && (
+            <>
+              <form
+                className="hx-article-actions"
+                method="post"
+                action={buildUrl('article_solution_limits', { pid: pdoc.docId })}
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  const form = event.currentTarget;
+                  try {
+                    const response = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } });
+                    if (response.ok && !(await response.json()).error) window.location.reload();
+                    else setLimitError('未能保存，请检查上限和管理权限。');
+                  } catch { setLimitError('保存结果未确认，请刷新核对。'); }
+                }}>
+                <label>通过上限 <input name="approved" type="number" min={0} required className="hx-input" defaultValue={columns.maxApproved} /></label>
+                <label>投稿上限 <input name="submitted" type="number" min={0} required className="hx-input" defaultValue={columns.maxSubmitted} /></label>
+                <button className="hx-btn hx-btn--sm">保存上限</button>
+                {limitError && <span role="alert">{limitError}</span>}
+              </form>
+              {!!columns.pending && (
+                <input
+                  className="hx-input"
+                  placeholder="默认退回意见（选填）"
+                  value={template}
+                  maxLength={1000}
+                  onChange={(event) => {
+                    setTemplate(event.target.value);
+                    localStorage.setItem('review-template', event.target.value);
+                  }} />
+              )}
+              {columns.pendingPosts.map((post) => (
+                <details key={post.id}>
+                  <summary>{post.title} · {columns.authors[post.owner].uname}</summary>
+                  <ReviewActions article={post} template={template} stay />
+                  <Markdown>{post.body}</Markdown>
+                </details>
+              ))}
+            </>
+          )}
+          {visiblePosts?.map((post) => (
+            <article key={post.id} className="hx-article-between">
+              <div className="hx-article-titleline">
+                <ArticleStatus article={post} />
+                <Link to="article_detail" params={{ aid: post.id }}>{post.title}</Link>
+              </div>
+              <div className="hx-article-meta">
+                <Author user={columns.authors[post.owner]} />
+                <span>{post.likes} 赞 · {post.comments} 评论</span>
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
       {!isDetail && editorOpen && hints?.canCreate ? (
         <SolutionEditor action={action} onCancel={() => setEditorOpen(false)} />
       ) : null}
 
-      {!isDetail && !isCreating ? (
+      {!isDetail && !isCreating && (pscount > 0 || !visiblePosts?.length) ? (
         <section className="hx-card hx-sl-card">
           {visibleEntries.length ? (
             <div className="hx-sl-list">
@@ -215,7 +303,8 @@ export default function ProblemSolution() {
                     </div>
                     <div className="hx-sl-meta">
                       {udict[solution.owner] ? (
-                        <Link to="user_detail" params={{ uid: udict[solution.owner]._id || solution.owner }}>
+                        <Link className={rootUserClass(udict[solution.owner])} to="user_detail"
+                          params={{ uid: udict[solution.owner]._id || solution.owner }}>
                           {authorName(solution)}
                         </Link>
                       ) : <span>#{solution.owner}</span>}
@@ -311,7 +400,8 @@ export default function ProblemSolution() {
           <div className="hx-sl-article-meta">
             <span className="hx-sl-article-pid">{pid}</span>
             {udict[currentEntry.solution.owner] ? (
-              <Link to="user_detail" params={{ uid: udict[currentEntry.solution.owner]._id || currentEntry.solution.owner }}>
+              <Link className={rootUserClass(udict[currentEntry.solution.owner])} to="user_detail"
+                params={{ uid: udict[currentEntry.solution.owner]._id || currentEntry.solution.owner }}>
                 {authorName(currentEntry.solution)}
               </Link>
             ) : <span>#{currentEntry.solution.owner}</span>}

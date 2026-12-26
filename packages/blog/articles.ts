@@ -1,6 +1,6 @@
 import {
     avatar, Context, db, Filter, ForbiddenError, Handler, MessageModel, NotFoundError, ObjectId,
-    PERM, PRIV, ProblemModel, UserModel, ValidationError,
+    PERM, PRIV, ProblemModel, SolutionModel, UserModel, ValidationError,
 } from 'hydrooj';
 import { initialRanking, rankAt, Ranking, recommendationRank } from './weight';
 
@@ -13,6 +13,8 @@ interface Article {
     title: string;
     body: string;
     pid: string;
+    problemId?: number;
+    siteOnly?: boolean;
     state: 'draft' | 'pending' | 'returned' | 'published' | 'deleted';
     revision: number;
     editRevision?: number;
@@ -40,6 +42,7 @@ interface Comment {
 declare module 'hydrooj' {
     interface Collections {
         'article.posts': Article;
+        'article.limits': { _id: number, approved?: number, submitted?: number, lock?: ObjectId, until?: Date };
         'article.comments': Comment;
         'article.sequence': { _id: string, value: number };
     }
@@ -96,6 +99,71 @@ async function authors(ids: number[]) {
     }]));
 }
 
+interface ProblemRef { docId: number, pid?: string }
+function linked(problem: ProblemRef): Filter<Article> {
+    return {
+        category: '题解', siteOnly: { $ne: true },
+        $or: [
+            { problemId: problem.docId },
+            { problemId: { $exists: false }, pid: { $in: [String(problem.docId), problem.pid].filter(Boolean) } },
+        ],
+    };
+}
+
+async function counts(problem: ProblemRef) {
+    const posts = db.collection('article.posts');
+    const [limits, legacy, published, pending] = await Promise.all([
+        db.collection('article.limits').findOne({ _id: problem.docId }),
+        SolutionModel.count('system', { parentId: problem.docId }),
+        posts.countDocuments({ ...linked(problem), state: 'published' }),
+        posts.countDocuments({ ...linked(problem), state: 'pending' }),
+    ]);
+    const approved = legacy + published;
+    return { approved, pending, submitted: approved + pending, maxApproved: limits?.approved ?? 25, maxSubmitted: limits?.submitted ?? 50 };
+}
+
+// Serialize admission and approval per problem, including on standalone MongoDB.
+async function withProblemLock<T>(id: number, work: () => Promise<T>) {
+    const limits = db.collection('article.limits');
+    const lock = new ObjectId();
+    try {
+        await limits.updateOne({ _id: id, $or: [{ lock: { $exists: false } }, { until: { $lt: new Date() } }] },
+            { $set: { lock, until: new Date(Date.now() + 60000) } }, { upsert: true });
+    } catch (err) {
+        if (err.code === 11000) throw new ValidationError('solutionBusy');
+        throw err;
+    }
+    try {
+        return await work();
+    } finally {
+        await limits.updateOne({ _id: id, lock }, { $unset: { lock: '', until: '' } });
+    }
+}
+
+async function admit<T>(problem: ProblemRef | undefined, approving: boolean, work: () => Promise<T>) {
+    if (!problem) return work();
+    return withProblemLock(problem.docId, async () => {
+        const stats = await counts(problem);
+        if (stats.approved >= stats.maxApproved || (!approving && stats.submitted >= stats.maxSubmitted)) {
+            throw new ValidationError('solutionLimit');
+        }
+        return work();
+    });
+}
+
+class SolutionLimitsHandler extends Handler {
+    async post() {
+        this.checkPriv(PRIV.PRIV_EDIT_SYSTEM);
+        const pid = number(this.request.params.pid, 'pid');
+        const { approved, submitted } = this.request.body;
+        const readLimit = (v: string) => (v === '0' ? 0 : number(v, 'limit'));
+        const limits = { approved: readLimit(approved), submitted: readLimit(submitted) };
+        if (!await ProblemModel.get('system', pid, ['docId'])) throw new ValidationError('pid');
+        await withProblemLock(pid, () => db.collection('article.limits').updateOne({ _id: pid }, { $set: limits }));
+        this.back();
+    }
+}
+
 class ArticleBaseHandler extends Handler {
     get posts() { return this.ctx.db.collection('article.posts'); }
     get admin() { return this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM); }
@@ -110,11 +178,12 @@ class ArticleBaseHandler extends Handler {
     }
 
     async checkProblem(pid: string) {
-        if (!pid) return;
+        if (!pid) return undefined;
         const viewer = await UserModel.getById('system', this.user._id);
         if (!viewer?.hasPerm(PERM.PERM_VIEW_PROBLEM)) throw new ForbiddenError();
-        const problem = await ProblemModel.get('system', pid, ['docId', 'hidden']);
+        const problem = await ProblemModel.get('system', pid, ['docId', 'hidden', 'pid']);
         if (!problem || problem.hidden) throw new ValidationError('pid');
+        return problem;
     }
 
     done(id?: number) {
@@ -178,9 +247,15 @@ class ArticleEditHandler extends ArticleBaseHandler {
 
     async get() {
         const a = await this.editable();
+        const pid = a?.pid || this.request.query.pid;
+        const category = a?.category || this.request.query.category;
+        const problem = category === '题解' && typeof pid === 'string' && pid
+            ? await ProblemModel.get('system', pid, ['docId', 'pid', 'hidden']) : null;
+        const limits = problem && !problem.hidden ? await counts(problem) : null;
         this.response.template = 'article_edit.html';
         this.response.body = {
-            categories, article: a ? { ...summary(a), body: a.body, revision: a.revision, note: a.note } : null,
+            fullPid: limits && (limits.approved >= limits.maxApproved || limits.submitted >= limits.maxSubmitted) ? pid : null,
+            categories, article: a ? { ...summary(a), autoLevel: a.autoLevel, body: a.body, revision: a.revision, note: a.note } : null,
         };
     }
 
@@ -188,26 +263,35 @@ class ArticleEditHandler extends ArticleBaseHandler {
         const a = await this.editable();
         const { title, category, content, pid, intent, revision, visibility, autoLevel } = this.request.body;
         if (!categories.includes(category)) throw new ValidationError('category');
-        if (!['submit', 'draft'].includes(intent)) throw new ValidationError('intent');
-        const state = intent === 'submit' ? 'pending' : 'draft';
+        if (!['submit', 'draft', 'site'].includes(intent)) throw new ValidationError('intent');
+        const state = intent === 'draft' ? 'draft' : 'pending';
         const updated = new Date();
         const hidden = visibility === undefined ? !!a?.hidden : visibility === 'hidden';
         if (autoLevel && (hidden || !['1', '2', '3'].includes(autoLevel))) throw new ValidationError('autoLevel');
+        if (intent === 'site' && (category !== '题解' || hidden)) throw new ValidationError('autoLevel');
+        const problem = await this.checkProblem(field(pid, 'pid', 64, true));
+        if (problem && category === '题解' && state === 'pending') {
+            const viewer = await UserModel.getById('system', this.user._id);
+            if (!viewer.hasPerm(PERM.PERM_CREATE_PROBLEM_SOLUTION)) throw new ForbiddenError();
+        }
         const fields = {
-            hidden, autoLevel: Number(autoLevel || 0),
+            problemId: problem?.docId ?? null, siteOnly: intent === 'site',
+            hidden, autoLevel: Number(autoLevel || (intent === 'site' ? 2 : 0)),
             title: field(title, 'title', 100), body: field(content, 'content', 65535),
             category, pid: field(pid, 'pid', 64, true), updated, recommended: false, note: '',
         };
-        await this.checkProblem(fields.pid);
+        const existingSlot = a && ['pending', 'published'].includes(a.state) && a.category === '题解'
+            && !a.siteOnly && a.problemId === problem?.docId;
+        const quota = category === '题解' && intent === 'submit' && !existingSlot ? problem : undefined;
         if (!a) {
             await this.limitRate('article_create', 3600, 60);
             const seq = await this.ctx.db.collection('article.sequence').findOneAndUpdate(
                 { _id: 'posts' }, { $inc: { value: 1 } }, { upsert: true, returnDocument: 'after' },
             );
-            await this.posts.insertOne({
+            await admit(quota, false, () => this.posts.insertOne({
                 ...fields, _id: seq.value, owner: this.user._id, state, revision: 1, likes: [], stars: [], comments: 0,
                 ranking: initialRanking(category === '题解' ? 2 : 20, updated),
-            });
+            }));
             this.done(seq.value);
         } else {
             const submitted = number(revision, 'revision');
@@ -221,10 +305,11 @@ class ArticleEditHandler extends ArticleBaseHandler {
                 }
                 const ranking = !current.published ? initialRanking(category === '题解' ? 2 : 20, updated)
                     : current.recommended ? recommendationRanking(current, null, updated) : current.ranking;
-                const result = await this.posts.updateOne(
-                    { _id: current._id, revision: current.revision, ranking: current.ranking, state: { $ne: 'deleted' } },
+                const snapshot = current;
+                const result = await admit(quota, false, () => this.posts.updateOne(
+                    { _id: snapshot._id, revision: snapshot.revision, ranking: snapshot.ranking, state: { $ne: 'deleted' } },
                     { $set: { ...fields, state, ranking }, $unset: { editRevision: '' }, $inc: { revision: 1 } },
-                );
+                ));
                 if (result.matchedCount) break;
                 if (attempt >= 2) throw new ValidationError('revision');
                 current = await this.editable();
@@ -274,24 +359,30 @@ class ArticleDetailHandler extends ArticleBaseHandler {
             if (number(revision, 'revision') !== a.revision) throw new ValidationError('revision');
             const submit = action === 'submit';
             if (submit ? !['draft', 'returned'].includes(a.state) : a.state !== 'published') throw new ValidationError('state');
-            if (submit || action === 'show') await this.checkProblem(a.pid);
-            const result = await this.posts.updateOne(match, {
+            const problem = submit || action === 'show' ? await this.checkProblem(a.pid) : undefined;
+            if (submit && problem && a.category === '题解') {
+                const viewer = await UserModel.getById('system', this.user._id);
+                if (!viewer.hasPerm(PERM.PERM_CREATE_PROBLEM_SOLUTION)) throw new ForbiddenError();
+            }
+            const quota = submit && a.category === '题解' && !a.siteOnly ? problem : undefined;
+            const result = await admit(quota, false, () => this.posts.updateOne(match, {
                 $set: submit ? { state: 'pending', note: '', updated: new Date() } : { hidden: action === 'hide' },
                 $inc: { revision: 1 }, $unset: { editRevision: '' },
-            });
+            }));
             if (!result.matchedCount) throw new ValidationError('revision');
         } else if (['approve', 'return', 'delete'].includes(action)) {
             if (action !== 'delete' || uid !== a.owner) this.checkPriv(PRIV.PRIV_EDIT_SYSTEM);
             if (number(revision, 'revision') !== a.revision) throw new ValidationError('revision');
             if (action !== 'delete' && a.state !== 'pending') throw new ValidationError('state');
-            if (action === 'approve') await this.checkProblem(a.pid);
+            const problem = action === 'approve' ? await this.checkProblem(a.pid) : undefined;
+            const quota = a.category === '题解' && !a.siteOnly ? problem : undefined;
             const state = action === 'delete' ? 'deleted' : action === 'approve' ? 'published' : 'returned';
             const note = action === 'return' ? field(content, 'content', 1000, true) : '';
             const updated = new Date();
-            const result = await this.posts.updateOne(match, {
+            const result = await admit(quota, true, () => this.posts.updateOne(match, {
                 $set: { state, note, updated, recommended: false, ...(state === 'published' ? { published: updated } : {}) },
                 $inc: { revision: 1 },
-            });
+            }));
             if (!result.matchedCount) throw new ValidationError('revision');
             if (action === 'delete') {
                 this.done();
@@ -394,11 +485,53 @@ class ArticleReferenceHandler extends Handler {
 export async function registerArticles(ctx: Context) {
     const posts = ctx.db.collection('article.posts');
     await Promise.all([
+        posts.createIndex({ category: 1, problemId: 1, state: 1 }),
         posts.createIndex({ state: 1, 'ranking.score': -1, _id: -1 }),
         posts.createIndex({ state: 1, recommended: -1, 'ranking.score': -1, _id: -1 }),
         posts.createIndex({ owner: 1, updated: -1 }), posts.createIndex({ 'ranking.nextDecay': 1 }),
         ctx.db.collection('article.comments').createIndex({ aid: 1, pinned: -1, _id: -1 }),
     ]);
+    ctx.Route('article_solution_limits', '/article/limits/:pid', SolutionLimitsHandler, PRIV.PRIV_EDIT_SYSTEM);
+    ctx.on('solution/submit', async (payload) => {
+        if (payload.domainId !== 'system' || payload.hidden) return;
+        const problem = await ProblemModel.get('system', payload.pid, ['docId', 'pid', 'hidden']);
+        if (!problem || problem.hidden) throw new ValidationError('pid');
+        await admit(problem, false, async () => {
+            const now = new Date();
+            const seq = await ctx.db.collection('article.sequence').findOneAndUpdate(
+                { _id: 'posts' }, { $inc: { value: 1 } }, { upsert: true, returnDocument: 'after' },
+            );
+            const pid = problem.pid || String(problem.docId);
+            await posts.insertOne({
+                _id: seq.value, owner: payload.owner, title: `${pid} 题解`, body: field(payload.content, 'content', 65535),
+                category: '题解', pid, problemId: problem.docId, updated: now, state: 'pending', note: '', recommended: false,
+                likes: [], stars: [], comments: 0, revision: 1, ranking: initialRanking(2, now),
+            });
+            payload.articleId = seq.value;
+        });
+    });
+    ctx.on('handler/after/ProblemDetail#get', async (handler) => {
+        const body = handler.response.body;
+        if (handler.domain._id !== 'system' || !body.pdoc || body.pdoc.hidden || body.tdoc) return;
+        body.solutionCount += await posts.countDocuments({ ...linked(body.pdoc), state: 'published', hidden: { $ne: true } });
+    });
+    ctx.on('handler/after/ProblemSolution#get', async (handler) => {
+        const body = handler.response.body;
+        if (handler.domain._id !== 'system' || !body.pdoc || body.pdoc.hidden || body.sid) return;
+        const filter = linked(body.pdoc);
+        const admin = handler.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
+        const [stats, published, pending] = await Promise.all([
+            counts(body.pdoc),
+            posts.find({ ...filter, state: 'published', hidden: { $ne: true } })
+                .sort({ 'ranking.score': -1, _id: -1 }).project<Article>({ body: 0, ranking: 0, stars: 0 }).toArray(),
+            admin ? posts.find({ ...filter, state: 'pending' }).sort({ _id: 1 }).toArray() : [],
+        ]);
+        body.columns = {
+            ...stats, admin, posts: published.map(summary),
+            pendingPosts: pending.map((post) => ({ ...summary(post), body: post.body, revision: post.revision })),
+            authors: await authors([...published, ...pending].map((post) => post.owner)),
+        };
+    });
     ctx.Route('article_reference', '/article/:aid/reference', ArticleReferenceHandler, PERM.PERM_VIEW_DISCUSSION);
     ctx.on('discussion/before-add', async (post) => {
         if (post.parentId !== '文章讨论') return;
@@ -425,7 +558,8 @@ export async function registerArticles(ctx: Context) {
     ctx.interval(decay, 60000);
     await decay();
     ctx.on('handler/after/Home', async (h) => {
-        const rows = await posts.find({ state: 'published', recommended: true, hidden: { $ne: true } }).sort({ recommended: -1, 'ranking.score': -1, _id: -1 })
+        const rows = await posts.find({ state: 'published', recommended: true, hidden: { $ne: true } })
+            .sort({ 'ranking.score': -1, _id: -1 })
             .project<Article>({ body: 0, stars: 0, note: 0 }).limit(5).toArray();
         h.response.body.articles = rows.map(summary);
     });

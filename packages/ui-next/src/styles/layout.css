@@ -375,3 +375,10 @@
     padding: 16px 14px 36px;
   }
 }
+
+.hx-review-queue { position: relative; }
+.hx-review-queue summary { cursor: pointer; list-style: none; }
+.hx-review-queue summary::-webkit-details-marker { display: none; }
+.hx-review-queue nav { position: absolute; top: 100%; right: -45px; width: 190px; padding: 8px; }
+.hx-review-queue nav a { display: flex; justify-content: space-between; padding: 10px; border-radius: 6px; }
+.hx-review-queue nav a:hover { background: var(--hx-brand-soft); }

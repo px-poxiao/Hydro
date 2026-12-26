@@ -92,7 +92,10 @@ export class TicketDetailHandler extends Handler {
         const tdoc = this.tdoc;
         const isAdmin = this.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM);
         const isOwner = tdoc.owner === this.user._id;
-        if (!isAdmin && !isOwner) throw new ForbiddenError('You cannot reply to this ticket.');
+        if (!isAdmin && !isOwner) {
+            if (tdoc.type === 'contest' || await TicketModel.isRevoked(this.user._id, 'ticket_post')) throw new ForbiddenError();
+            await this.limitRate('public_ticket_reply', 60, 12);
+        }
         const currentStatuses = tdoc.statuses?.length ? tdoc.statuses : [tdoc.status];
         const requestedStatuses = [...new Set(String(status || '').split(',')
             .map((item) => item.trim())
@@ -126,8 +129,8 @@ export class TicketDetailHandler extends Handler {
             nextStatuses = ['pending', ...currentStatuses.filter((item) => item !== 'replied' && item !== 'pending')];
         }
         if (tdoc.article && nextStatus) await TicketModel.transitionArticle(tdoc, nextStatus);
-        const notifyOwner = isAdmin && (notify === undefined ? (statusChanged || !isOwner) : !!notify);
-        const silentValue = silent === undefined ? (isAdmin && !notifyOwner) : !!silent;
+        const notifyOwner = isAdmin ? (notify === undefined ? (statusChanged || !isOwner) : !!notify) : !isOwner;
+        const silentValue = isAdmin && (silent === undefined ? !notifyOwner : !!silent);
         if (text) {
             await TicketModel.addReply(tdoc._id, this.user._id, text, nextStatus, silentValue, nextStatuses, !tdoc.article);
             if (isAdmin && tdoc.reminded) {

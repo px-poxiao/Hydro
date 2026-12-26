@@ -63,6 +63,15 @@ export async function apply(ctx: Context) {
         if (!that?.user?._id || that.request?.method !== 'get') return;
         if (String(that.request?.path || '').startsWith('/ticket/api/')) return;
         try {
+            if (that.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM)) {
+                const posts = ctx.db.collection('article.posts');
+                const [tickets, solutions, articles] = await Promise.all([
+                    TicketModel.count({ status: { $in: ['pending', 'applying', 'waiting'] } }),
+                    posts.countDocuments({ state: 'pending', category: '题解' }),
+                    posts.countDocuments({ state: 'pending', category: { $ne: '题解' } }),
+                ]);
+                that.UiContext.reviewQueue = { tickets, solutions, articles };
+            }
             that.UiContext.ticketUnread = await TicketModel.unreadNotificationCount(that.user._id);
         } catch (e) {
             console.error('ticket: failed to count notifications', e);

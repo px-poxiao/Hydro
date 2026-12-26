@@ -106,6 +106,7 @@ export default function DefaultLayout({ children }: React.PropsWithChildren) {
   }, [url]);
   const loggedIn = !!user?._id;
   const displayName = user?.displayName || user?.uname || '';
+  const queue = (args as any)?.UiContext?.reviewQueue;
   const ticketUnread = Number((args as any)?.UiContext?.ticketUnread) || 0;
 
   return (
@@ -126,6 +127,21 @@ export default function DefaultLayout({ children }: React.PropsWithChildren) {
         <div className="hx-topbar-right">
           {loggedIn ? (
             <>
+              {queue && (
+                <details className="hx-review-queue">
+                  <summary className="hx-top-link hx-top-bell" title="管理待办" aria-label="管理待办">
+                    <FileIcon className="hx-top-link-icon" />
+                    {!!(queue.tickets + queue.articles + queue.solutions) && (
+                      <span className="hx-top-badge">{queue.tickets + queue.articles + queue.solutions}</span>
+                    )}
+                  </summary>
+                  <nav className="hx-card">
+                    <Link to="ticket_main" query={{ status: 'general:pending,contest:applying,contest:waiting' }}>待处理工单 <b>{queue.tickets}</b></Link>
+                    <Link to="article_main" query={{ view: 'review', category: '题解' }}>题解审核 <b>{queue.solutions}</b></Link>
+                    <Link to="article_main" query={{ view: 'review', category: 'other' }}>专栏审核 <b>{queue.articles}</b></Link>
+                  </nav>
+                </details>
+              )}
               <Link
                 to="ticket_notifications"
                 className={`hx-top-link hx-top-bell${ticketUnread > 0 ? ' has-unread' : ''}`}

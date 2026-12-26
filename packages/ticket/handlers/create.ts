@@ -168,11 +168,6 @@ export class TicketCreateHandler extends Handler {
             throw new ValidationError('articleState');
         }
         if (userInfo && !isAdmin) await TicketModel.clearNextAppealAt(this.user._id);
-        await TicketModel.notifyManagers(
-            `新建工单 [${ticketTitle}](/ticket/${tid})（${meta.label}）已提交。`,
-            this.user._id,
-            tid,
-        );
         this.response.redirect = this.url('ticket_detail', { tid });
     }
 }

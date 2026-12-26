@@ -124,7 +124,8 @@ class ArticleListHandler extends ArticleBaseHandler {
     async get() {
         const { view = 'all', category = '', owner, page = '1' } = this.request.query;
         const filter: Filter<Article> = { state: 'published' };
-        if (category) {
+        if (view === 'review' && category === 'other') filter.category = { $ne: '题解' };
+        else if (category) {
             if (!categories.includes(category)) throw new ValidationError('category');
             filter.category = category;
         }

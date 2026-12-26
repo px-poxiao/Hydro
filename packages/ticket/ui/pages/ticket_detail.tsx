@@ -235,8 +235,7 @@ export default function TicketDetail() {
         : null;
     const typeColor = contestKindMeta?.color || categoryMeta.color;
     const action = buildUrl('ticket_detail', { tid: String(tdoc._id) });
-    const allowedStatuses = statusesFor(tdoc.type)
-        .filter((status) => !tdoc.article || OPEN_ARTICLE_STATUSES.includes(status));
+    const allowedStatuses = statusesFor(tdoc.type);
     const openStatusPicker = () => {
         if (statusPickerOpen) {
             setStatusPickerOpen(false);
@@ -348,7 +347,7 @@ export default function TicketDetail() {
                         {isAdmin && !articleFinished && recommend != null && (
                             <>
                                 <dt>处理方式</dt>
-                                <dd>通过申请后自动{tdoc.type === 'article_recommend' ? '推荐' : '撤销推荐'}，拒绝申请则保持原状。</dd>
+                                <dd>通过申请后自动{tdoc.type === 'article_recommend' ? '推荐' : '撤销推荐'}；选「已处理」仅记录受理结果，仍可补审。</dd>
                             </>
                         )}
                         <dt>当前全站推荐</dt>
@@ -825,7 +824,7 @@ export default function TicketDetail() {
                         </div>
                     ) : null}
 
-                    {isAdmin || isOwner ? (
+                    {isAdmin || isOwner || tdoc.type !== 'contest' ? (
                         <section className="hx-card hx-ticket-reply-form">
                             <h2 className="hx-ticket-section-title">回复</h2>
                             <TicketForm action={action}>

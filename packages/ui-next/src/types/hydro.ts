@@ -1,4 +1,5 @@
 export interface UserDoc {
+  badge?: string;
   _id: number;
   uname: string;
   displayName?: string;

@@ -2,6 +2,7 @@ import { FlagIcon, SearchIcon, TrophyIcon } from '../components/icons';
 import { Link } from '../components/link';
 import { RecordStatusBadge } from '../components/record-status';
 import { Empty, Tag } from '../components/ui';
+import { UserName } from '../components/user-name';
 import { usePageData } from '../context/page-data';
 import { codeLangs } from '../globals';
 import { useBuildUrl } from '../hooks/use-build-url';
@@ -177,7 +178,7 @@ export default function RecordMain() {
                       <td>
                         {udoc ? (
                           <Link to="user_detail" params={{ uid: udoc._id || rdoc.uid }} className={`hx-record-user${rootUserClass(udoc)}`}>
-                            {udoc.displayName || udoc.uname}
+                            <UserName user={udoc} />
                           </Link>
                         ) : <span className="hx-muted">#{rdoc.uid}</span>}
                       </td>

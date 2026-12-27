@@ -3,6 +3,7 @@ import { DiscussionIcon, EditIcon } from '../components/icons';
 import { Link } from '../components/link';
 import { Markdown } from '../components/markdown';
 import { Avatar, Empty, Pagination } from '../components/ui';
+import { UserName } from '../components/user-name';
 import { usePageData, useUiHints } from '../context/page-data';
 import { useBuildUrl } from '../hooks/use-build-url';
 import { useDocumentTitle } from '../hooks/use-document-title';
@@ -61,7 +62,7 @@ function Person({ user }: { user?: UserDoc }) {
   if (!user) return <span>未知用户</span>;
   return (
     <Link to="user_detail" params={{ uid: user._id }} className={`hx-article-author${rootUserClass(user)}`}>
-      <Avatar user={user} size={22} />{user.displayName || user.uname}
+      <Avatar user={user} size={22} /><UserName user={user} />
     </Link>
   );
 }
@@ -173,7 +174,7 @@ function ArticleInfo({ info }: { info: Reference }) {
     <div className="hx-article-meta hx-discussion-ref">
       <Link to="article_detail" params={{ aid: info.id }}>专栏 #{info.id} · {info.title}</Link>
       <Link to="user_detail" params={{ uid: info.author._id }} className={rootUserClass(info.author)}>
-        {info.author.displayName || info.author.uname}
+        <UserName user={info.author} />
       </Link>UID {info.author._id}
     </div>
   );

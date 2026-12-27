@@ -4,6 +4,7 @@ import { DiscussionIcon, EditIcon, ThumbUpIcon } from '../components/icons';
 import { Link } from '../components/link';
 import { Markdown } from '../components/markdown';
 import { Empty, Pagination } from '../components/ui';
+import { UserName } from '../components/user-name';
 import { usePageData } from '../context/page-data';
 import { useDocumentTitle } from '../hooks/use-document-title';
 import type { UserDoc } from '../types/hydro';
@@ -38,7 +39,7 @@ export default function ArticleMain() {
     <div className="hx-page hx-articles">
       <section className="hx-card hx-article-filter">
         <div className="hx-article-between">
-          <h1>{title}<small>{total} 篇</small></h1>
+          <h1>{author ? <><UserName user={authors[author]} /> 的专栏</> : title}<small>{total} 篇</small></h1>
           <Link to={loggedIn ? 'article_create' : 'user_login'} className="hx-btn hx-btn--primary">
             <EditIcon className="hx-icon-sm" />写文章
           </Link>

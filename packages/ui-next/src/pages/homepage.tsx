@@ -4,6 +4,7 @@ import {
 import { Link } from '../components/link';
 import { Markdown } from '../components/markdown';
 import { Empty, Tag } from '../components/ui';
+import { UserName } from '../components/user-name';
 import { usePageData } from '../context/page-data';
 import { brandName } from '../globals';
 import { useBuildUrl } from '../hooks/use-build-url';
@@ -109,7 +110,7 @@ function DiscussionList({ ddocs, udict }: { ddocs: any[], udict: Record<string, 
               {ddoc.title}
             </Link>
             <div className="hx-home-item-meta">
-              <span>{udict[ddoc.owner]?.displayName || udict[ddoc.owner]?.uname || `#${ddoc.owner}`}</span>
+              <span><UserName user={udict[ddoc.owner]} fallback={`#${ddoc.owner}`} /></span>
               <span>{formatDateTime(ddoc.updateAt)}</span>
             </div>
           </div>
@@ -196,7 +197,7 @@ function RankingTable({ uids, udict }: { uids: number[], udict: Record<string, U
               <td><span className="hx-rank-no">{index + 1}</span></td>
               <td>
                 <Link to="user_detail" params={{ uid }} className={`hx-home-user${rootUserClass(udoc)}`}>
-                  {udoc?.displayName || udoc?.uname || `#${uid}`}
+                  <UserName user={udoc} fallback={`#${uid}`} />
                 </Link>
               </td>
               <td>{Math.round(Number(udoc?.rp) || 0)}</td>

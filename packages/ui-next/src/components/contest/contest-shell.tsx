@@ -3,7 +3,7 @@ import { useUserContext } from '../../context/page-data';
 import { useBuildUrl } from '../../hooks/use-build-url';
 import { useNow } from '../../hooks/use-now';
 import { t } from '../../i18n';
-import type { ContestHints, Tdoc, Tsdoc } from '../../types/hydro';
+import type { ContestHints, Tdoc, Tsdoc, UserDoc } from '../../types/hydro';
 import {
   formatDateTime, formatDuration, formatTimeRange,
   getCountdown, ruleText, splitCountdown,
@@ -14,6 +14,7 @@ import {
 } from '../icons';
 import { Link } from '../link';
 import { Badge, Tag } from '../ui';
+import { UserName } from '../user-name';
 
 export type ContestTab = 'desc' | 'problems' | 'scoreboard';
 
@@ -182,18 +183,17 @@ function CountdownCard({ tdoc, tsdoc, hints }: {
   );
 }
 
-export function ContestInfoCard({ tdoc, tsdoc, ownerName, ownerIsRoot }: {
+export function ContestInfoCard({ tdoc, tsdoc, owner }: {
   tdoc: Tdoc;
   tsdoc?: Tsdoc | null;
-  ownerName?: string;
-  ownerIsRoot?: boolean;
+  owner?: UserDoc;
 }) {
   return (
     <section className="hx-card hx-side-card">
       <div className="hx-info-row"><span>{t('Contest ID')}</span><b>{tdoc.docId}</b></div>
       <div className="hx-info-row">
         <span>{t('Contest host')}</span>
-        <b className={ownerIsRoot ? 'hx-user-root' : undefined}>{ownerName || `#${tdoc.owner}`}</b>
+        <b>{owner ? <UserName user={owner} /> : `#${tdoc.owner}`}</b>
       </div>
       <div className="hx-info-row"><span>{t('Rule')}</span><b><Tag color="gray">{ruleText(tdoc.rule)}</Tag></b></div>
       <div className="hx-info-row"><span>{t('Start at')}</span><b>{formatDateTime(tsdoc?.startAt || tdoc.beginAt)}</b></div>
@@ -254,8 +254,7 @@ export function ContestShell({
   active,
   wide,
   stats,
-  ownerName,
-  ownerIsRoot,
+  owner,
   children,
   sidebar = true,
 }: {
@@ -265,8 +264,7 @@ export function ContestShell({
   active: ContestTab;
   wide?: boolean;
   stats?: { attend?: number, problems?: number };
-  ownerName?: string;
-  ownerIsRoot?: boolean;
+  owner?: UserDoc;
   children: React.ReactNode;
   sidebar?: boolean;
 }) {
@@ -278,7 +276,7 @@ export function ContestShell({
         {sidebar ? (
           <aside className="hx-contest-side">
             <CountdownCard tdoc={tdoc} tsdoc={tsdoc} hints={hints} />
-            <ContestInfoCard tdoc={tdoc} tsdoc={tsdoc} ownerName={ownerName} ownerIsRoot={ownerIsRoot} />
+            <ContestInfoCard tdoc={tdoc} tsdoc={tsdoc} owner={owner} />
             <ContestNavCard tdoc={tdoc} hints={hints} />
           </aside>
         ) : null}

@@ -5,6 +5,7 @@ import {
 import { Link } from '../components/link';
 import { RecordStatusBadge } from '../components/record-status';
 import { Empty, Tag } from '../components/ui';
+import { UserName } from '../components/user-name';
 import { usePageData } from '../context/page-data';
 import { useDocumentTitle } from '../hooks/use-document-title';
 import { t } from '../i18n';
@@ -135,7 +136,7 @@ export default function RecordDetail() {
             ) : <span>{t('Problem')}</span>}
             {udoc ? (
               <Link to="user_detail" params={{ uid: udoc._id || rdoc.uid }} className={rootUserClass(udoc).trim() || undefined}>
-                <UserIcon className="hx-icon-sm" />{udoc.displayName || udoc.uname}
+                <UserIcon className="hx-icon-sm" /><UserName user={udoc} />
               </Link>
             ) : null}
             {tdoc ? (
@@ -237,7 +238,7 @@ export default function RecordDetail() {
               <span>{t('Submit By')}</span>
               <b>{udoc ? (
                 <Link to="user_detail" params={{ uid: udoc._id || rdoc.uid }} className={`hx-info-user${rootUserClass(udoc)}`}>
-                  {udoc.displayName || udoc.uname}
+                  <UserName user={udoc} />
                 </Link>
               ) : `#${rdoc.uid}`}</b>
             </div>

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { SendIcon } from '../components/icons';
 import { Markdown } from '../components/markdown';
 import { Avatar, Empty } from '../components/ui';
+import { UserName } from '../components/user-name';
 import { usePageData } from '../context/page-data';
 import { useBuildUrl } from '../hooks/use-build-url';
 import { useDocumentTitle } from '../hooks/use-document-title';
@@ -107,7 +108,7 @@ function Inbox({ args, target }: { args: HomeMessagesArgs, target: string | null
                 <Avatar user={conversation.udoc} size={40} />
                 <div className="hx-message-conversation-main">
                   <div className={`hx-message-conversation-name${rootUserClass(conversation.udoc)}`}>
-                    {conversation.udoc?.displayName || conversation.udoc?.uname || `#${conversation._id}`}
+                    <UserName user={conversation.udoc} fallback={`#${conversation._id}`} />
                   </div>
                   <div className="hx-message-conversation-preview">
                     {last ? messageText(last).replace(/<[^>]+>/g, '').slice(0, 44) : t('No messages')}
@@ -123,7 +124,7 @@ function Inbox({ args, target }: { args: HomeMessagesArgs, target: string | null
           <div className="hx-message-thread-head">
             <Avatar user={current.udoc} size={38} />
             <div>
-              <b className={rootUserClass(current.udoc)}>{current.udoc?.displayName || current.udoc?.uname || `#${current._id}`}</b>
+              <b className={rootUserClass(current.udoc)}><UserName user={current.udoc} fallback={`#${current._id}`} /></b>
               <span>{t('Private conversation')}</span>
             </div>
           </div>

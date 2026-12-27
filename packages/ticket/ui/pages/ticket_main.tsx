@@ -1,8 +1,8 @@
 import '../styles.css';
 
 import {
-    Empty, Link, Pagination, rootUserClass,
-    useBuildUrl, useDocumentTitle, usePageData,
+    Empty, Link, Pagination, rootUserClass, useBuildUrl, useDocumentTitle, usePageData,
+    UserName,
 } from '@hydrooj/ui-next';
 import {
     CATEGORY_META, CONTEST_DIV_META, CONTEST_KIND_META, CONTEST_STATUS_META, CONTEST_STATUSES, DIFFICULTY_LABELS,
@@ -179,7 +179,7 @@ function TicketRow({ ticket, owner }: {
                 </span>
                 <span className="hx-ticket-row-side">
                     <span className="hx-ticket-row-meta">
-                        <span className={`hx-ticket-row-owner${rootUserClass(owner)}`}>{ownerName}</span>
+                        <span className={`hx-ticket-row-owner${rootUserClass(owner)}`}><UserName user={owner}>{ownerName}</UserName></span>
                         <ClockIcon />
                         <span>申请时间 {formatDateTime(ticket.createdAt || ticket.updatedAt)}</span>
                     </span>

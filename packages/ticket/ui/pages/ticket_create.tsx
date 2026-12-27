@@ -2,8 +2,8 @@
 import '../styles.css';
 
 import {
-    Link, React, rootUserClass,
-    useBuildUrl, useDocumentTitle,
+    Link, React, rootUserClass, useBuildUrl, useDocumentTitle,
+    UserName,
 } from '@hydrooj/ui-next';
 import {
     CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_META, CONTEST_DIV_OPTIONS, CONTEST_KIND_META, CONTEST_KIND_OPTIONS, ContestKind,
@@ -17,11 +17,13 @@ const CREATE_TYPES = TICKET_TYPES.filter((type) => ['general', 'contest', 'artic
 interface TargetUserInfo {
     uid: number;
     uname: string;
+    badge?: string;
 }
 
 interface ArticleInfo {
     owner: number;
     uname: string;
+    badge?: string;
     role?: string;
     docId: string;
     title?: string;
@@ -251,7 +253,7 @@ export default function TicketCreate() {
                                 />
                                 {articleInfo ? (
                                     <p className="hx-ticket-hint">
-                                        作者：<span className={rootUserClass(articleInfo).trim() || undefined}>{articleInfo.uname}</span>（ID: {articleInfo.owner}）
+                                        作者：<span className={rootUserClass(articleInfo).trim() || undefined}><UserName user={articleInfo}>{articleInfo.uname}</UserName></span>（ID: {articleInfo.owner}）
                                         {articleInfo.title ? ` · ${articleInfo.title}` : ''}
                                     </p>
                                 ) : null}
@@ -289,7 +291,7 @@ export default function TicketCreate() {
                                     onBlur={() => { void lookupTarget(); }}
                                 />
                                 {targetInfo ? (
-                                    <p className="hx-ticket-hint">用户：{targetInfo.uname}（ID: {targetInfo.uid}）</p>
+                                    <p className="hx-ticket-hint">用户：<UserName user={targetInfo}>{targetInfo.uname}</UserName>（ID: {targetInfo.uid}）</p>
                                 ) : null}
                                 {targetError ? <p className="hx-ticket-error">{targetError}</p> : null}
                             </div>

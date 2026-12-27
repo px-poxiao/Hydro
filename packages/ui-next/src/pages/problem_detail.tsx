@@ -7,6 +7,7 @@ import { Link } from '../components/link';
 import { RecordStatusBadge } from '../components/record-status';
 import { RenderedMarkdown } from '../components/rendered-markdown';
 import { Tag } from '../components/ui';
+import { UserName } from '../components/user-name';
 import { usePageData } from '../context/page-data';
 import { useBuildUrl } from '../hooks/use-build-url';
 import { useDocumentTitle } from '../hooks/use-document-title';
@@ -296,7 +297,7 @@ export default function ProblemDetail() {
                   <td className="hx-problem-td-user">
                     {author ? (
                       <Link to="user_detail" params={{ uid: author._id }} className={rootUserClass(author)}>
-                        {author.displayName || author.uname}
+                        <UserName user={author} />
                       </Link>
                     ) : '-'}
                   </td>

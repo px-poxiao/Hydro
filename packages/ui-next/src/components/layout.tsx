@@ -10,6 +10,7 @@ import {
 } from './icons';
 import { Link } from './link';
 import { Avatar } from './ui';
+import { UserName } from './user-name';
 
 interface NavItem {
   key: string;
@@ -156,7 +157,9 @@ export default function DefaultLayout({ children }: React.PropsWithChildren) {
               <Link to="home_messages" className="hx-top-link" title={t('Messages')}>
                 <MessageIcon className="hx-top-link-icon" />消息
               </Link>
-              <Link to="user_detail" params={{ uid: user._id }} className={`hx-top-user${rootUserClass(user)}`}>{displayName}</Link>
+              <Link to="user_detail" params={{ uid: user._id }} className={`hx-top-user${rootUserClass(user)}`}>
+                <UserName user={user}>{displayName}</UserName>
+              </Link>
               <Link to="user_detail" params={{ uid: user._id }} className="hx-top-avatar" title={t('My Profile')}>
                 <Avatar user={user} size={34} />
               </Link>

@@ -1,7 +1,8 @@
-// Components
 export { Link, type LinkProps } from './components/link';
 export { Markdown, type MarkdownProps } from './components/markdown';
 export { Avatar, Badge, Empty, Pagination, type PaginationProps, Tag } from './components/ui';
+// Components
+export { UserName } from './components/user-name';
 
 // Context
 export {

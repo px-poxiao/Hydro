@@ -94,6 +94,7 @@ class Nunjucks extends nunjucks.Environment {
     this.addFilter('base64_encode', (s) => Buffer.from(s).toString('base64'));
     this.addFilter('base64_decode', (s) => Buffer.from(s, 'base64').toString());
     this.addFilter('jsesc', (self) => jsesc(self, { isScriptContext: true }));
+    this.addFilter('badgeColor', (hex, fallback) => (/^(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(hex) ? `#${hex}` : fallback));
     this.addFilter('bitand', (self, val) => self & val);
     this.addFilter('toString', (self, s) => (typeof self === 'string' ? self : JSON.stringify(self, replacer(s))));
     const renderContent = (content, language, html) => {

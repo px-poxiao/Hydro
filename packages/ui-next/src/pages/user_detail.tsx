@@ -4,6 +4,7 @@ import {
 import { Link } from '../components/link';
 import { Markdown } from '../components/markdown';
 import { Avatar, Empty, Tag } from '../components/ui';
+import { BadgeEditor, UserName } from '../components/user-name';
 import { usePageData } from '../context/page-data';
 import { useBuildUrl } from '../hooks/use-build-url';
 import { useDocumentTitle } from '../hooks/use-document-title';
@@ -16,6 +17,7 @@ import { rootUserClass } from '../utils/user';
 
 interface UserDetailArgs {
   isSelfProfile?: boolean;
+  canEditBadge?: boolean;
   canGrantSuperAdmin?: boolean;
   isSuperAdmin?: boolean;
   udoc: UserDoc;
@@ -57,7 +59,7 @@ export default function UserDetail() {
             <Avatar user={{ ...udoc, avatarUrl }} size={96} />
           </div>
           <div className="hx-user-hero-main">
-            <h1><span className={rootUserClass(udoc).trim() || undefined}>{displayName}</span></h1>
+            <h1><span className={rootUserClass(udoc).trim() || undefined}><UserName user={udoc}>{displayName}</UserName></span></h1>
             <p className="hx-user-hero-meta">
               <span>{t('UID')}: {udoc._id}</span>
               <span>{t('Registered at')} {formatDateTime(udoc.regat)}</span>
@@ -69,6 +71,7 @@ export default function UserDetail() {
             </p>
             <div className="hx-user-hero-actions">
               {args.isSuperAdmin ? <Tag color="orange">{t('Super administrator')}</Tag> : null}
+              {args.canEditBadge && <BadgeEditor key={udoc._id} user={udoc} />}
               {args.canGrantSuperAdmin ? (
                 <form
                   method="post"

@@ -13,7 +13,6 @@ import {
   alphabet, formatDateTime, getScoreColor,
   objectIdDate, STATUS_SHORT, statusClass,
 } from '../utils/contest';
-import { isRootUser } from '../utils/user';
 
 interface Tcdoc {
   _id: string;
@@ -90,8 +89,7 @@ export default function ContestProblemList() {
       hints={hints}
       active="problems"
       stats={{ attend: tdoc.attend, problems: tdoc.pids?.length }}
-      ownerName={udict[tdoc.owner]?.displayName || udict[tdoc.owner]?.uname}
-      ownerIsRoot={isRootUser(udict[tdoc.owner])}
+      owner={udict[tdoc.owner]}
     >
       <section className="hx-problem-table-wrap">
         <h3 className="hx-block-title">{t('Problem List')}</h3>

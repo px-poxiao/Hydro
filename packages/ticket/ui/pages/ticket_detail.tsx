@@ -1,8 +1,8 @@
 import '../styles.css';
 
 import {
-    Avatar, Empty, Link, Markdown, React, rootUserClass,
-    useBuildUrl, useDocumentTitle, usePageData,
+    Avatar, Empty, Link, Markdown, React, rootUserClass, useBuildUrl, useDocumentTitle, usePageData,
+    UserName,
 } from '@hydrooj/ui-next';
 import {
     CATEGORY_META, CONTEST_DIFFICULTY_CHOICES, CONTEST_DIV_META, CONTEST_DIV_OPTIONS, CONTEST_KIND_META,
@@ -39,7 +39,7 @@ type UserLookup = Record<string, { role?: string }>;
 
 function renderAssigneeName(name: string, users: UserLookup) {
     const user = users[name.toLowerCase()];
-    return <span className={`hx-ticket-assignee-name${rootUserClass(user)}`}>{name}</span>;
+    return <span className={`hx-ticket-assignee-name${rootUserClass(user)}`}><UserName user={user}>{name}</UserName></span>;
 }
 
 function renderAssigneeText(text: string, users: UserLookup) {
@@ -323,10 +323,10 @@ export default function TicketDetail() {
                         <dt>作者</dt>
                         <dd>
                             <span className={rootUserClass(udict[String(tdoc.article.owner)]).trim() || undefined}>
-                                {udict[String(tdoc.article.owner)]?.displayName
+                                <UserName user={udict[String(tdoc.article.owner)]}>{udict[String(tdoc.article.owner)]?.displayName
                                     || tdoc.article.ownerUname
                                     || udict[String(tdoc.article.owner)]?.uname
-                                    || `#${tdoc.article.owner}`}
+                                    || `#${tdoc.article.owner}`}</UserName>
                             </span>
                             （ID: {tdoc.article.owner}）
                         </dd>
@@ -360,10 +360,10 @@ export default function TicketDetail() {
                         <dt>关联用户</dt>
                         <dd>
                             <span className={rootUserClass(udict[String(tdoc.user.targetUid)]).trim() || undefined}>
-                                {udict[String(tdoc.user.targetUid)]?.displayName
+                                <UserName user={udict[String(tdoc.user.targetUid)]}>{udict[String(tdoc.user.targetUid)]?.displayName
                                     || tdoc.user.targetUname
                                     || udict[String(tdoc.user.targetUid)]?.uname
-                                    || `#${tdoc.user.targetUid}`}
+                                    || `#${tdoc.user.targetUid}`}</UserName>
                             </span>
                             （ID: {tdoc.user.targetUid}）
                         </dd>
@@ -763,7 +763,7 @@ export default function TicketDetail() {
                                             <div className="hx-ticket-status-activity-body">
                                                 <div className="hx-ticket-status-activity-main">
                                                     <span className={`hx-ticket-status-activity-actor${rootUserClass(actor)}`}>
-                                                        {actorName}
+                                                        <UserName user={actor}>{actorName}</UserName>
                                                     </span>
                                                     {entry.text ? renderAssigneeText(entry.text, usersByName) : (
                                                         <>
@@ -804,7 +804,7 @@ export default function TicketDetail() {
                                             />
                                             <div className="hx-ticket-reply-meta">
                                                 <b className={`hx-ticket-reply-author${rootUserClass(author)}`}>
-                                                    {author?.displayName || author?.uname || `#${reply.uid}`}
+                                                    <UserName user={author}>{author?.displayName || author?.uname || `#${reply.uid}`}</UserName>
                                                 </b>
                                                 <span title={formatTime(reply.createdAt)}>
                                                     回复于 {formatRelativeTime(reply.createdAt)}
@@ -980,12 +980,12 @@ export default function TicketDetail() {
                                         }}
                                         size={26}
                                     />
-                                    <span className={rootUserClass(owner).trim() || undefined}>{ownerName}</span>
+                                    <span className={rootUserClass(owner).trim() || undefined}><UserName user={owner}>{ownerName}</UserName></span>
                                 </span>
                             </dd>
                             <dt>责任人</dt>
                             <dd>
-                                <span className={rootUserClass(assignee).trim() || undefined}>{assigneeName}</span>
+                                <UserName user={assignee}>{assigneeName}</UserName>
                             </dd>
                             <dt>工单类型</dt>
                             <dd>

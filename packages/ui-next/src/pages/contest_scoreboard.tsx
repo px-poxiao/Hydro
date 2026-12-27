@@ -3,6 +3,7 @@ import { ContestShell } from '../components/contest/contest-shell';
 import { DownloadIcon, SearchIcon, StarIcon } from '../components/icons';
 import { Link } from '../components/link';
 import { Empty } from '../components/ui';
+import { UserName } from '../components/user-name';
 import { usePageData, useUserContext } from '../context/page-data';
 import { useBuildUrl } from '../hooks/use-build-url';
 import { useDocumentTitle } from '../hooks/use-document-title';
@@ -133,7 +134,7 @@ export default function ContestScoreboard() {
             </button>
             {user ? (
               <Link to="user_detail" params={{ uid }} className={`hx-rank-user-name${rootUserClass(user)}`}>
-                {user.displayName || user.uname}
+                <UserName user={user} />
               </Link>
             ) : (
               <span className="hx-rank-user-name">{cellText(cell.value)}</span>

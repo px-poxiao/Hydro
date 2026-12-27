@@ -5,6 +5,7 @@ import type { UserDoc } from '../types/hydro';
 import { rootUserClass } from '../utils/user';
 import { Link } from './link';
 import { Avatar } from './ui';
+import { UserName } from './user-name';
 
 export interface Article {
   id: number;
@@ -45,7 +46,7 @@ export function ArticleStatus({ article }: { article: Article }) {
 export function Author({ user }: { user: UserDoc }) {
   return (
     <Link className={`hx-article-author${rootUserClass(user)}`} to="article_main" query={{ owner: user._id }}>
-      <Avatar user={user} size={22} />{user.displayName || user.uname}
+      <Avatar user={user} size={22} /><UserName user={user} />
     </Link>
   );
 }

@@ -7,6 +7,7 @@ import { Link } from '../components/link';
 import { Markdown } from '../components/markdown';
 import { SolutionEditor } from '../components/solution-editor';
 import { Pagination } from '../components/ui';
+import { UserName } from '../components/user-name';
 import { usePageData, useUserContext } from '../context/page-data';
 import { useBuildUrl } from '../hooks/use-build-url';
 import { useDocumentTitle } from '../hooks/use-document-title';
@@ -95,7 +96,7 @@ function PendingReview({ post, author, template }: { post: ArticleContent, autho
   const [open, setOpen] = useState(false);
   return (
     <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>{post.title} · {author.uname}</summary>
+      <summary>{post.title} · <UserName user={author}>{author.uname}</UserName></summary>
       <ReviewActions article={post} template={template} stay />
       {open && <Markdown>{post.body}</Markdown>}
     </details>
@@ -169,11 +170,6 @@ export default function ProblemSolution() {
   const canEdit = (solution: SolutionDoc) => {
     if (hints?.canEdit) return true;
     return !!hints?.canEditSelf && solution.owner === user?._id;
-  };
-
-  const authorName = (solution: SolutionDoc) => {
-    const udoc = udict[solution.owner];
-    return udoc ? (udoc.displayName || udoc.uname) : `#${solution.owner}`;
   };
 
   return (
@@ -314,7 +310,7 @@ export default function ProblemSolution() {
                           className={rootUserClass(udict[solution.owner])}
                           to="user_detail"
                           params={{ uid: udict[solution.owner]._id || solution.owner }}>
-                          {authorName(solution)}
+                          <UserName user={udict[solution.owner]} />
                         </Link>
                       ) : <span>#{solution.owner}</span>}
                       <span>{formatDateTime(objectIdDate(solution._id))}</span>
@@ -413,7 +409,7 @@ export default function ProblemSolution() {
                 className={rootUserClass(udict[currentEntry.solution.owner])}
                 to="user_detail"
                 params={{ uid: udict[currentEntry.solution.owner]._id || currentEntry.solution.owner }}>
-                {authorName(currentEntry.solution)}
+                <UserName user={udict[currentEntry.solution.owner]} />
               </Link>
             ) : <span>#{currentEntry.solution.owner}</span>}
             <span>{formatDateTime(objectIdDate(currentEntry.solution._id))}</span>
@@ -454,7 +450,7 @@ export default function ProblemSolution() {
                   <li key={reply._id}>
                     <div className="hx-sl-reply-head">
                       {replyUser ? (
-                        <Link to="user_detail" params={{ uid: replyUser._id || reply.owner }}>{replyUser.displayName || replyUser.uname}</Link>
+                        <Link to="user_detail" params={{ uid: replyUser._id || reply.owner }}><UserName user={replyUser} /></Link>
                       ) : <span>#{reply.owner}</span>}
                       <span>{formatDateTime(objectIdDate(reply._id))}</span>
                     </div>

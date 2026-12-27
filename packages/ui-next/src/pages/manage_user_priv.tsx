@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { SearchIcon, SettingsIcon } from '../components/icons';
 import { Link } from '../components/link';
 import { Empty, Pagination, Tag } from '../components/ui';
+import { BadgeEditor, UserName } from '../components/user-name';
 import { usePageData } from '../context/page-data';
 import { useBuildUrl } from '../hooks/use-build-url';
 import { useDocumentTitle } from '../hooks/use-document-title';
@@ -97,7 +98,7 @@ function UserList({
       {active && (
         <section className="hx-card hx-user-priv-editor">
           <div className="hx-user-priv-editor-head">
-            <h3 className="hx-block-title">{active.uname} · UID {active._id}</h3>
+            <h3 className="hx-block-title"><UserName user={active}>{active.uname}</UserName> · UID {active._id}</h3>
             <button type="button" className="hx-link-btn" onClick={() => setActive(undefined)}>{t('Close')}</button>
           </div>
           {active.priv !== -1 && (
@@ -232,7 +233,7 @@ function UserList({
                         ? [...selected, u._id] : selected.filter((id) => id !== u._id))} /></td>
                     <td>{u._id}</td>
                     <td>
-                      <Link to="user_detail" params={{ uid: u._id }} className="hx-user-manage-name">{u.uname}</Link>
+                      <Link to="user_detail" params={{ uid: u._id }} className="hx-user-manage-name"><UserName user={u}>{u.uname}</UserName></Link>
                       {u.displayName && u.displayName !== u.uname && <span> ({u.displayName})</span>}
                       {canViewSecrets && <div className="hx-muted">{u.mail}</div>}
                     </td>
@@ -245,6 +246,7 @@ function UserList({
                     <td>{formatDateTime(u.loginat)}</td>
                     {canViewSecrets && <td>{u.loginip || '–'}</td>}
                     <td>
+                      {canManageAdmins && <BadgeEditor user={u} />}
                       {!protectedUser(u) && (u.priv !== -1 || canManageAdmins) && (
                         <button
                           type="button"

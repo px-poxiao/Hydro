@@ -395,7 +395,7 @@
   border-bottom: none;
 }
 
-.hx-info-row span {
+.hx-info-row > span {
   color: #111b2c;
   font-weight: 600;
   flex: none;

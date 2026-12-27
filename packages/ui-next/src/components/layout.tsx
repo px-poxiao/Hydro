@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePageData, useUserContext } from '../context/page-data';
 import { brandName } from '../globals';
 import { useBuildUrl } from '../hooks/use-build-url';
@@ -86,6 +86,30 @@ export default function DefaultLayout({ children }: React.PropsWithChildren) {
     }
   });
   const [mobileOpen, setMobileOpen] = useState(false);
+  const queue = args.UiContext?.reviewQueue;
+  const queueRef = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    const menu = queueRef.current;
+    if (!menu) return undefined;
+    menu.open = false;
+    const dismiss = (event: MouseEvent) => {
+      if (!menu.open || !(event.target instanceof Element)) return;
+      if (!menu.contains(event.target) || event.target.closest('a')) menu.open = false;
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (menu.open && event.key === 'Escape') {
+        menu.open = false;
+        menu.querySelector('summary')?.focus();
+      }
+    };
+    document.addEventListener('click', dismiss, true);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('click', dismiss, true);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [url, queue]);
 
   useEffect(() => {
     try {
@@ -107,7 +131,6 @@ export default function DefaultLayout({ children }: React.PropsWithChildren) {
   }, [url]);
   const loggedIn = !!user?._id;
   const displayName = user?.displayName || user?.uname || '';
-  const queue = (args as any)?.UiContext?.reviewQueue;
   const ticketUnread = Number((args as any)?.UiContext?.ticketUnread) || 0;
 
   return (
@@ -129,7 +152,7 @@ export default function DefaultLayout({ children }: React.PropsWithChildren) {
           {loggedIn ? (
             <>
               {queue && (
-                <details className="hx-review-queue">
+                <details ref={queueRef} className="hx-review-queue">
                   <summary className="hx-top-link hx-top-bell" title="管理待办" aria-label="管理待办">
                     <FileIcon className="hx-top-link-icon" />
                     {!!(queue.tickets + queue.articles + queue.solutions) && (

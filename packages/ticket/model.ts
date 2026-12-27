@@ -413,7 +413,7 @@ export class TicketModel {
         let udoc = null;
         if (/^\d+$/.test(text)) udoc = await UserModel.getById('system', Number(text));
         else udoc = await UserModel.getByUname('system', text);
-        return udoc ? { uid: udoc._id, uname: udoc.uname } : null;
+        return udoc ? { uid: udoc._id, uname: udoc.uname, role: udoc.role, badge: udoc.badge } : null;
     }
 
     /** Return whether this user may submit another user-appeal ticket. */
@@ -481,7 +481,7 @@ export class TicketModel {
         if (!doc) return null;
         const udoc = await UserModel.getById('system', doc.owner);
         return {
-            docId, owner: doc.owner, ownerUname: udoc?.uname || '', ownerRole: udoc?.role || '',
+            docId, owner: doc.owner, ownerUname: udoc?.uname || '', ownerRole: udoc?.role || '', ownerBadge: udoc?.badge,
             title: doc.title, revision: doc.revision, recommended: doc.recommended,
         };
     }

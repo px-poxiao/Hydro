@@ -95,7 +95,7 @@ function summary(a: Article) {
 async function authors(ids: number[]) {
     const users = await UserModel.getList('system', ids);
     return Object.fromEntries(Object.entries(users).map(([id, user]) => [id, {
-        _id: Number(id), uname: user.uname, displayName: user.displayName, role: user.role, avatarUrl: avatar(user.avatar),
+        _id: Number(id), uname: user.uname, badge: user.badge, displayName: user.displayName, role: user.role, avatarUrl: avatar(user.avatar),
     }]));
 }
 

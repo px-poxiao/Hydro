@@ -354,10 +354,10 @@ class SystemUserPrivHandler extends UserManagementHandler {
     @param('sort', Types.Range(['uid', 'regat', 'loginat']), true)
     @param('order', Types.Range(['asc', 'desc']), true)
     @param('status', Types.Range(['all', 'admin', 'banned', 'custom']), true)
-    async get({ }, extraIgnore: number[] = [], requestedPage = 1, q = '', sort = 'uid', order = 'asc', status = 'all') {
+    async get(domainId: string, extraIgnore: number[] = [], requestedPage = 1, q = '', sort = 'uid', order = 'asc', status = 'all') {
         const defaultPriv = system.get('default.priv');
         const canViewSecrets = this.user.hasPriv(PRIV.PRIV_VIEW_USER_SECRET);
-        const fields = ['uname', 'priv', 'regat', 'loginat', 'avatar', 'displayName'];
+        const fields = ['uname', 'priv', 'regat', 'loginat', 'avatar', 'displayName', 'badge'];
         if (canViewSecrets) fields.push('mail', 'loginip');
         const keyword = q.trim();
         const pattern = new RegExp(escapeRegExp(keyword), 'i');
@@ -380,8 +380,11 @@ class SystemUserPrivHandler extends UserManagementHandler {
         const udocs = await user.getMulti(filter, fields)
             .sort({ [sort === 'uid' ? '_id' : sort]: direction, _id: direction })
             .skip((page - 1) * userPageSize).limit(userPageSize).toArray();
+        const members = await domain.getDomainUserMulti(domainId, udocs.map((u) => u._id)).project({ uid: 1, role: 1 }).toArray();
+        const roles = new Map(members.map((member) => [member.uid, member.role]));
         this.response.body = {
-            udocs, defaultPriv, Priv, total, page, upcount, q: keyword, sort, order, status, canViewSecrets,
+            udocs: udocs.map((u) => ({ ...u, role: roles.get(u._id) })),
+            defaultPriv, Priv, total, page, upcount, q: keyword, sort, order, status, canViewSecrets,
             canManageAdmins: this.user.priv === PRIV.PRIV_ALL, operatorId: this.user._id,
             canResetPassword: canViewSecrets && !!system.get('smtp.user'),
         };

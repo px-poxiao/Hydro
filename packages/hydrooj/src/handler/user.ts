@@ -431,12 +431,33 @@ function canGrantSuperAdmin(operator: User, target: User) {
         && target.priv !== PRIV.PRIV_ALL && target.hasPriv(PRIV.PRIV_USER_PROFILE);
 }
 
-class GrantSuperAdminHandler extends Handler {
+class SuperAdminActionHandler extends Handler {
     async prepare() {
         this.checkSameOrigin();
         if (this.user.priv !== PRIV.PRIV_ALL) throw new ForbiddenError();
     }
+}
 
+class UserBadgeHandler extends SuperAdminActionHandler {
+    @requireSudo
+    @route('uid', Types.PositiveInt)
+    async post(domainId: string, uid: number) {
+        const { label, color = '' } = this.request.body;
+        if (typeof label !== 'string' || /[#\p{Cc}\p{Bidi_Control}]/u.test(label) || Array.from(label.trim()).length > 20) {
+            throw new ValidationError('label');
+        }
+        if (typeof color !== 'string' || (color && !/^#[0-9a-f]{6}$/i.test(color))) throw new ValidationError('color');
+        const target = await user.coll.findOne({ _id: uid }, { projection: { badge: 1 } });
+        if (!target) throw new UserNotFoundError(uid);
+        // The default UI stores badges as label#background#foreground, without leading hashes.
+        const badge = label.trim() ? label.trim() + color : '';
+        await user.setById(uid, { badge });
+        await oplog.log(this, 'user.setBadge', { uid, previous: target.badge, badge });
+        this.back({ badge });
+    }
+}
+
+class GrantSuperAdminHandler extends SuperAdminActionHandler {
     @requireSudo
     @route('uid', Types.PositiveInt)
     @post('confirmUid', Types.PositiveInt)
@@ -492,6 +513,7 @@ class UserDetailHandler extends Handler {
         this.response.template = 'user_detail.html';
         this.response.body = {
             isSelfProfile, udoc, sdoc, pdocs, tags, tdocs,
+            canEditBadge: this.user.priv === PRIV.PRIV_ALL && uid > 0,
             canGrantSuperAdmin: canGrantSuperAdmin(this.user, udoc),
             isSuperAdmin: this.user.priv === PRIV.PRIV_ALL && udoc.priv === PRIV.PRIV_ALL,
         };
@@ -701,6 +723,7 @@ export async function apply(ctx: Context) {
     ctx.Route('user_lostpass', '/lostpass', UserLostPassHandler);
     ctx.Route('user_lostpass_with_code', '/lostpass/:code', UserLostPassWithCodeHandler);
     ctx.Route('user_delete', '/user/delete', UserDeleteHandler, PRIV.PRIV_USER_PROFILE);
+    ctx.Route('user_badge', '/user/:uid/badge', UserBadgeHandler, PRIV.PRIV_ALL);
     ctx.Route('user_grant_super_admin', '/user/:uid/grant-super-admin', GrantSuperAdminHandler, PRIV.PRIV_ALL);
     ctx.Route('user_detail', '/user/:uid', UserDetailHandler);
     if (system.get('server.contestmode')) {

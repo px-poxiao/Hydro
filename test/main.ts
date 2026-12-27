@@ -107,6 +107,36 @@ describe('App', () => {
         assert.equal(renamed.priv, beforeRename.priv);
     });
 
+    it('restricts badge changes to super admins and updates public profiles immediately', async () => {
+        const { httpServer } = require('hydrooj');
+        const admin = supertest.agent(httpServer);
+        const url = '/user/2/badge';
+        const save = (client, label: string, color = '') => client.post(url)
+            .set('Host', 'localhost').set('Origin', 'http://localhost').set('Accept', 'application/json')
+            .type('form').send({ label, color });
+        const profile = async () => (await agent.get('/user/2').set('Accept', 'application/json').expect(200)).body;
+        assert.equal((await profile()).canEditBadge, false);
+        await save(agent, '站长').expect(403);
+        await admin.post('/login').send({ uname: 'siteadmin', password: 'test123456' }).expect(302);
+        await admin.post(url).set('Accept', 'application/json').send({ label: 'test' }).expect(403);
+        const { body } = await save(admin, 'Wonderful Answer', '#9333ea').expect(200);
+        if (body.url === '/user/sudo') {
+            await admin.post(body.url).set('Accept', 'application/json').send({ password: 'test123456' }).expect(200);
+            await save(admin, 'Wonderful Answer', '#9333ea').expect(200);
+        }
+        assert.equal((await profile()).udoc.badge, 'Wonderful Answer#9333ea');
+        const list = await admin.get('/manage/userpriv').set('Accept', 'application/json').expect(200);
+        assert.equal(list.body.udocs.find((u) => u._id === 2).badge, 'Wonderful Answer#9333ea');
+        assert.equal((await admin.get('/user/2').set('Accept', 'application/json').expect(200)).body.canEditBadge, true);
+        await save(admin, '🚀'.repeat(21)).expect(403);
+        await save(admin, 'bad#fff').expect(403);
+        await save(admin, 'bad', '#fff;background:red').expect(403);
+        await save(admin, '题解达人🚀').expect(200);
+        assert.equal((await profile()).udoc.badge, '题解达人🚀');
+        await save(admin, '').expect(200);
+        assert.equal((await profile()).udoc.badge, '');
+    });
+
     const results: Record<string, autocannon.Result> = {};
     if (process.env.BENCHMARK) {
         for (const route of routes) {

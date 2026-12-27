@@ -15,6 +15,7 @@ export class TicketApiArticleHandler extends Handler {
                 owner: article.owner,
                 uname: article.ownerUname,
                 role: article.ownerRole,
+                badge: article.ownerBadge,
                 title: article.title,
             },
         };

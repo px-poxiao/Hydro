@@ -603,7 +603,7 @@ class HomeMessagesHandler extends Handler {
             messages: parsed,
             // Keep a first-time recipient separate from persisted conversations.
             recipient: recipient ? {
-                _id: recipient._id, uname: recipient.uname, avatarUrl: avatar(recipient.avatar),
+                _id: recipient._id, uname: recipient.uname, badge: recipient.badge, role: recipient.role, avatarUrl: avatar(recipient.avatar),
             } : undefined,
         };
         this.response.template = 'home_messages.html';

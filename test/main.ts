@@ -137,6 +137,36 @@ describe('App', () => {
         assert.equal((await profile()).udoc.badge, '');
     });
 
+    it('creates an IOI contest tomorrow with no problems and preserves subsequent edits', async () => {
+        const { UserModel } = require('hydrooj');
+        const moment = require('moment-timezone');
+        const admin = supertest.agent(require('hydrooj').httpServer);
+        await admin.post('/login').send({ uname: 'siteadmin', password: 'test123456' }).expect(302);
+        const { timeZone } = await UserModel.getByUname('system', 'siteadmin');
+        const get = async (path: string) => (await admin.get(path).set('Accept', 'application/json').expect(200)).body;
+        const create = '/contest/create';
+        const defaults = await get(create);
+        assert.equal(defaults.initialRule, 'ioi');
+        assert.equal(defaults.beginAtDate, moment().tz(timeZone).add(1, 'day').format('YYYY-MM-DD'));
+        assert(defaults.initialContent.trim());
+        const form = {
+            operation: 'update', title: 'Test contest', rule: defaults.initialRule, content: defaults.initialContent,
+            beginAtDate: defaults.beginAtDate, beginAtTime: defaults.beginAtTime, duration: '1.5', pids: '',
+        };
+        const { body } = await admin.post(create).type('form').send(form).set('Accept', 'application/json').expect(200);
+        const path = `/contest/${body.tid}/edit`;
+        const saved = await get(path);
+        assert.deepEqual(saved.tdoc.pids, []);
+        assert.equal(saved.duration, 1.5);
+        assert.equal(saved.beginAtTime, form.beginAtTime);
+        await admin.post(path).type('form').send({ ...form, rule: 'acm', content: 'custom', beginAtTime: '12:34' })
+            .set('Accept', 'application/json').expect(200);
+        const edited = await get(path);
+        assert.equal(edited.initialRule, 'acm');
+        assert.equal(edited.initialContent, 'custom');
+        assert.equal(edited.beginAtTime, '12:34');
+    });
+
     const results: Record<string, autocannon.Result> = {};
     if (process.env.BENCHMARK) {
         for (const route of routes) {

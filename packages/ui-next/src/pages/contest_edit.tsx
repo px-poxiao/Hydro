@@ -14,22 +14,16 @@ interface ContestEditArgs {
   rules: Record<string, string>;
   duration?: number;
   pids?: string;
-  beginAt?: string;
+  beginAtDate: string;
+  beginAtTime: string;
+  initialRule: string;
+  initialContent: string;
   uiHints?: UiHints;
   ticketType?: string;
   canSetTicketType?: boolean;
 }
 
 const pad = (value: number) => String(value).padStart(2, '0');
-
-function splitDate(value?: string) {
-  const date = value ? new Date(value) : new Date();
-  const source = Number.isNaN(date.getTime()) ? new Date() : date;
-  return {
-    date: `${source.getFullYear()}-${pad(source.getMonth() + 1)}-${pad(source.getDate())}`,
-    time: `${pad(source.getHours())}:${pad(source.getMinutes())}`,
-  };
-}
 
 function validateHours(input: HTMLInputElement) {
   input.setCustomValidity(input.valueAsNumber <= 0 ? t('Duration must be positive') : '');
@@ -45,25 +39,24 @@ function endAtText(date: string, time: string, hours: number): string {
 export default function ContestEdit() {
   const args = usePageData().args as unknown as ContestEditArgs;
   const {
-    tdoc, rules = {}, duration: initialDuration = 2, pids = '', beginAt, uiHints,
+    tdoc, rules = {}, duration: initialDuration = 2, pids = '', uiHints,
     ticketType: initialTicketType = 'normal', canSetTicketType = false,
   } = args;
   const hints = uiHints?.contestEdit;
   const isCreate = !tdoc;
   const buildUrl = useBuildUrl();
-  const initialBegin = splitDate(beginAt || tdoc?.beginAt);
   const initialLock = tdoc?.lockAt && tdoc.endAt
     ? Math.max(0, Math.round((new Date(tdoc.endAt).getTime() - new Date(tdoc.lockAt).getTime()) / 60000))
     : '';
 
-  const [rule, setRule] = useState(tdoc?.rule || Object.keys(rules)[0] || 'acm');
+  const [rule, setRule] = useState(args.initialRule);
   const [ticketType, setTicketType] = useState(initialTicketType || 'normal');
   const [title, setTitle] = useState(tdoc?.title || '');
-  const [beginDate, setBeginDate] = useState(initialBegin.date);
-  const [beginTime, setBeginTime] = useState(initialBegin.time);
+  const [beginDate, setBeginDate] = useState(args.beginAtDate);
+  const [beginTime, setBeginTime] = useState(args.beginAtTime);
   const [duration, setDuration] = useState(String(initialDuration ?? 2));
   const [problemIds, setProblemIds] = useState(pids || tdoc?.pids?.join(',') || '');
-  const [content, setContent] = useState(tdoc?.content || '');
+  const [content, setContent] = useState(args.initialContent);
   const [maintainer, setMaintainer] = useState((tdoc?.maintainer || []).join(', '));
   const [permission, setPermission] = useState(
     tdoc?.assign?.length ? 'assign' : (hints?.invitationCode ? 'invite' : 'public'),

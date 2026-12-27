@@ -14,7 +14,7 @@
               label:'Rule',
               name:'rule',
               options:rules,
-              value:tdoc['rule']|default(''),
+              value:initialRule,
               row:false
             }) }}
             {{ form.form_text({
@@ -33,7 +33,7 @@
               label:'Begin Date',
               name:'beginAtDate',
               placeholder:'YYYY-mm-dd',
-              value:beginAt.format('YYYY-M-D'),
+              value:beginAtDate,
               date:true,
               row:false
             }) }}
@@ -42,7 +42,7 @@
               label:'Begin Time',
               name:'beginAtTime',
               placeholder:'HH:MM',
-              value:beginAt.format('H:mm'),
+              value:beginAtTime,
               time:true,
               row:false
             }) }}
@@ -75,7 +75,7 @@
             columns:null,
             label:'Description',
             name:'content',
-            value:tdoc['content']|default(''),
+            value:initialContent,
             markdown:true
           }) }}
         </div>

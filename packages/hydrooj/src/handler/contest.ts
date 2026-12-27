@@ -430,11 +430,15 @@ export class ContestEditHandler extends Handler {
                 rules[i] = contest.RULES[i].TEXT;
             }
         }
-        let ts = Date.now();
-        ts = ts - (ts % (15 * Time.minute)) + 15 * Time.minute;
-        const beginAt = moment(this.tdoc?.beginAt || new Date(ts)).tz(this.user.timeZone);
+        const beginAt = this.tdoc
+            ? moment(this.tdoc.beginAt).tz(this.user.timeZone)
+            : moment().tz(this.user.timeZone).add(1, 'day').startOf('minute');
         this.response.body = {
             rules,
+            initialRule: this.tdoc?.rule ?? ('ioi' in rules ? 'ioi' : Object.keys(rules)[0]),
+            initialContent: this.tdoc?.content ?? '## 比赛说明\n\n欢迎参加本次比赛！\n\n## 注意事项\n\n待补充。',
+            beginAtDate: beginAt.format('YYYY-MM-DD'),
+            beginAtTime: beginAt.format('HH:mm'),
             tdoc: this.tdoc,
             duration: tid ? -beginAt.diff(this.tdoc.endAt, 'hour', true) : 2,
             pids: tid ? this.tdoc.pids.join(',') : '',

@@ -8,6 +8,7 @@ import { ProblemConfigFile, STATUS_TEXTS } from '@hydrooj/common';
 import { Context } from '../context';
 import { ProblemNotFoundError } from '../error';
 import { JudgeMeta, RecordDoc } from '../interface';
+import { JudgeTiming, parseConfig } from '../lib/testdataConfig';
 import db from '../service/db';
 import { MaybeArray, NumberKeys } from '../typeutils';
 import { ArgMethod, buildProjection, Time } from '../utils';
@@ -15,6 +16,7 @@ import { STATUS } from './builtin';
 import DomainModel from './domain';
 import MessageModel from './message';
 import problem from './problem';
+import * as setting from './setting';
 import SystemModel from './system';
 import task from './task';
 
@@ -91,15 +93,17 @@ export default class RecordModel {
         if (!rdocs.length) return null;
         let source = `${domainId}/${rdocs[0].pid}`;
         let [pdoc] = await Promise.all([
-            problem.get(domainId, rdocs[0].pid),
+            problem.get(domainId, rdocs[0].pid, undefined, true),
             task.deleteMany({ rid: { $in: _rids } }),
         ]);
         if (!pdoc) throw new ProblemNotFoundError(domainId, rdocs[0].pid);
         if (pdoc.reference) {
-            pdoc = await problem.get(pdoc.reference.domainId, pdoc.reference.pid);
+            pdoc = await problem.get(pdoc.reference.domainId, pdoc.reference.pid, undefined, true);
             if (!pdoc) throw new ProblemNotFoundError(domainId, rdocs[0].pid);
             source = `${pdoc.domainId}/${pdoc.docId}`;
         }
+        const timing: JudgeTiming = {};
+        pdoc.config = await parseConfig(pdoc.config as string, pdoc.data?.map((i) => i.name) || [], timing);
         meta = { ...meta, problemOwner: pdoc.owner };
         const ddoc = await DomainModel.get(pdoc.domainId);
         return await task.addMany(rdocs.map((rdoc) => {
@@ -107,9 +111,14 @@ export default class RecordModel {
             if (typeof pdoc.config === 'string') throw new TypeError(pdoc.config);
             if (pdoc.config.type === 'remote_judge' && rdoc.contest?.toHexString() !== '0'.repeat(24)) type = 'remotejudge';
             else if (meta?.type === 'generate') type = 'generate';
+            const rate = +(timing.rates?.[rdoc.lang] || setting.langs[rdoc.lang]?.time_limit_rate || 1) || 1;
+            const limit = rdoc.contest?.toString() === '0'.repeat(24)
+                ? timing.runMs * 2 * (Array.isArray(rdoc.input) ? rdoc.input.length : 1)
+                : timing.baseMs * rate;
             return ({
                 ...rdoc,
                 ...(pdoc.config as any), // TODO deprecate this
+                judgeLimitMs: type === 'judge' && Number.isFinite(limit) && limit > 0 ? Math.ceil(limit) : null,
                 priority,
                 type,
                 rid: rdoc._id,

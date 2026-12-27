@@ -97,6 +97,12 @@ langs:
     cc.cc20o2:
       compile: /usr/bin/g++ -Wall -std=c++20 -o foo foo.cc -lm -O2 -I/include
       display: C++20(O2)
+    cc.cc23:
+      compile: /usr/bin/g++ -Wall -std=c++23 -o foo foo.cc -lm -I/include
+      display: C++23
+    cc.cc23o2:
+      compile: /usr/bin/g++ -Wall -std=c++23 -o foo foo.cc -lm -O2 -I/include
+      display: C++23(O2)
     pas:
       compile: /usr/bin/fpc -O2 -o/w/foo foo.pas
       highlight: pascal
@@ -145,8 +151,10 @@ langs:
       display: Python 3
       version: /usr/bin/python3 --version
     py.pypy3:
-      compile: /bin/bash -c "/usr/bin/pypy3 -c \"import py_compile; py_compile.compile('/w/foo.py', '/w/foo', doraise=True)\" && mv foo.py foo"
-      execute: /bin/bash -c 'mv foo foo.py && /usr/bin/pypy3 -B foo.py'
+      compile: >-
+        /usr/bin/pypy3 -B -c "compile(open('foo.py','rb').read(),'foo.py','exec')"
+      target: foo.py
+      execute: /usr/bin/pypy3 -B foo.py
       display: PyPy3
       version: /usr/bin/pypy3 --version
     php:

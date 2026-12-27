@@ -4,7 +4,13 @@ import { readYamlCases } from '@hydrooj/common/cases';
 import { parseMemoryMB, parseTimeMS } from '@hydrooj/utils';
 import type { ProblemConfig } from '../interface';
 
-export async function parseConfig(config: string | ProblemConfigFile = {}, files: string[]) {
+export interface JudgeTiming {
+    baseMs?: number;
+    rates?: Record<string, number>;
+    runMs?: number;
+}
+
+export async function parseConfig(config: string | ProblemConfigFile = {}, files: string[], timing?: JudgeTiming) {
     const cfg: ProblemConfigFile = typeof config === 'string'
         ? await readYamlCases(load(config || '{}') as Record<string, any>)
         : await readYamlCases(config);
@@ -19,7 +25,18 @@ export async function parseConfig(config: string | ProblemConfigFile = {}, files
     };
     if (cfg.subType) result.subType = cfg.subType;
     if (cfg.target) result.target = cfg.target;
-    result.count ||= Math.sum(readSubtasksFromFiles(files, cfg).map((i) => i.cases.length));
+    const inferred = result.count ? [] : readSubtasksFromFiles(files, cfg);
+    result.count ||= Math.sum(inferred.map((i) => i.cases.length));
+    if (timing) {
+        const groups = cfg.subtasks?.length ? cfg.subtasks : inferred;
+        const processes = cfg.type === 'communication' ? (cfg.num_processes ?? 2) : 1;
+        const limits = groups.flatMap((s) => s.cases.map((c) => parseTimeMS(c.time || s.time || cfg.time || '1s')));
+        if (limits.length && limits.every((v) => v > 0) && Number.isSafeInteger(processes) && processes > 0) {
+            timing.baseMs = Math.sum(limits) * processes;
+            timing.rates = cfg.time_limit_rate;
+        }
+        timing.runMs = parseTimeMS(cfg.time || '1s');
+    }
     if (cfg.subtasks?.length) {
         for (const subtask of normalizeSubtasks(cfg.subtasks as any || [], (i) => i, cfg.time, cfg.memory)) {
             result.memoryMax = Math.max(result.memoryMax, ...subtask.cases.map((i) => parseMemoryMB(i.memory)));

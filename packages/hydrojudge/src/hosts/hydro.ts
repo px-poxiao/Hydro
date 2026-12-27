@@ -13,6 +13,7 @@ import { compilerVersions, stackSize as getStackSize } from '../info';
 import { Session } from '../interface';
 import log from '../log';
 import { JudgeTask } from '../task';
+import { terminationTime } from './spot';
 
 function removeNixPath(text: string) {
     return text.replace(/\/nix\/store\/[a-z0-9]{32}-/g, '/nix/');
@@ -20,6 +21,7 @@ function removeNixPath(text: string) {
 
 export default class Hydro implements Session {
     ws: WebSocket;
+    private releaseAt?: number;
     language: Record<string, LangConfig>;
 
     constructor(public config) {
@@ -137,12 +139,23 @@ export default class Hydro implements Session {
 
     async consume(queue: PQueue) {
         log.info('正在连接 %sjudge/conn', this.config.server_url);
+        const spot = process.env.HYDRO_ALIYUN_SPOT === '1';
+        if (spot && !this.releaseAt) {
+            try {
+                this.releaseAt = await terminationTime() ?? undefined;
+            } catch (err) {
+                log.warn('IMDS unavailable, retry in 60s', err.message);
+                setTimeout(() => this.retry(queue), 60000);
+                return;
+            }
+        }
         this.ws = new WebSocket(`${this.config.server_url.replace(/^http/i, 'ws')}judge/conn`, {
             headers: {
                 Authorization: `Bearer ${this.config.cookie.split('sid=')[1].split(';')[0]}`,
             },
         });
-        const config: { prio?: number, concurrency?: number, lang?: string[] } = {};
+        const config: { releaseAt?: number, prio?: number, concurrency?: number, lang?: string[] } = {};
+        if (this.releaseAt) config.releaseAt = this.releaseAt;
         if (this.config.minPriority !== undefined) config.prio = this.config.minPriority;
         if (this.config.concurrency !== undefined) config.concurrency = this.config.concurrency;
         if (this.config.lang?.length) config.lang = this.config.lang;
@@ -177,22 +190,39 @@ export default class Hydro implements Session {
         });
         this.ws.on('error', (e) => {
             log.error(`[${this.config.host}] Websocket 错误:`, e);
-            setTimeout(() => this.retry(queue), 30000);
+            // ws emits close after error. Schedule exactly one reconnect there.
         });
         await new Promise((resolve) => {
             this.ws.once('open', async () => {
+                const socket = this.ws;
+                if (spot && !this.releaseAt) {
+                    const timer = setInterval(async () => {
+                        try {
+                            const deadline = await terminationTime();
+                            if (!deadline || socket.readyState !== WebSocket.OPEN) return;
+                            this.releaseAt = deadline;
+                            socket.send(JSON.stringify({ key: 'config', releaseAt: deadline }));
+                            clearInterval(timer);
+                            log.info('ECS termination scheduled for %s', new Date(deadline).toISOString());
+                        } catch (err) {
+                            log.warn('IMDS poll failed', err.message);
+                        }
+                    }, 60000);
+                    socket.once('close', () => clearInterval(timer));
+                }
                 this.ws.send(content);
                 this.ws.send('{"key":"start"}');
                 if (!this.config.noStatus) {
                     const info = await sysinfo.get();
+                    if (spot && process.env.HYDRO_SPOT_ID) info.mid = process.env.HYDRO_SPOT_ID;
                     this.ws.send(JSON.stringify({ key: 'status', info: { ...info, stackSize } }));
                     sendStatus = () => this.ws.send(JSON.stringify({ key: 'status', info: { ...info, compilers, stackSize } }));
                     const interval = setInterval(async () => {
-                        const [mid, inf] = await sysinfo.update();
+                        const [, inf] = await sysinfo.update();
                         this.ws.send(JSON.stringify({
                             key: 'status',
                             info: {
-                                mid, ...inf, compilers, stackSize,
+                                mid: info.mid, ...inf, compilers, stackSize,
                             },
                         }));
                     }, 1200000);
@@ -239,7 +269,8 @@ export default class Hydro implements Session {
     }
 
     async retry(queue: PQueue) {
-        this.consume(queue).catch(() => {
+        const ready = process.env.HYDRO_ALIYUN_SPOT === '1' ? this.ensureLogin() : Promise.resolve();
+        ready.then(() => this.consume(queue)).catch(() => {
             setTimeout(() => this.retry(queue), 30000);
         });
     }

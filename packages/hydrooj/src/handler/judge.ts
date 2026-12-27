@@ -325,6 +325,14 @@ export class JudgeConnectionHandler extends ConnectionHandler {
         } else if (msg.key === 'status') {
             await updateJudge(msg.info);
         } else if (msg.key === 'config') {
+            if (Number.isSafeInteger(msg.releaseAt) && msg.releaseAt > 0) {
+                // Evaluate on each atomic claim, including after a concurrency slot frees up.
+                this.query.judgeLimitMs = { $gt: 0 };
+                this.query.$expr = {
+                    $lt: [{ $multiply: ['$judgeLimitMs', 2] }, { $subtract: [new Date(msg.releaseAt), '$$NOW'] }],
+                };
+                this.consumer?.setQuery(this.query);
+            }
             if (Number.isSafeInteger(msg.prio)) {
                 this.query.priority = { $gt: msg.prio };
                 this.consumer?.setQuery(this.query);
